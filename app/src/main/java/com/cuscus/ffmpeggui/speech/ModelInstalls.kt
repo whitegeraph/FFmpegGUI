@@ -7,6 +7,7 @@ import com.cuscus.ffmpeggui.core.model.InstallWeights
 import com.cuscus.ffmpeggui.dub.DubModel
 import com.cuscus.ffmpeggui.dub.DubModelStore
 import com.cuscus.ffmpeggui.cutout.CutoutModel
+import com.cuscus.ffmpeggui.cutout.CutoutModelStore
 import com.cuscus.ffmpeggui.cutout.CutoutVariant
 import com.cuscus.ffmpeggui.cutout.RefineModel
 import com.cuscus.ffmpeggui.marking.MarkerModel
