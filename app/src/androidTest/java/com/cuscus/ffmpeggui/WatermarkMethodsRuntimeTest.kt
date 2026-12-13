@@ -54,6 +54,9 @@ class WatermarkMethodsRuntimeTest {
         height = 26f / 180f,
     )
 
+    /** The box in pixels, border included: a solid white mark has no edges inside it, only on it. */
+    private val boxRegion = intArrayOf(244, 146, 300, 172)
+
     /** A band of the frame the box never reaches, for "nothing else changed". */
     private val outside = intArrayOf(20, 60, 300, 130)
 
@@ -77,9 +80,11 @@ class WatermarkMethodsRuntimeTest {
         val whiteBefore = whiteFraction(plainFrame, markTwo)
         val whiteAfterFill = whiteFraction(filledFrame, markTwo)
         val whiteAfterBlur = whiteFraction(blurredFrame, markTwo)
-        val edgeBefore = edgeEnergy(plainFrame, markTwo)
-        val edgeAfterFill = edgeEnergy(filledFrame, markTwo)
-        val edgeAfterBlur = edgeEnergy(blurredFrame, markTwo)
+        // The edge is the mark's own outline, so it is measured over the box, not inside the mark:
+        // a solid white block has no edges within itself, which is what the first attempt measured.
+        val edgeBefore = edgeEnergy(plainFrame, boxRegion)
+        val edgeAfterFill = edgeEnergy(filledFrame, boxRegion)
+        val edgeAfterBlur = edgeEnergy(blurredFrame, boxRegion)
         val outsideFill = difference(plainFrame, filledFrame, outside)
         val outsideBlur = difference(plainFrame, blurredFrame, outside)
         println(
