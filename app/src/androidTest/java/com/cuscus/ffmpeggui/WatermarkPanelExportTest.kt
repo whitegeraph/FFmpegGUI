@@ -121,7 +121,10 @@ class WatermarkPanelExportTest {
         // 22,774 to 1052,1360): the first clip's white mark sits at roughly 75,803 to 228,860,
         // so the drag goes round it with a margin. A drag that started at 868 was eight pixels
         // under the mark and left it white in the export, which is how this was found.
-        return intArrayOf(60, 790, 250, 880)
+        // The drag has to be big enough for the editor to accept it as a box at all: a 190x90
+        // drag was thrown away as too small, and a 934x432 one was accepted. This one covers the
+        // mark with room to spare and still leaves the rest of the frame outside it.
+        return intArrayOf(55, 775, 305, 955)
     }
 
     /** True when a line of the screen is exactly [text], not merely containing it. */
