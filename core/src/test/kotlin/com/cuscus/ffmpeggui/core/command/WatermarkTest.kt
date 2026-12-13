@@ -57,31 +57,41 @@ class WatermarkTest {
     }
 
     @Test
-    fun `blur crops the box out of a copy and lays it back on the same pixels`() {
+    fun `blur takes in the picture around the box and fades its patch out at the edge`() {
         val result = args(request { copy(effects = Effects(watermark = box.copy(method = WatermarkMethod.BLUR))) })
+        // The blurred region is grown by three quarters of the box's shorter side (225 pixels
+        // here, pulled back inside the frame), so the mark's light is mixed with the picture
+        // around it rather than with itself, and its own edge is ramped out over 135 pixels.
         assertEquals(
             "split[wma][wmb];" +
-                "[wmb]crop=w=300:h=400:x=100:y=200,gblur=sigma=57.00:steps=2[wmc];" +
-                "[wma][wmc]overlay=x=100:y=200",
+                "[wmb]crop=w=624:h=824:x=0:y=0,gblur=sigma=300.00:steps=2,format=yuva420p," +
+                "geq=lum='p(X,Y)':cb='p(X,Y)':cr='p(X,Y)':" +
+                "a='255*clip(min(min(X\\,623-X)\\,min(Y\\,823-Y))/135\\,0\\,1)'[wmc];" +
+                "[wma][wmc]overlay=x=0:y=0",
             result.valueOf("-vf"),
         )
     }
 
     @Test
     fun `a stronger blur reaches wider`() {
-        val soft = watermarkFilter(box.copy(method = WatermarkMethod.BLUR, blurStrength = 0f), 1000, 1000, "wm")!!
-        val hard = watermarkFilter(box.copy(method = WatermarkMethod.BLUR, blurStrength = 1f), 1000, 1000, "wm")!!
+        // A 40 pixel box, so the share is the only thing setting the width: 24 pixels at the
+        // weakest, 56 at the strongest, both read off the box rather than fixed in the code.
+        val small = Watermark(left = 0.1f, top = 0.1f, width = 0.04f, height = 0.08f)
+        val soft = watermarkFilter(small.copy(method = WatermarkMethod.BLUR, blurStrength = 0f), 1000, 1000, "wm")!!
+        val hard = watermarkFilter(small.copy(method = WatermarkMethod.BLUR, blurStrength = 1f), 1000, 1000, "wm")!!
         assertTrue(soft.contains("sigma=24.00"))
-        assertTrue(hard.contains("sigma=90.00"))
+        assertTrue(hard.contains("sigma=56.00"))
     }
 
     @Test
     fun `both methods work on the same box`() {
         val fill = watermarkFilter(box, 1000, 1000)!!
         val blur = watermarkFilter(box.copy(method = WatermarkMethod.BLUR), 1000, 1000)!!
-        // Switching method moves nothing: the two boxes are read off the same pixels.
+        // Switching method moves nothing: both are read off the same box, and the blurred
+        // region is that box grown outward, never a different one.
         assertTrue(fill.startsWith("delogo=x=100:y=200:w=300:h=400"))
-        assertTrue(blur.contains("crop=w=300:h=400:x=100:y=200"))
+        assertTrue(blur.contains("crop=w=624:h=824:x=0:y=0"))
+        assertTrue(blur.endsWith("overlay=x=0:y=0"))
     }
 
     @Test
