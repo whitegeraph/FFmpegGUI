@@ -124,7 +124,10 @@ class WatermarkPanelExportTest {
         // The drag has to be big enough for the editor to accept it as a box at all: a 190x90
         // drag was thrown away as too small, and a 934x432 one was accepted. This one covers the
         // mark with room to spare and still leaves the rest of the frame outside it.
-        return intArrayOf(55, 775, 305, 955)
+        // Drawn from the bottom right corner of that box back to its top left: a drag that
+        // started one pixel under the picture's top edge made no box at all, while one that
+        // started well inside it did, so the gesture starts inside.
+        return intArrayOf(305, 955, 55, 775)
     }
 
     /** True when a line of the screen is exactly [text], not merely containing it. */
