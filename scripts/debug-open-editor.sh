@@ -78,14 +78,23 @@ else
   say "no verifier rejection while opening the editor"
 fi
 
-# The route the runtime check's rate-badge job takes: Gradle's own connected task, on a
-# booted emulator, exactly as that job runs it. It fails there in twenty-four seconds, and
-# the reason is only in its log, so the reason comes back as annotations from here.
-say "the rate-badge route: gradle connectedDebugAndroidTest"
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.RateBadgeRuntimeTest \
-  --stacktrace > "$RUNNER_TEMP/connected.log" 2>&1
-say "connected finished with $?"
-grep -E '^(e: |FAILURE|BUILD FAILED|> Task .*FAILED)' "$RUNNER_TEMP/connected.log" | head -15 | while IFS= read -r line; do bad "connected: ${line}"; done
-sed -n '/\* What went wrong/,/^\* Try/p' "$RUNNER_TEMP/connected.log" | head -20 | while IFS= read -r line; do bad "connected why: ${line}"; done
+say "install the on-device tests"
+if ! adb install -g -r -t "$RUNNER_TEMP/debug-androidTest.apk" > /dev/null; then
+  bad "the androidTest APK did not install"; exit 1
+fi
+inst=$(adb shell pm list instrumentation | tr -d '\r' | grep "target=com.cuscus.ffmpeggui" | head -1 | sed -E 's/^instrumentation:([^ ]+).*/\1/')
+if [ -z "${inst:-}" ]; then bad "no instrumentation registered after installing the test APK"; exit 1; fi
+
+# The transition between two clips, on the real engine: does the exported file carry it?
+say "the transition route: one test, on the real engine"
+out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest \
+  "$inst" 2>&1)
+printf '%s\n' "$out3" > shots/transition.txt
+printf '%s\n' "$out3" | tail -40 | while IFS= read -r line; do bad "transition: ${line}"; done
+if printf '%s\n' "$out3" | grep -qE '^OK \('; then
+  say "the transition test finished green"
+else
+  bad "the transition test did not finish green"
+fi
+adb logcat -d -s CI-TRANSITION | tail -15 | while IFS= read -r line; do bad "transition log: ${line}"; done
 exit 0
