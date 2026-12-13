@@ -174,7 +174,7 @@ internal fun EditorScreenContent(
     panelContentPx: Int,
     topBar: @androidx.compose.runtime.Composable (Boolean?, Boolean) -> Unit,
     controls: @androidx.compose.runtime.Composable () -> Unit,
-    movablePreview: androidx.compose.runtime.MovableContent<androidx.compose.ui.Modifier>,
+    movablePreview: @androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit,
     toolsPane: @androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit,
     panelArea: @androidx.compose.runtime.Composable (EditorTool, Boolean) -> Unit,
     timelineArea: @androidx.compose.runtime.Composable () -> Unit,
