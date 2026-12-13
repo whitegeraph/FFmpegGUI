@@ -280,6 +280,12 @@ fun PreviewContainer(
      * measured on the frame the export writes, so it lands where it is drawn.
      */
     watermarkBox: CropRect? = null,
+    /**
+     * The tool that places the box is open with no box yet: the picture has the
+     * screen to itself and a drag on it draws the box, so there is nothing to
+     * press first.
+     */
+    watermarkPlacement: Boolean = false,
     onWatermarkChange: (CropRect) -> Unit = {},
     /** A finger is on the watermark box, placing or adjusting it: the editor gives it the room. */
     onWatermarkHeld: (Boolean) -> Unit = {},
@@ -961,15 +967,16 @@ fun PreviewContainer(
                     }
                     // The watermark box, on the frame as it is exported: the same
                     // fractions reach delogo, so what is framed here is what goes.
-                    if (!cropOverlayShown && watermarkBox != null) {
+                    if (!cropOverlayShown && (watermarkBox != null || watermarkPlacement)) {
+                        val box = watermarkBox
                         CropOverlay(
-                            cropRect = Rect(
-                                watermarkBox.left,
-                                watermarkBox.top,
-                                watermarkBox.left + watermarkBox.width,
-                                watermarkBox.top + watermarkBox.height,
-                            ),
+                            cropRect = box?.let {
+                                Rect(it.left, it.top, it.left + it.width, it.top + it.height)
+                            } ?: Rect.Zero,
                             freeform = true,
+                            // No box yet: the finger's own drag is the box, drawn where the
+                            // picture is drawn, so it lands where he drew it.
+                            createFromDrag = box == null,
                             onCropRectChange = { changed ->
                                 onWatermarkChange(CropRect(changed.left, changed.top, changed.width, changed.height))
                             },

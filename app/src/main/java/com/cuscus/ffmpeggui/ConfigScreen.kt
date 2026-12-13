@@ -538,8 +538,9 @@ fun ConfigScreen(
     // tick is tapped: the preview is at its biggest for the whole gesture, so nothing resizes
     // mid-drag. Entered only when there is no box yet; the tick leaves it and keeps the tool open.
     LaunchedEffect(selectedTool) {
-        placingWatermark = (selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE) &&
-            scopeEffects.watermark == null
+        // Only the watermark tool: the eraser paints in its own panel and has no box on
+        // the picture, so it keeps its panel.
+        placingWatermark = selectedTool == EditorTool.WATERMARK && scopeEffects.watermark == null
     }
     // Changes go through the keyframes: what something with keyframes animates is put in the
     // keyframe at the playhead (see Keyframing.kt).
@@ -1506,6 +1507,9 @@ fun ConfigScreen(
                 watermarkBox = scopeEffects.watermark
                     ?.takeIf { selectedTool == EditorTool.WATERMARK && !previewFullscreen }
                     ?.let { CropRect(left = it.left, top = it.top, width = it.width, height = it.height) },
+                // With no box yet, the picture keeps the screen and the finger's drag draws
+                // the box: press, drag, lift. A tap makes nothing.
+                watermarkPlacement = placingWatermark && !previewFullscreen,
                 // The box is placed with the screen to itself, from the moment the tool opens -
                 // not from the moment a finger lands on it. Changing the layout on touch-down
                 // resized the preview under the finger, so the box grew as it was grabbed, moved
@@ -1513,8 +1517,11 @@ fun ConfigScreen(
                 onWatermarkHeld = { },
                 onWatermarkChange = { box ->
                     onUpdateEffects(scopeClipId) { effects ->
+                        // The first box comes from the drag that drew it; after that the same
+                        // call moves and resizes it. A box drawn by hand keeps the defaults
+                        // for everything else (fill, and everything inside it).
                         effects.copy(
-                            watermark = effects.watermark?.copy(
+                            watermark = (effects.watermark ?: Watermark()).copy(
                                 left = box.left,
                                 top = box.top,
                                 width = box.width,

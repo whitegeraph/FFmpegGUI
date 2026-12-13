@@ -9,13 +9,18 @@ import android.util.Log
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /*
- * Placing the watermark box, on the real app: the video gets the room while a finger is on
- * the box, and the top bar and the controls under the video step aside until it lifts.
- * Three shots of the same clip: before the finger, while it is held, and after it lifts.
+ * Placing the watermark box, on the real app, the way he described it: as soon as the tool
+ * opens the video has the screen to itself, a drag on it draws the box, and the tick gives
+ * the screen back with the box kept and the panel's options showing.
+ *
+ * Two runs, because the two are different claims:
+ *  - a drag places the box, and the panel that follows is the one for a box that exists;
+ *  - a tap places nothing, and the panel that follows is the one that offers to put a box on.
  */
 class WatermarkPlacementScreenshotTest {
 
@@ -32,6 +37,23 @@ class WatermarkPlacementScreenshotTest {
         val event = MotionEvent.obtain(now, now, action, x.toFloat(), y.toFloat(), 0)
         instrumentation.uiAutomation.injectInputEvent(event, true)
         event.recycle()
+    }
+
+    /** A finger pressed at one point, moved across the picture, and lifted at another. */
+    private fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int, steps: Int = 10) {
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, fromX, fromY)
+        Thread.sleep(80)
+        for (step in 1..steps) {
+            val x = fromX + (toX - fromX) * step / steps
+            val y = fromY + (toY - fromY) * step / steps
+            val move = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x.toFloat(), y.toFloat(), 0)
+            instrumentation.uiAutomation.injectInputEvent(move, true)
+            move.recycle()
+            Thread.sleep(40)
+        }
+        Thread.sleep(120)
+        touch(MotionEvent.ACTION_UP, toX, toY)
     }
 
     /**
@@ -55,73 +77,90 @@ class WatermarkPlacementScreenshotTest {
         return uri
     }
 
-    @Test
-    fun placingTheBoxGivesTheVideoTheRoom() {
+    /** Opens the editor on the test clip and the Watermark tool, and waits for the tool's state. */
+    private fun openWatermarkTool(): ActivityScenario<MainActivity> {
         val uri = installTestVideo()
         val intent = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .setDataAndType(uri, "video/mp4")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use {
+        val scenario = ActivityScenario.launch<MainActivity>(intent)
+        try {
+            assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
+            val picked = Ui.click("Best fit for this file") || Ui.click("MP4")
+            assertTrue("could not pick MP4", picked)
+            assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
+            assertTrue("watermark tool not clickable", Ui.clickScrolling("Watermark"))
+            Thread.sleep(1_800)
+        } catch (e: Throwable) {
+            Ui.dump()
+            shot("placement-open-failed")
+            scenario.close()
+            throw e
+        }
+        return scenario
+    }
+
+    @Test
+    fun aDragOnThePicturePlacesTheBox() {
+        openWatermarkTool().use {
             try {
-                assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
-                val picked = Ui.click("Best fit for this file") || Ui.click("MP4")
-                assertTrue("could not pick MP4", picked)
-                assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
-                assertTrue("watermark tool not clickable", Ui.clickScrolling("Watermark"))
-                // The picker beside the title is the scope control now: "Whole video" is its first chip.
-                assertTrue("scope control missing", Ui.waitFor("Whole video", 20_000))
-                // The box the finger is going to take hold of: the tool puts one on the video,
-                // and "Whole video" says it covers the whole of it.
-                assertTrue("could not put a box on the video", Ui.click("Put a box over the logo"))
-                Thread.sleep(1_200)
-                Ui.click("Whole video")
-                Thread.sleep(1_500)
-                Ui.dump()
-                assertTrue("the top bar is not there before placing", topBarShown())
-                shot("placement-before")
-                Log.i("CI-A11Y", "placement: top bar shown before the finger: ${topBarShown()}")
+                // The tool is open with no box yet: the screen is the picture and a tick.
+                val panelUp = Ui.selected("Put a box over the logo") != null
+                Log.i("CI-A11Y", "placement: panel shown on opening the tool (should be false): $panelUp")
+                Log.i("CI-A11Y", "placement: top bar shown on opening the tool (should be false): ${topBarShown()}")
+                assertTrue("the panel was still up, so the picture did not have the screen", !panelUp)
+                assertTrue("the top bar was still up over the picture", !topBarShown())
+                shot("placement-screen")
 
-                // A real finger, looking for the box: it sits in the top right of the video, so
-                // the press walks down that side until the editor steps back, and the shot is
-                // taken with the finger still down, which is the moment being proved.
+                // Press, drag across the picture, lift: that rectangle is the box.
                 val dm = context.resources.displayMetrics
-                val x = (dm.widthPixels * 0.81f).toInt()
-                var heldAt = -1
-                for (share in listOf(0.16f, 0.20f, 0.24f, 0.28f, 0.33f, 0.38f, 0.44f)) {
-                    val y = (dm.heightPixels * share).toInt()
-                    touch(MotionEvent.ACTION_DOWN, x, y)
-                    Thread.sleep(700)
-                    val steppedBack = !topBarShown()
-                    Log.i("CI-A11Y", "placement: pressed at y=$y, top bar gone: $steppedBack")
-                    if (steppedBack) {
-                        heldAt = y
-                        // A small move, so this is adjusting the box and not only touching it.
-                        touch(MotionEvent.ACTION_MOVE, x - 40, y + 20)
-                        Thread.sleep(700)
-                        shot("placement-while-held")
-                        break
-                    }
-                    touch(MotionEvent.ACTION_UP, x, y)
-                    Thread.sleep(500)
-                }
-                assertTrue("the finger never took the box (no press made the editor step back)", heldAt > 0)
+                val fromX = (dm.widthPixels * 0.28f).toInt()
+                val fromY = (dm.heightPixels * 0.26f).toInt()
+                val toX = (dm.widthPixels * 0.70f).toInt()
+                val toY = (dm.heightPixels * 0.42f).toInt()
+                drag(fromX, fromY, toX, toY)
+                Thread.sleep(1_200)
+                Log.i("CI-A11Y", "placement: top bar after the drag (should still be away): ${topBarShown()}")
+                assertTrue("the screen was given back mid-placement", !topBarShown())
+                shot("placement-drawn")
 
-                touch(MotionEvent.ACTION_UP, x - 40, heldAt + 20)
-                Thread.sleep(1_400)
-                shot("placement-after")
-                // Lifted, and the room is KEPT: the enlargement holds through every re-grip
-                // until the tick, which is what he asked for after it flickered on his phone.
-                Log.i("CI-A11Y", "placement: top bar after the finger lifted (should still be away): ${topBarShown()}")
-                assertTrue("the room was given back on lifting, which is the flicker he hit", !topBarShown())
-                // The tick closes the tool, and the top bar comes back with it.
-                assertTrue("could not press the panel's tick", Ui.click("Done"))
-                Thread.sleep(1_400)
-                Log.i("CI-A11Y", "placement: top bar back after the tick: ${topBarShown()}")
+                // The tick: the panel comes back, on the box that was just drawn.
+                assertTrue("could not press the tick", Ui.click("Done"))
+                Thread.sleep(1_500)
+                val methods = Ui.waitFor("How it goes", 20_000)
+                Log.i("CI-A11Y", "placement: 'How it goes' after the tick (should be true): $methods")
+                assertTrue("no box after the drag: the panel for a box did not come up", methods)
                 assertTrue("the top bar did not come back after the tick", topBarShown())
+                shot("placement-panel")
             } catch (e: Throwable) {
                 Ui.dump()
-                shot("placement-timeout")
+                shot("placement-drag-failed")
+                throw e
+            }
+        }
+    }
+
+    @Test
+    fun aTapPlacesNothing() {
+        openWatermarkTool().use {
+            try {
+                val dm = context.resources.displayMetrics
+                // Down and up in the same place: not a box, so nothing is made.
+                touch(MotionEvent.ACTION_DOWN, (dm.widthPixels * 0.5f).toInt(), (dm.heightPixels * 0.33f).toInt())
+                Thread.sleep(120)
+                touch(MotionEvent.ACTION_UP, (dm.widthPixels * 0.5f).toInt(), (dm.heightPixels * 0.33f).toInt())
+                Thread.sleep(1_000)
+                assertTrue("could not press the tick", Ui.click("Done"))
+                Thread.sleep(1_500)
+                val button = Ui.waitFor("Put a box over the logo", 20_000)
+                Log.i("CI-A11Y", "placement: the button after a tap and the tick (should be true): $button")
+                assertTrue("a tap made a box, which it must not", button)
+                assertNull("a tap made a box: the method row is up", Ui.selected("How it goes"))
+                shot("placement-tap")
+            } catch (e: Throwable) {
+                Ui.dump()
+                shot("placement-tap-failed")
                 throw e
             }
         }
