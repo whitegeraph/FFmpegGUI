@@ -117,12 +117,10 @@ class WatermarkPanelExportTest {
      * read back from the exported frame instead of assumed.
      */
     private fun pictureArea(): IntArray {
-        val dm = context.resources.displayMetrics
-        val w = dm.widthPixels
-        val h = dm.heightPixels
-        // Below the top bar, above the timeline row: the editor gives the picture that band
-        // while a box is being placed.
-        return intArrayOf((w * 0.05f).toInt(), (h * 0.22f).toInt(), (w * 0.95f).toInt(), (h * 0.55f).toInt())
+        // A drag from 76,868 did place a box on this screen, so the gesture starts there and
+        // reaches out from it. The exact band is logged from the screen and the node bounds, so
+        // a miss can be corrected from the run rather than guessed at again.
+        return intArrayOf(76, 868, 1010, 1300)
     }
 
     /** True when a line of the screen is exactly [text], not merely containing it. */
@@ -235,6 +233,15 @@ class WatermarkPanelExportTest {
     private fun exportThroughThePanel(method: String): File {
         val scenario = openWatermarkTool()
         try {
+            val dm = context.resources.displayMetrics
+            val shot = instrumentation.uiAutomation.takeScreenshot()
+            File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-panel-screen.png").outputStream()
+                .use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Log.i(TAG, "the screen is ${dm.widthPixels}x${dm.heightPixels}, the screenshot ${shot.width}x${shot.height}")
+            shot.recycle()
+            Ui.describe("Output: MP4")
+            Ui.describe("Full screen")
+            Ui.describe("Play")
             val area = pictureArea()
             Log.i(TAG, "dragging the box over the picture: ${area[0]},${area[1]} to ${area[2]},${area[3]}")
             drag(area[0], area[1], area[2], area[3])

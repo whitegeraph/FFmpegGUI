@@ -97,7 +97,7 @@ if printf '%s\n' "$out3" | grep -qE '^OK \('; then
 else
   bad "the transition test did not finish green"
 fi
-adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL System.out | tail -40 | while IFS= read -r line; do say "log: ${line}"; done
+adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL CI-A11Y System.out | tail -60 | while IFS= read -r line; do say "log: ${line}"; done
 # The numbers the tests write, pulled from the app's own files: a log buffer is not a channel.
 adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-wm-numbers.txt" /tmp/ci-wm-numbers.txt > /dev/null 2>&1
 if [ -s /tmp/ci-wm-numbers.txt ]; then
@@ -124,6 +124,10 @@ for which in before after; do
     fi
   done
 done
+# The panel test's own view of the screen before it drew.
+if adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-panel-screen.png" "shots/ci-panel-screen.png" > /dev/null 2>&1; then
+  say "the placement screen came back, $(wc -c < shots/ci-panel-screen.png) bytes"
+fi
 # Every screenshot the tests took, and the last accessibility dump, whatever happened.
 mkdir -p shots/ci-shots
 adb pull /sdcard/ci-shots/ shots/ci-shots/ > /dev/null 2>&1 && say "the test screenshots came back: $(ls shots/ci-shots | tr '\n' ' ')"
