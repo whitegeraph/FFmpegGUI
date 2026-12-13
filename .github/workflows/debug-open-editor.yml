@@ -37,6 +37,14 @@ jobs:
           set -o pipefail
           if ! ./gradlew :app:assembleDebug --stacktrace > "$RUNNER_TEMP/build.log" 2>&1; then
             grep -nE '^(e: |FAILURE|\* What went wrong|Caused by|> )' -A4 "$RUNNER_TEMP/build.log" | head -60
+            # The compiler's own lines, as annotations: the run's log needs a sign-in to read,
+            # the annotations do not, so a broken build says why without another run.
+            grep -E '^e: ' "$RUNNER_TEMP/build.log" | head -15 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            grep -E '^e: ' "$RUNNER_TEMP/build.log" | head -1 | while IFS= read -r line; do
+              echo "first error: ${line}"
+            done
             exit 1
           fi
           tail -5 "$RUNNER_TEMP/build.log"
@@ -51,7 +59,11 @@ jobs:
           unzip -o -q app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d "$RUNNER_TEMP/dex"
           for f in "$RUNNER_TEMP"/dex/classes*.dex; do "$BT/dexdump" -f "$f"; done > "$RUNNER_TEMP/dexdump.txt"
           cp "$RUNNER_TEMP/dexdump.txt" shots/dexdump.txt 2>/dev/null || true
-          python3 scripts/dex-registers.py "$RUNNER_TEMP/dexdump.txt" ConfigScreenKt
+          # The numbers as annotations too: they can be read without a sign-in.
+          python3 scripts/dex-registers.py "$RUNNER_TEMP/dexdump.txt" ConfigScreenKt > "$RUNNER_TEMP/regs.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/regs.txt"
+          while IFS= read -r line; do echo "::notice::${line}"; done < "$RUNNER_TEMP/regs.txt"
+          grep -q 'OVER BUDGET' "$RUNNER_TEMP/regs.txt" && exit 1 || true
 
       - name: Enable KVM
         run: |
