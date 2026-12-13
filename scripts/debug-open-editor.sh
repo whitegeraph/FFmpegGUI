@@ -97,4 +97,11 @@ else
   bad "the transition test did not finish green"
 fi
 adb logcat -d -s CI-TRANSITION CI-WM System.out | tail -25 | while IFS= read -r line; do bad "transition log: ${line}"; done
+# The numbers the tests write, pulled from the app's own files: a log buffer is not a channel.
+adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-wm-numbers.txt" /tmp/ci-wm-numbers.txt > /dev/null 2>&1
+if [ -s /tmp/ci-wm-numbers.txt ]; then
+  while IFS= read -r line; do say "numbers: ${line}"; done < /tmp/ci-wm-numbers.txt
+else
+  bad "the watermark numbers file was not written"
+fi
 exit 0

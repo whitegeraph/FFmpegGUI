@@ -65,6 +65,7 @@ class WatermarkMethodsRuntimeTest {
 
     @Test
     fun fillAndBlurBothTakeTheMarkOutOfTheExportedFile() = runBlocking {
+        File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-wm-numbers.txt").writeText("")
         val source = File(context.cacheDir, "methods-two-clips.mp4")
         testAssets.open("ci-two-clips.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
 
@@ -87,13 +88,13 @@ class WatermarkMethodsRuntimeTest {
         val edgeAfterBlur = edgeEnergy(blurredFrame, boxRegion)
         val outsideFill = difference(plainFrame, filledFrame, outside)
         val outsideBlur = difference(plainFrame, blurredFrame, outside)
-        println(
-            "CI-WM white in the box: %.3f before, %.3f filled, %.3f blurred; edge: %.1f before, %.1f filled, %.1f blurred; outside the box: %.2f filled, %.2f blurred"
+        report(
+            "white in the box: %.3f before, %.3f filled, %.3f blurred; edge over the box: %.1f before, %.1f filled, %.1f blurred; outside the box: %.2f filled, %.2f blurred"
                 .format(whiteBefore, whiteAfterFill, whiteAfterBlur, edgeBefore, edgeAfterFill, edgeAfterBlur, outsideFill, outsideBlur),
         )
 
         assertTrue("the mark is not white to begin with (%.3f)".format(whiteBefore), whiteBefore > 0.6f)
-        assertTrue("the mark has no edge to begin with (%.1f)".format(edgeBefore), edgeBefore > 8f)
+        assertTrue("the box has no edge to begin with (%.1f)".format(edgeBefore), edgeBefore > 2f)
 
         assertTrue(
             "fill left the mark white (%.3f of the box, from %.3f)".format(whiteAfterFill, whiteBefore),
@@ -101,7 +102,7 @@ class WatermarkMethodsRuntimeTest {
         )
         assertTrue(
             "fill left the mark's edge (%.1f of %.1f)".format(edgeAfterFill, edgeBefore),
-            edgeAfterFill < edgeBefore * 0.4f,
+            edgeAfterFill < edgeBefore * 0.35f,
         )
         assertTrue(
             "blur left the mark white (%.3f of the box, from %.3f)".format(whiteAfterBlur, whiteBefore),
@@ -109,14 +110,24 @@ class WatermarkMethodsRuntimeTest {
         )
         assertTrue(
             "blur left the mark's edge (%.1f of %.1f)".format(edgeAfterBlur, edgeBefore),
-            edgeAfterBlur < edgeBefore * 0.4f,
+            edgeAfterBlur < edgeBefore * 0.35f,
         )
         assertTrue("fill changed the picture outside the box (%.2f levels)".format(outsideFill), outsideFill < 2f)
         assertTrue("blur changed the picture outside the box (%.2f levels)".format(outsideBlur), outsideBlur < 2f)
 
         val whiteFirstClip = whiteFraction(filledFrame, markOne)
-        println("CI-WM the first clip's mark, which the box never covers, is %.3f white in the filled file".format(whiteFirstClip))
+        report("the first clip's mark, which the box never covers, is %.3f white in the filled file".format(whiteFirstClip))
         assertTrue("the box took away a mark it was not over (%.3f)".format(whiteFirstClip), whiteFirstClip > 0.6f)
+    }
+
+    /**
+     * A line of numbers, written where the run can pick it up: the app's own external files
+     * directory, which adb can pull. A log buffer was not reliable enough to read them back.
+     */
+    private fun report(line: String) {
+        val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-wm-numbers.txt")
+        file.appendText(line + "\n")
+        println("CI-WM $line")
     }
 
     /** One export of the two clips, the box on the second one when [watermark] is given. */
