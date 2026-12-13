@@ -360,6 +360,9 @@ class ExportSmokeTest {
                 listOf(Triple("cap-$cap", 3, true), Triple("cap-$cap", 4, true))
             }
             for ((kind, count, audio) in controls) {
+                // Which configuration is running, before it runs: if the process dies mid-sweep,
+                // the last line of the log names the one that killed it.
+                android.util.Log.i("CI-A11Y", "CONTROL_START kind=$kind count=$count audio=$audio")
                 val done = java.util.concurrent.CountDownLatch(1)
                 val failure = java.util.concurrent.atomic.AtomicReference<Throwable>()
                 main.post {

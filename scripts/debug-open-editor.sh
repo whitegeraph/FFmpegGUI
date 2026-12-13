@@ -122,4 +122,6 @@ else
   say "the crash buffer is empty"
 fi
 adb logcat -d | grep -E 'ExportSmokeTest|TestRunner|Force finishing|Process .* died|Killing [0-9]+:' | tail -15 | while IFS= read -r line; do bad "around the test: ${line}"; done
+# The sweep's own last words: the configuration it was on when the process died.
+adb logcat -d -s CI-A11Y | tail -25 | while IFS= read -r line; do bad "sweep: ${line}"; done
 exit 0
