@@ -109,4 +109,17 @@ adb logcat -d > shots/suite-logcat.txt
 grep -E 'VerifyError|Verifier rejected class|FATAL EXCEPTION|Fatal signal|SIGSEGV|lowmemorykiller|OutOfMemory|Killing [0-9]+:' shots/suite-logcat.txt | head -25 | while IFS= read -r line; do
   bad "logcat: ${line}"
 done
+# The same test alone, so its death is not mixed up with the eight classes around it, and
+# the crash buffer, which is where a native death writes and the main log does not.
+say "run ExportSmokeTest alone"
+out2=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.ExportSmokeTest "$inst" 2>&1)
+printf '%s\n' "$out2" > shots/export-alone.txt
+printf '%s\n' "$out2" | tail -30 | while IFS= read -r line; do bad "export alone: ${line}"; done
+adb logcat -d -b crash > shots/crash-buffer.txt 2>/dev/null || true
+if [ -s shots/crash-buffer.txt ]; then
+  tail -30 shots/crash-buffer.txt | while IFS= read -r line; do bad "crash buffer: ${line}"; done
+else
+  say "the crash buffer is empty"
+fi
+adb logcat -d | grep -E 'ExportSmokeTest|TestRunner|Force finishing|Process .* died|Killing [0-9]+:' | tail -15 | while IFS= read -r line; do bad "around the test: ${line}"; done
 exit 0
