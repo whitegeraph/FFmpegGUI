@@ -3611,8 +3611,19 @@ private fun eraseStill(context: android.content.Context, uri: android.net.Uri, a
 }
 
 
-private val INLINE_SCOPE_TOOLS = setOf(EditorTool.SMART_CUTS, EditorTool.SMART_SCENES,
-    EditorTool.SMART_BEATS, EditorTool.SUBTITLE, EditorTool.WATERMARK)
+private val INLINE_SCOPE_TOOLS = setOf(
+    // The smart tools and the transcript, which read one clip's file.
+    EditorTool.SMART_CUTS, EditorTool.SMART_SCENES, EditorTool.SMART_BEATS, EditorTool.SUBTITLE,
+    EditorTool.WATERMARK,
+    // The picture tools, which read and write the scope's effects (scopeEffects/updateScope).
+    EditorTool.TRANSFORM, EditorTool.COLOR, EditorTool.DETAILS, EditorTool.KEY, EditorTool.FADE,
+    EditorTool.SPEED, EditorTool.FRAMING, EditorTool.MOTION, EditorTool.TRANSITION,
+    EditorTool.SMART_FOLLOW_CROP,
+    // The sound tools, whose effects follow the selected sound or clip (fxEffects/fxChange).
+    EditorTool.VOLUME, EditorTool.AUDIO_EQ, EditorTool.AUDIO_CLEAN, EditorTool.AUDIO_DYNAMICS,
+    EditorTool.AUDIO_SPACE, EditorTool.AUDIO_FX, EditorTool.AUDIO_STEREO, EditorTool.AUDIO_PITCH,
+    EditorTool.AUDIO_DENOISE, EditorTool.AUDIO_SILENCE,
+)
 
 /** The editor's existing scope chips, kept together with the full tool title. */
 @Composable
