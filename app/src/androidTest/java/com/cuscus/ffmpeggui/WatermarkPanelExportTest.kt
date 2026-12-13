@@ -179,22 +179,35 @@ class WatermarkPanelExportTest {
         return false
     }
 
-    /** Waits for the editor to write an export, and hands back the file once it is there. */
-    private fun waitForExport(timeoutMs: Long): File? {
+    /** The ids of the videos already in the app's public folder, so a new one can be told apart. */
+    private fun mediaIds(): Set<Long> {
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val ids = mutableSetOf<Long>()
+        context.contentResolver.query(collection, arrayOf(MediaStore.Video.Media._ID), null, null, null)
+            ?.use { cursor -> while (cursor.moveToNext()) ids.add(cursor.getLong(0)) }
+        return ids
+    }
+
+    /**
+     * Waits for the editor to write an export, and hands back the file once it is there. Found
+     * by being new rather than by its name: the export carries the clip's own name, so a name
+     * filter cannot tell the export from the clip it came from.
+     */
+    private fun waitForExport(known: Set<Long>, timeoutMs: Long): File? {
         val end = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < end) {
-            val found = newestExportOrNull()
+            val found = newestExportOrNull(known)
             if (found != null) {
                 Thread.sleep(1_500)
-                return newestExportOrNull() ?: found
+                return newestExportOrNull(known) ?: found
             }
             Thread.sleep(2_000)
         }
         return null
     }
 
-    /** The newest export the editor wrote into its public folder, or null while there is none. */
-    private fun newestExportOrNull(): File? {
+    /** The newest video in the app's public folder that is not one of [known], or null. */
+    private fun newestExportOrNull(known: Set<Long>): File? {
         val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
@@ -215,7 +228,7 @@ class WatermarkPanelExportTest {
                 val name = cursor.getString(1) ?: continue
                 val path = cursor.getString(2) ?: ""
                 if (path.contains("-CI")) continue
-                if (name == "ci-panel-two-clips.mp4") continue
+                if (cursor.getLong(0) in known) continue
                 bestId = cursor.getLong(0)
                 bestName = name
                 break
@@ -304,8 +317,13 @@ class WatermarkPanelExportTest {
                 (beforePlay + afterPlay).filterNotNull().distinct().size > 1,
             )
 
+            // The top bar's Export opens the export sheet; the sheet's own "Convert to MP4"
+            // is what starts it. Clicking only the first left the sheet open and wrote nothing.
             assertTrue("no Export control", Ui.click("Export"))
-            val finished = waitForExport(240_000)
+            assertTrue("the export sheet never came up", waitForLine("Convert to MP4", 30_000))
+            val known = mediaIds()
+            assertTrue("could not start the export", Ui.click("Convert to MP4"))
+            val finished = waitForExport(known, 240_000)
             shot("panel-exported-$method")
             assertTrue("the export never wrote a file into Movies/FFmpegGUI", finished != null)
             return finished!!
