@@ -69,7 +69,7 @@ internal fun Watermark.boxIn(
  * pixel left in it and the box keeps a seventh of its edge.
  */
 internal fun Watermark.blurSigma(box: WatermarkBox): Double =
-    (min(box.width, box.height) * (0.6 + 0.8 * blurStrength.coerceIn(0f, 1f))).coerceIn(4.0, 40.0)
+    (min(box.width, box.height) * (0.6 + 0.8 * blurStrength.coerceIn(0f, 1f))).coerceAtLeast(4.0)
 
 /**
  * How much the fill's own seams are softened, in pixels: delogo works the
@@ -120,13 +120,16 @@ internal fun watermarkFilter(
     }
 }
 
-/** [box] grown by [grow] on every side, as far as the frame allows. */
+/**
+ * [box] grown by [grow] on every side, as far as the frame allows, on whole chroma pairs: the
+ * crop is read off a 4:2:0 picture, where an odd offset or size would pull in the wrong pixels.
+ */
 internal fun grown(box: WatermarkBox, grow: Int, frameWidth: Int, frameHeight: Int): WatermarkBox {
-    val x = (box.x - grow).coerceAtLeast(0)
-    val y = (box.y - grow).coerceAtLeast(0)
+    val x = ((box.x - grow).coerceAtLeast(0) / 2) * 2
+    val y = ((box.y - grow).coerceAtLeast(0) / 2) * 2
     val right = (box.x + box.width + grow).coerceAtMost(frameWidth)
     val bottom = (box.y + box.height + grow).coerceAtMost(frameHeight)
-    return WatermarkBox(x = x, y = y, width = right - x, height = bottom - y)
+    return WatermarkBox(x = x, y = y, width = ((right - x) / 2) * 2, height = ((bottom - y) / 2) * 2)
 }
 
 /** The box of [frame] blurred by [sigma], laid back where it was. */

@@ -95,6 +95,13 @@ class WatermarkMethodsRuntimeTest {
                 .format(whiteBefore, whiteAfterFill, whiteAfterBlur, edgeBefore, edgeAfterFill, edgeAfterBlur, outsideFill, outsideBlur),
         )
 
+        // The same three states, cropped around the box and written out beside the numbers, so
+        // the picture he is shown comes from these exported files and not from a mock-up.
+        val crop = intArrayOf(200, 112, 320, 180)
+        saveCrop("ci-wm-plain.png", plainFrame, crop, zoom = 4)
+        saveCrop("ci-wm-fill.png", filledFrame, crop, zoom = 4)
+        saveCrop("ci-wm-blur.png", blurredFrame, crop, zoom = 4)
+
         assertTrue("the mark is not white to begin with (%.3f)".format(whiteBefore), whiteBefore > 0.6f)
         assertTrue("the box has no edge to begin with (%.1f)".format(edgeBefore), edgeBefore > 2f)
 
@@ -121,8 +128,14 @@ class WatermarkMethodsRuntimeTest {
         assertTrue("fill changed the picture outside the box (%.2f levels)".format(outsideFill), outsideFill < 2f)
         assertTrue("blur changed the picture outside the box (%.2f levels)".format(outsideBlur), outsideBlur < 2f)
 
-        val whiteFirstClip = whiteFraction(filledFrame, markOne)
-        report("the first clip's mark, which the box never covers, is %.3f white in the filled file".format(whiteFirstClip))
+        // The first clip's mark: the box is on the second clip, so this one has to come out of
+        // both exports exactly as the export without a watermark made it.
+        val firstClipFill = difference(plainFrame, filledFrame, markOne)
+        val firstClipBlur = difference(plainFrame, blurredFrame, markOne)
+        report(
+            "the first clip, which the box is never over: %.2f levels changed by the fill, %.2f by the blur"
+                .format(firstClipFill, firstClipBlur),
+        )
         // How bright the patch is against the picture beside it: a blur keeps some of the mark's
         // light, and this is the number that says how much.
         val beside = intArrayOf(150, 148, 205, 170)
@@ -131,14 +144,9 @@ class WatermarkMethodsRuntimeTest {
                 .format(level(plainFrame, boxRegion), level(filledFrame, boxRegion), level(blurredFrame, boxRegion)) +
                 "; beside: %.1f plain".format(level(plainFrame, beside)),
         )
-        assertTrue("the box took away a mark it was not over (%.3f)".format(whiteFirstClip), whiteFirstClip > 0.6f)
+        assertTrue("the fill changed the first clip (%.2f levels)".format(firstClipFill), firstClipFill < 2f)
+        assertTrue("the blur changed the first clip (%.2f levels)".format(firstClipBlur), firstClipBlur < 2f)
 
-        // The same three states, cropped around the box and written out beside the numbers, so
-        // the picture he is shown comes from these exported files and not from a mock-up.
-        val crop = intArrayOf(200, 112, 320, 180)
-        saveCrop("ci-wm-plain.png", plainFrame, crop, zoom = 4)
-        saveCrop("ci-wm-fill.png", filledFrame, crop, zoom = 4)
-        saveCrop("ci-wm-blur.png", blurredFrame, crop, zoom = 4)
     }
 
     /**
