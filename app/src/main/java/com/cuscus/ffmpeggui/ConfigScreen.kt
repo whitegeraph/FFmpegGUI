@@ -2713,7 +2713,29 @@ fun ConfigScreen(
                     if (!full && !placingWatermark) topBar(playerSide, usualLayout)
                     movablePreview(Modifier.weight(1f).fillMaxWidth())
                     if (!full && !placingWatermark) controls()
-                    if (!full) toolsPane(Modifier.fillMaxWidth().height(toolsHeight))
+                    if (!full) {
+                        if (placingWatermark) {
+                            // Placing owns the screen: the panel and the tool row are away and
+                            // the tick is the only control, so the picture is as big as the
+                            // phone allows while a finger is putting the box on it.
+                            androidx.compose.foundation.layout.Row(
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                androidx.compose.material3.FilledIconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        selectedTool = null
+                                    },
+                                    shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                                ) {
+                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.panel_done))
+                                }
+                            }
+                        } else {
+                            toolsPane(Modifier.fillMaxWidth().height(toolsHeight))
+                        }
+                    }
                 }
             }
             if (full) {
