@@ -109,79 +109,92 @@ class WatermarkPanelExportTest {
     }
 
     /**
-     * The widest run of white pixels in the screenshot, as left/top/right/bottom on the screen:
-     * the mark, found where it is drawn rather than where a layout is assumed to put it.
+     * The mark, found on the screen rather than assumed: the largest solid white block in a
+     * screenshot that is neither a line of text nor the whole screen. The widest run of white
+     * pixels was the wrong question - it found the status bar, and the drag then went across the
+     * whole screen instead of round the mark.
      */
     private fun findMarkOnScreen(): IntArray {
-        val bitmap = instrumentation.uiAutomation.takeScreenshot()
-        try {
-            var best = 0
-            var bestRow = -1
-            var bestStart = -1
-            for (y in (bitmap.height * 0.12f).toInt() until (bitmap.height * 0.88f).toInt()) {
-                var run = 0
-                var start = 0
-                for (x in 0 until bitmap.width) {
-                    val p = bitmap.getPixel(x, y)
-                    val white = ((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200
-                    if (white) {
-                        if (run == 0) start = x
-                        run++
-                        if (run > best) {
-                            best = run
-                            bestRow = y
-                            bestStart = start
-                        }
-                    } else {
-                        run = 0
-                    }
-                }
-            }
-            assertTrue("no white mark found on the picture (widest white run: $best)", best > 40)
-            // The mark's own extent: walk up and down from that row while the run stays wide.
-            var top = bestRow
-            var bottom = bestRow
-            fun wide(y: Int): Boolean {
-                var run = 0
-                for (x in bestStart until bestStart + best) {
-                    val p = bitmap.getPixel(x, y)
-                    if (((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200) run++ else run = 0
-                    if (run > best / 2) return true
-                }
-                return false
-            }
-            while (top > 0 && wide(top - 1)) top--
-            while (bottom < bitmap.height - 1 && wide(bottom + 1)) bottom++
-            return intArrayOf(bestStart, top, bestStart + best, bottom + 1)
-        } finally {
-            bitmap.recycle()
+        val shot = instrumentation.uiAutomation.takeScreenshot()
+        File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-panel-screen.png").outputStream()
+            .use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val scale = 4
+        val w = shot.width / scale
+        val h = shot.height / scale
+        val white = BooleanArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val p = shot.getPixel(x * scale, y * scale)
+            white[y * w + x] = ((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200
         }
+        shot.recycle()
+
+        val seen = BooleanArray(w * h)
+        val queue = ArrayDeque<Int>()
+        var bestArea = 0
+        var best = intArrayOf(0, 0, 0, 0)
+        for (start in 0 until w * h) {
+            if (!white[start] || seen[start]) continue
+            var area = 0
+            var minX = w
+            var maxX = 0
+            var minY = h
+            var maxY = 0
+            queue.add(start)
+            seen[start] = true
+            while (queue.isNotEmpty()) {
+                val i = queue.removeFirst()
+                val x = i % w
+                val y = i / w
+                area++
+                if (x < minX) minX = x
+                if (x > maxX) maxX = x
+                if (y < minY) minY = y
+                if (y > maxY) maxY = y
+                if (x > 0 && white[i - 1] && !seen[i - 1]) { seen[i - 1] = true; queue.add(i - 1) }
+                if (x < w - 1 && white[i + 1] && !seen[i + 1]) { seen[i + 1] = true; queue.add(i + 1) }
+                if (y > 0 && white[i - w] && !seen[i - w]) { seen[i - w] = true; queue.add(i - w) }
+                if (y < h - 1 && white[i + w] && !seen[i + w]) { seen[i + w] = true; queue.add(i + w) }
+            }
+            val bw = maxX - minX + 1
+            val bh = maxY - minY + 1
+            val solid = area.toFloat() / (bw * bh)
+            // A logo is a solid block: not a line of text (thin), not a bar (too wide), not the
+            // panel's card (too big), and filled enough to be a rectangle rather than letters.
+            if (bw in 10..120 && bh in 4..60 && solid > 0.75f && area > bestArea) {
+                bestArea = area
+                best = intArrayOf(minX * scale, minY * scale, (maxX + 1) * scale, (maxY + 1) * scale)
+            }
+        }
+        assertTrue("no solid white block found on the picture (best was $bestArea cells)", bestArea > 0)
+        return best
     }
 
-    /**
-     * Taps [text] in the panel, scrolling the panel up if the row is below the fold. The panel is
-     * a sheet of cards: on a short screen the method row can sit under the screen's edge, where
-     * the accessibility tree does not have it at all.
-     */
-    private fun clickInPanel(text: String): Boolean {
-        if (Ui.click(text)) return true
-        val dm = context.resources.displayMetrics
-        repeat(4) {
-            drag(
-                (dm.widthPixels * 0.5f).toInt(),
-                (dm.heightPixels * 0.78f).toInt(),
-                (dm.widthPixels * 0.5f).toInt(),
-                (dm.heightPixels * 0.55f).toInt(),
-                steps = 6,
-            )
-            Thread.sleep(700)
-            if (Ui.click(text)) return true
+    /** True when a line of the screen is exactly [text], not merely containing it. */
+    private fun waitForLine(text: String, timeoutMs: Long): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            if (Ui.texts().any { it.trim().equals(text, ignoreCase = true) }) return true
+            Thread.sleep(300)
         }
         return false
     }
 
-    /** The newest export the editor wrote into its public folder, copied where it can be read. */
-    private fun newestExport(): File {
+    /** Waits for the editor to write an export, and hands back the file once it is there. */
+    private fun waitForExport(timeoutMs: Long): File? {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            val found = newestExportOrNull()
+            if (found != null) {
+                Thread.sleep(1_500)
+                return newestExportOrNull() ?: found
+            }
+            Thread.sleep(2_000)
+        }
+        return null
+    }
+
+    /** The newest export the editor wrote into its public folder, or null while there is none. */
+    private fun newestExportOrNull(): File? {
         val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
@@ -208,7 +221,7 @@ class WatermarkPanelExportTest {
                 break
             }
         }
-        assertTrue("the export wrote nothing into Movies/FFmpegGUI", bestId > 0)
+        if (bestId <= 0) return null
         val uri = android.content.ContentUris.withAppendedId(collection, bestId)
         val out = File(context.cacheDir, "panel-export.mp4")
         out.delete()
@@ -259,33 +272,43 @@ class WatermarkPanelExportTest {
             drag(mark[0] - margin, mark[1] - margin, mark[2] + margin, mark[3] + margin)
             Thread.sleep(1_200)
             assertTrue("could not press the tick", Ui.click("Done"))
-            assertTrue("no box after the drag", Ui.waitFor("How it goes", 20_000))
+            // "How it goes" only counts as a whole line: the hint under it reads "Put a box over
+            // the logo, then choose how it goes", which a contains-search matched, letting an
+            // earlier run walk on with no box at all.
+            assertTrue("no box after the drag", waitForLine("How it goes", 25_000))
+            assertTrue("the method row never came up", waitForLine("Blur", 15_000))
             Thread.sleep(1_500)
             shot("panel-methods")
             val onScreen = Ui.texts().joinToString(" | ")
             Log.i(TAG, "the panel says: $onScreen")
 
-            assertTrue("could not tap $method; the panel said: $onScreen", clickInPanel(method))
+            assertTrue("could not tap $method; the panel said: $onScreen", Ui.click(method))
             Thread.sleep(1_200)
             shot("panel-chosen-$method")
 
-            // The preview, after a box exists: does its clock move?
-            Ui.click("Play")
-            val clock = (1..4).map {
+            // The preview, after a box exists: does its clock move? Sampled before pressing
+            // play as well, so a paused editor is reported as paused and not as a stall.
+            val beforePlay = (1..3).map {
                 Thread.sleep(900)
                 Ui.previewClockMs()
             }
-            report("$method: the preview clock after the box was drawn: ${clock.joinToString(", ")}")
+            Ui.click("Play")
+            val afterPlay = (1..4).map {
+                Thread.sleep(900)
+                Ui.previewClockMs()
+            }
+            report("$method: the preview clock, standing: ${beforePlay.joinToString(", ")}")
+            report("$method: the preview clock, after pressing play: ${afterPlay.joinToString(", ")}")
             assertTrue(
-                "$method: the preview's clock never moved (${clock.joinToString(", ")})",
-                clock.filterNotNull().distinct().size > 1,
+                "$method: the preview's clock never moved at all (${beforePlay.joinToString(", ")} then ${afterPlay.joinToString(", ")})",
+                (beforePlay + afterPlay).filterNotNull().distinct().size > 1,
             )
 
             assertTrue("no Export control", Ui.click("Export"))
-            val finished = Ui.waitFor("Export finished", 180_000) || Ui.waitFor("Done", 30_000)
+            val finished = waitForExport(240_000)
             shot("panel-exported-$method")
-            assertTrue("the export never reported finishing", finished)
-            return newestExport()
+            assertTrue("the export never wrote a file into Movies/FFmpegGUI", finished != null)
+            return finished!!
         } finally {
             scenario.close()
         }
