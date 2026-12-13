@@ -525,6 +525,14 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         shortClipPcmCapMs = newClips.asSequence().filterNot { it.isStill }.map { it.expectedLengthMs }
             .filter { it in 1L..SHORT_AUDIO_CLIP_MS }.minOrNull()
             ?.let { (it - BUFFER_END_MARGIN_MS).coerceIn(0L, MAX_SHORT_CLIP_BUFFER_MS) }
+        // The freeze on the second clip: what the cap was given, in the real editor.
+        android.util.Log.i(
+            "PreviewCap",
+            "clips=" + newClips.size +
+                " expectedLengthMs=" + newClips.map { it.expectedLengthMs } +
+                " isStill=" + newClips.map { it.isStill } +
+                " capMs=" + shortClipPcmCapMs,
+        )
         clips = newClips
         if (diagnosing) DebugBench.testUri = newClips.firstOrNull()?.uri
         lengths = newClips.map { it.expectedLengthMs }.toMutableList()
