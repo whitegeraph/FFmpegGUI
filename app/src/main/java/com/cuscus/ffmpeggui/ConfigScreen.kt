@@ -1391,6 +1391,7 @@ fun ConfigScreen(
     val contentAlpha by animateFloatAsState(if (isManualMode) 0.3f else 1f, label = "")
     // Full height of the open panel's content; the panel grows to show it all (see below).
     var panelContentPx by remember { mutableIntStateOf(0) }
+    var panelHeaderPx by remember { mutableIntStateOf(0) }
 
     // The four parts of the editor, laid out below for the shape of the window.
     // On a screen wider than it is tall the top bar has the switch that moves the player
@@ -1756,6 +1757,7 @@ fun ConfigScreen(
         // A panel on its way out reads the current selection, which may already
         // be another one (its clip undone, say): it takes no more touches, so it
         // cannot edit what it no longer belongs to.
+        val usesScopePicker = tool in INLINE_SCOPE_TOOLS
         ToolPanel(
             title = stringResource(tool.labelRes),
             scope = when (tool) {
@@ -1763,8 +1765,12 @@ fun ConfigScreen(
                 // Its own card says where it applies, in words; a chip here would be
                 // the same fact twice, and the title needs the room.
                 EditorTool.WATERMARK -> null
-                else -> scopeLabel
+                else -> scopeLabel.takeUnless { usesScopePicker }
             },
+            scopePicker = if (usesScopePicker) {
+                { EditorScopeChips(timeline.clips, scopeClipId, selectClip) }
+            } else null,
+            onHeaderHeight = if (tool == selectedTool) ({ panelHeaderPx = it }) else null,
             icon = tool.icon,
             family = tool.family,
             onContentHeight = if (tool == selectedTool) {
@@ -1779,14 +1785,6 @@ fun ConfigScreen(
             modifier = if (tool != selectedTool) Modifier.ignoringTouches() else Modifier,
             rounded = side,
         ) {
-            if(tool in listOf(EditorTool.SMART_CUTS,EditorTool.SMART_SCENES,EditorTool.SMART_BEATS,EditorTool.SUBTITLE)) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected=scopeClipId==null,onClick={selectClip(null)},label={Text(stringResource(R.string.scope_whole))})
-                    timeline.clips.forEachIndexed {i,clip->
-                        FilterChip(selected=scopeClipId==clip.id,onClick={selectClip(clip.id)},label={Text(stringResource(R.string.scope_clip,i+1))})
-                    }
-                }
-            }
             if(scopeClipId!=null && tool in listOf(EditorTool.AUDIO_EQ,EditorTool.AUDIO_CLEAN,EditorTool.AUDIO_DYNAMICS,EditorTool.AUDIO_SPACE,EditorTool.AUDIO_FX,EditorTool.AUDIO_STEREO,EditorTool.AUDIO_PITCH)) Text("This clip only, before the join. Export includes these changes. Live preview does not yet include this clip's audio effects.",style=MaterialTheme.typography.bodySmall)
             if(tool==EditorTool.SUBTITLE && scopeClipId!=null) Text("Transcript cuts and Keep affect this clip only. A line outside this clip makes no change.",style=MaterialTheme.typography.bodySmall)
             when (tool) {
@@ -2720,7 +2718,7 @@ fun ConfigScreen(
                     // Placing the box, the panel drops to its smallest: the video takes the rest.
                     EDITOR_TOOLS_HEIGHT
                 } else {
-                    (PANEL_HEADER_HEIGHT + with(density) { panelContentPx.toDp() } + 8.dp).coerceIn(EDITOR_TOOLS_HEIGHT, tallestTools)
+                    (with(density) { (panelHeaderPx + panelContentPx).toDp() }.coerceAtLeast(PANEL_HEADER_HEIGHT) + 8.dp).coerceIn(EDITOR_TOOLS_HEIGHT, tallestTools)
                 }
                 val toolsHeight by animateDpAsState(
                     targetValue = wantedTools,
@@ -3628,5 +3626,32 @@ private fun eraseStill(context: android.content.Context, uri: android.net.Uri, a
         null
     } finally {
         frame.recycle()
+    }
+}
+
+
+private val INLINE_SCOPE_TOOLS = setOf(EditorTool.SMART_CUTS, EditorTool.SMART_SCENES,
+    EditorTool.SMART_BEATS, EditorTool.SUBTITLE)
+
+/** The editor's existing scope chips, kept together with the full tool title. */
+@Composable
+private fun EditorScopeChips(clips: List<Clip>, selected: String?, onSelect: (String?) -> Unit) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val index = clips.indexOfFirst { it.id == selected } + 1
+    LaunchedEffect(index) {
+        val layout = list.layoutInfo
+        if (layout.visibleItemsInfo.none { it.index == index && it.offset >= layout.viewportStartOffset &&
+                it.offset + it.size <= layout.viewportEndOffset }) list.scrollToItem(index)
+    }
+    LazyRow(state = list, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "whole-video") {
+            FilterChip(selected = selected == null, onClick = { onSelect(null) },
+                label = { Text(stringResource(R.string.scope_whole), maxLines = 1) })
+        }
+        items(clips.size, key = { "clip:" + clips[it].id }) { i ->
+            val id = clips[i].id
+            FilterChip(selected = selected == id, onClick = { onSelect(id) },
+                label = { Text(stringResource(R.string.scope_clip, i + 1), maxLines = 1) })
+        }
     }
 }
