@@ -1102,7 +1102,10 @@ fun ConfigScreen(
     // -- Tool rows ----------------------------------------------------------------------------
     // In manual mode only the command can change; everything else is frozen.
     fun item(tool: EditorTool, clipId: String?) = ToolbarItem(
-        labelRes = tool.labelRes,
+        // The row's label is the short one where the tool's own title is long: the
+        // panel says "Remove watermark", the row says "Watermark", so the tile stays
+        // the size of the others and the row shows more tools.
+        labelRes = if (tool == EditorTool.WATERMARK) R.string.tool_watermark_rail else tool.labelRes,
         icon = tool.icon,
         enabled = !isManualMode || tool == EditorTool.COMMAND,
         family = tool.family,
@@ -3032,8 +3035,10 @@ internal fun EditorTopBar(
                 text = fileName,
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
+                // A long name wraps onto a second line instead of losing its middle:
+                // the bar grows a line, and the file he opened is still readable.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             if (stackSteps != null) {
                 // Where one is among the stacked editors, in the bar, out of the way of everything.
