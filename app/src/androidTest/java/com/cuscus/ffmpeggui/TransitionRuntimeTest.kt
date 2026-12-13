@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.cuscus.ffmpeggui.core.command.CommandBuilder
 import com.cuscus.ffmpeggui.core.command.MediaPaths
 import com.cuscus.ffmpeggui.core.engine.ExecutionResult
+import com.cuscus.ffmpeggui.core.model.ColorSettings
 import com.cuscus.ffmpeggui.core.model.ConversionRequest
 import com.cuscus.ffmpeggui.core.model.Effects
 import com.cuscus.ffmpeggui.core.model.OutputFormat
@@ -60,7 +61,14 @@ class TransitionRuntimeTest {
             sources = listOf(SourceInfo(durationMs = 4_000, width = width, height = height, hasAudio = false)),
             segments = listOf(
                 Segment(source = 0, startMs = 0, endMs = clipMs, effects = Effects(transition = Transition(TransitionKind.FADE, fadeMs))),
-                Segment(source = 0, startMs = clipMs, endMs = 4_000),
+                // The second clip is made clearly darker than the first: the two halves of the
+                // asset look too much alike for a fade between them to be measurable.
+                Segment(
+                    source = 0,
+                    startMs = clipMs,
+                    endMs = 4_000,
+                    effects = Effects(color = ColorSettings(brightness = -0.45f)),
+                ),
             ),
         )
 
@@ -100,19 +108,19 @@ class TransitionRuntimeTest {
 
         assertTrue(
             "the two clips look the same (%.1f), so this file cannot show a fade".format(clipsDiffer),
-            clipsDiffer > 12f,
+            clipsDiffer > 25f,
         )
         assertTrue(
             "the middle of the fade looks like the first clip (%.1f): the fade is not in the file".format(middleFromFirst),
-            middleFromFirst > 6f,
+            middleFromFirst > 8f,
         )
         assertTrue(
             "the middle of the fade looks like the second clip (%.1f): the fade is not in the file".format(middleFromSecond),
-            middleFromSecond > 6f,
+            middleFromSecond > 8f,
         )
         assertTrue(
             "the middle of the fade (%.1f from the mix) is not a mix of the two clips".format(middleFromMix),
-            middleFromMix < minOf(middleFromFirst, middleFromSecond) * 0.7f,
+            middleFromMix < minOf(middleFromFirst, middleFromSecond) * 0.6f,
         )
     }
 
