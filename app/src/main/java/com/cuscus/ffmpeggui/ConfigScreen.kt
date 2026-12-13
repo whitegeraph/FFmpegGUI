@@ -509,23 +509,20 @@ fun ConfigScreen(
     }
     val scopeClipId = selectedClip?.id
     LaunchedEffect(scopeClipId) {smartEdit.onClipScope(scopeClipId)}
-    // Where the dub is made: the clip he selected, or the whole video. The label under the two
-    // choices is the clip's place on the finished video, in the words the timeline uses.
-    var dubScopeChoice by rememberSaveable { mutableStateOf(com.cuscus.ffmpeggui.dub.DubScopeChoice.WHOLE) }
-    val dubClipLabel = selectedClip?.let { clip ->
-        val from = timeline.startOf(selectedIndex)
-        "This clip: ${com.cuscus.ffmpeggui.dub.clockText(from)} to ${com.cuscus.ffmpeggui.dub.clockText(from + clip.lengthMs)}"
+    // Where the dub is made comes from the header row, like every other scoped tool: a clip chosen
+    // there, or the whole video. The row is the only place the choice is made, so a clip's dub
+    // always has its clip.
+    val dubScopeChoice = if (scopeClipId == null) {
+        com.cuscus.ffmpeggui.dub.DubScopeChoice.WHOLE
+    } else {
+        com.cuscus.ffmpeggui.dub.DubScopeChoice.CLIP
     }
     LaunchedEffect(dubScopeChoice, selectedIndex) {
         onDubScope(dubScopeChoice, selectedIndex.takeIf { it >= 0 })
     }
     // The magic eraser on a video clip: a still of the clip to paint on, taken at the playhead
-    // from the clip's own source, and the choice of where the paint goes.
-    var eraseScope by rememberSaveable { mutableStateOf(WatermarkScope.CLIP) }
-    val eraseClipLabel = selectedClip?.let { clip ->
-        val from = timeline.startOf(selectedIndex)
-        "${com.cuscus.ffmpeggui.dub.clockText(from)} to ${com.cuscus.ffmpeggui.dub.clockText(from + clip.lengthMs)}"
-    }
+    // from the clip's own source. Where the paint goes is the header row's choice, like the
+    // watermark's box.
     val eraseStillContext = LocalContext.current
     val eraseClipFrame by produceState<android.net.Uri?>(initialValue = null, listOf(selectedTool, scopeClipId)) {
         value = null
@@ -1760,7 +1757,10 @@ fun ConfigScreen(
         // A panel on its way out reads the current selection, which may already
         // be another one (its clip undone, say): it takes no more touches, so it
         // cannot edit what it no longer belongs to.
-        val usesScopePicker = tool in INLINE_SCOPE_TOOLS
+        // Only where a scope exists to point at: a picture in the picture editor has no
+        // clips, and a chip that cannot change anything is the same lie as a row above a
+        // tool that edits a sound.
+        val usesScopePicker = tool in INLINE_SCOPE_TOOLS && timeline.clips.isNotEmpty()
         ToolPanel(
             title = stringResource(tool.labelRes),
             scope = when (tool) {
@@ -2188,30 +2188,23 @@ fun ConfigScreen(
                     showZones = hdrZonesShown,
                     onShowZones = { hdrZonesShown = it },
                 )
-                // A clip selected: the eraser paints on that clip, and the paint goes on it or on
-                // the whole video. A picture selected: the eraser is on the picture, as it was.
-                EditorTool.OVERLAY_ERASE -> selectedClip?.let { clip ->
-                    com.cuscus.ffmpeggui.erase.MagicEraseClipPanel(
-                        erase = clip.effects.clipErase,
-                        frame = eraseClipFrame,
-                        enabled = !isManualMode,
-                        scope = eraseScope,
-                        clipLabel = eraseClipLabel,
-                        onScope = { eraseScope = it },
-                        onChange = { change ->
-                            if (eraseScope == WatermarkScope.CLIP) {
-                                onUpdateEffects(clip.id) { it.copy(clipErase = change) }
-                            } else {
-                                onUpdateEffects(null) { it.copy(clipErase = change) }
-                            }
-                        },
-                    )
-                } ?: selectedImage?.let { image ->
-                    val uri = image.uri
-                    if (uri != null && !image.isVideo) {
+                // A picture selected: the eraser is on the picture, as it was. Otherwise it paints
+                // on the scope the header row names, a clip or the whole video, and the paint stays
+                // where it was made: a mask on the whole video is not carried into a clip.
+                EditorTool.OVERLAY_ERASE -> {
+                    val picture = selectedImage?.takeIf { !it.isVideo && it.uri != null }
+                    if (picture != null) {
+                        val uri = picture.uri!!
                         com.cuscus.ffmpeggui.erase.MagicEraseContent(uri, enabled = !isManualMode) { erased ->
-                            updateImage(image.id, "erase") { it.copy(uri = erased) }
+                            updateImage(picture.id, "erase") { it.copy(uri = erased) }
                         }
+                    } else {
+                        com.cuscus.ffmpeggui.erase.MagicEraseClipPanel(
+                            erase = scopeEffects.clipErase,
+                            frame = eraseClipFrame,
+                            enabled = !isManualMode,
+                            onChange = { change -> onUpdateEffects(scopeClipId) { it.copy(clipErase = change) } },
+                        )
                     }
                 }
                 EditorTool.OVERLAY_KEY -> selectedImage?.let { image ->
@@ -2529,16 +2522,7 @@ fun ConfigScreen(
                     onResetManualMode = onResetManualMode,
                 )
                 EditorTool.SUBTITLE -> SubtitleSectionContent(subtitles, onSeekLine = seekToSaid)
-                EditorTool.AUTO_DUB -> com.cuscus.ffmpeggui.dub.AutoDubSectionContent(
-                    autoDub.copy(
-                        scope = dubScopeChoice,
-                        clipLabel = dubClipLabel,
-                        onScope = { choice ->
-                            dubScopeChoice = choice
-                            onDubScope(choice, selectedIndex.takeIf { it >= 0 })
-                        },
-                    ),
-                )
+                EditorTool.AUTO_DUB -> com.cuscus.ffmpeggui.dub.AutoDubSectionContent(autoDub)
                 EditorTool.REMUX -> RemuxSectionContent(
                     useStreamCopy = useStreamCopy,
                     onUseStreamCopy = onUseStreamCopy,
@@ -3631,6 +3615,8 @@ private val INLINE_SCOPE_TOOLS = setOf(
     EditorTool.TRANSFORM, EditorTool.COLOR, EditorTool.DETAILS, EditorTool.KEY, EditorTool.FADE,
     EditorTool.SPEED, EditorTool.FRAMING, EditorTool.MOTION, EditorTool.TRANSITION,
     EditorTool.SMART_FOLLOW_CROP,
+    // The magic eraser paints on the scope's own effects, and the dub takes the row's choice too.
+    EditorTool.OVERLAY_ERASE, EditorTool.AUTO_DUB,
     // The sound tools, whose effects follow the selected sound or clip (fxEffects/fxChange).
     EditorTool.VOLUME, EditorTool.AUDIO_EQ, EditorTool.AUDIO_CLEAN, EditorTool.AUDIO_DYNAMICS,
     EditorTool.AUDIO_SPACE, EditorTool.AUDIO_FX, EditorTool.AUDIO_STEREO, EditorTool.AUDIO_PITCH,
