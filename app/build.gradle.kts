@@ -34,8 +34,8 @@ android {
         minSdk = 29
         // The latest Android's sandbox and behaviour, the one the app is built against.
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.9.7-alpha"
+        versionCode = 17
+        versionName = "0.9.8-alpha"
 
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
