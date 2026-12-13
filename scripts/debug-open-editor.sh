@@ -96,7 +96,7 @@ if printf '%s\n' "$out3" | grep -qE '^OK \('; then
 else
   bad "the transition test did not finish green"
 fi
-adb logcat -d -s CI-TRANSITION CI-WM System.out | tail -25 | while IFS= read -r line; do bad "transition log: ${line}"; done
+adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL System.out | tail -40 | while IFS= read -r line; do bad "transition log: ${line}"; done
 # The numbers the tests write, pulled from the app's own files: a log buffer is not a channel.
 adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-wm-numbers.txt" /tmp/ci-wm-numbers.txt > /dev/null 2>&1
 if [ -s /tmp/ci-wm-numbers.txt ]; then
@@ -123,4 +123,8 @@ for which in before after; do
     fi
   done
 done
+# Every screenshot the tests took, and the last accessibility dump, whatever happened.
+mkdir -p shots/ci-shots
+adb pull /sdcard/ci-shots/ shots/ci-shots/ > /dev/null 2>&1 && say "the test screenshots came back: $(ls shots/ci-shots | tr '\n' ' ')"
+adb pull /sdcard/ui.xml shots/ui-last.xml > /dev/null 2>&1
 exit 0

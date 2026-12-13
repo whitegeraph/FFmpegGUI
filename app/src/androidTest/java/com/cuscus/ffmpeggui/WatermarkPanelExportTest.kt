@@ -158,6 +158,28 @@ class WatermarkPanelExportTest {
         }
     }
 
+    /**
+     * Taps [text] in the panel, scrolling the panel up if the row is below the fold. The panel is
+     * a sheet of cards: on a short screen the method row can sit under the screen's edge, where
+     * the accessibility tree does not have it at all.
+     */
+    private fun clickInPanel(text: String): Boolean {
+        if (Ui.click(text)) return true
+        val dm = context.resources.displayMetrics
+        repeat(4) {
+            drag(
+                (dm.widthPixels * 0.5f).toInt(),
+                (dm.heightPixels * 0.78f).toInt(),
+                (dm.widthPixels * 0.5f).toInt(),
+                (dm.heightPixels * 0.55f).toInt(),
+                steps = 6,
+            )
+            Thread.sleep(700)
+            if (Ui.click(text)) return true
+        }
+        return false
+    }
+
     /** The newest export the editor wrote into its public folder, copied where it can be read. */
     private fun newestExport(): File {
         val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -238,9 +260,12 @@ class WatermarkPanelExportTest {
             Thread.sleep(1_200)
             assertTrue("could not press the tick", Ui.click("Done"))
             assertTrue("no box after the drag", Ui.waitFor("How it goes", 20_000))
+            Thread.sleep(1_500)
             shot("panel-methods")
+            val onScreen = Ui.texts().joinToString(" | ")
+            Log.i(TAG, "the panel says: $onScreen")
 
-            assertTrue("could not tap $method", Ui.click(method))
+            assertTrue("could not tap $method; the panel said: $onScreen", clickInPanel(method))
             Thread.sleep(1_200)
             shot("panel-chosen-$method")
 
