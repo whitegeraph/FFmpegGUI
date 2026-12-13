@@ -149,7 +149,7 @@ fun CropOverlay(
                     val h = size.height.toFloat()
                     if (w <= 0f || h <= 0f) return@awaitEachGesture
                     val slop = viewConfiguration.touchSlop
-                    val minSide = max(minSideDp.toPx(), CREATE_MIN_SIDE.toPx())
+                    val minSide = minSide(minSideDp, minShare, w, h)
                     var moved = false
                     var current = down.position
                     while (true) {
@@ -170,9 +170,13 @@ fun CropOverlay(
                     }
                     val made = draft
                     draft = null
-                    if (moved && made != null && made.width >= minSide && made.height >= minSide) {
+                    if (moved && made != null) {
+                        // A drag smaller than the minimum is grown to it rather than dropped: a
+                        // box that does nothing when you draw it, with nothing said, is worse
+                        // than one you have to resize. A tap makes nothing, as before.
+                        val box = grownToMinimum(made, minSide, w, h)
                         haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                        currentOnChange(Rect(made.left / w, made.top / h, made.right / w, made.bottom / h))
+                        currentOnChange(Rect(box.left / w, box.top / h, box.right / w, box.bottom / h))
                     }
                 }
             }
@@ -197,7 +201,7 @@ fun CropOverlay(
                     currentOnHeld(true)
                     haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                     val ratio = if (start.height > 0f) start.width / start.height else 1f
-                    val minSide = max(minSideDp.toPx(), min(w, h) * minShare)
+                    val minSide = minSide(minSideDp, minShare, w, h)
                     val snap = SNAP_DISTANCE.toPx()
                     var snapped = false
                     var pinchFrom: Rect? = null
@@ -297,6 +301,15 @@ private fun point(handle: CropHandle, frame: Rect): Offset = when (handle) {
     CropHandle.LEFT -> Offset(frame.left, frame.center.y)
     CropHandle.RIGHT -> Offset(frame.right, frame.center.y)
     CropHandle.MOVE -> frame.center
+}
+
+/** [rect] made at least [minSide] on both sides, grown from its top left and kept inside the picture. */
+private fun grownToMinimum(rect: Rect, minSide: Float, w: Float, h: Float): Rect {
+    val width = max(rect.width, minSide.coerceAtMost(w))
+    val height = max(rect.height, minSide.coerceAtMost(h))
+    val left = rect.left.coerceIn(0f, (w - width).coerceAtLeast(0f))
+    val top = rect.top.coerceIn(0f, (h - height).coerceAtLeast(0f))
+    return Rect(left, top, left + width, top + height)
 }
 
 /** [start] with [handle] dragged by [delta], any shape, inside the picture ([w] x [h]) and never smaller than [minSide]. */
@@ -478,12 +491,18 @@ private val TOUCH_REACH = 32.dp
 private val CORNER_LENGTH = 22.dp
 private val SIDE_LENGTH = 28.dp
 
-/** The smallest the frame gets: this much, or this share of the picture's shorter side. */
-private val MIN_SIDE = 40.dp
+/**
+ * The smallest a frame gets, in dp and as a share of the picture's shorter side. One rule, read
+ * in both places that need it - drawing a frame and dragging its sides or corners - because two
+ * rules that disagree is how a box could be drawn below the size its own handles then demanded.
+ */
+private val MIN_SIDE = 24.dp
 private const val MIN_SHARE = 0.08f
+
+/** The smallest a frame may be here: the dp floor, or the share of the picture's shorter side. */
+private fun Density.minSide(minSideDp: Dp, minShare: Float, w: Float, h: Float): Float =
+    max(minSideDp.toPx(), min(w, h) * minShare)
 
 /** How close to an edge (or the middle) a side is pulled onto it. */
 private val SNAP_DISTANCE = 10.dp
 
-/** The smallest a frame drawn by a finger may be: smaller than this, the drag was a tap. */
-private val CREATE_MIN_SIDE = 24.dp
