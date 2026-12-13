@@ -124,4 +124,15 @@ fi
 adb logcat -d | grep -E 'ExportSmokeTest|TestRunner|Force finishing|Process .* died|Killing [0-9]+:' | tail -15 | while IFS= read -r line; do bad "around the test: ${line}"; done
 # The sweep's own last words: the configuration it was on when the process died.
 adb logcat -d -s CI-A11Y | tail -25 | while IFS= read -r line; do bad "sweep: ${line}"; done
+
+# The route the runtime check's rate-badge job takes: Gradle's own connected task, on a
+# booted emulator, exactly as that job runs it. It fails there in twenty-four seconds, and
+# the reason is only in its log, so the reason comes back as annotations from here.
+say "the rate-badge route: gradle connectedDebugAndroidTest"
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.RateBadgeRuntimeTest \
+  --stacktrace > "$RUNNER_TEMP/connected.log" 2>&1
+say "connected finished with $?"
+grep -E '^(e: |FAILURE|BUILD FAILED|> Task .*FAILED)' "$RUNNER_TEMP/connected.log" | head -15 | while IFS= read -r line; do bad "connected: ${line}"; done
+sed -n '/\* What went wrong/,/^\* Try/p' "$RUNNER_TEMP/connected.log" | head -20 | while IFS= read -r line; do bad "connected why: ${line}"; done
 exit 0
