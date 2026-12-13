@@ -140,7 +140,17 @@ internal fun WatermarkPanel(
                 onSelect = { method ->
                     // Tapping AI fill when an AI fill is already chosen keeps the model he picked.
                     val chosen = if (method == WatermarkMethod.AI_STILL && ai) watermark.method else method
-                    onChange(null) { it?.copy(method = chosen) }
+                    val stillAi = chosen == WatermarkMethod.AI_STILL ||
+                        chosen == WatermarkMethod.AI_FAST ||
+                        chosen == WatermarkMethod.AI_BEST
+                    onChange(null) { mark ->
+                        // The letters are a choice inside the AI fill. Leaving it puts the mask
+                        // back to the box, so what exports is what the panel shows.
+                        mark?.copy(
+                            method = chosen,
+                            mask = if (stillAi) mark.mask else WatermarkMask.BOX,
+                        )
+                    }
                 },
                 enabled = enabled,
             )
@@ -148,6 +158,9 @@ internal fun WatermarkPanel(
             // the letters keep the background that did not need touching, and are only used
             // when the fill finds them clearly in the frames, otherwise the box is filled and
             // the fill says why.
+            // What goes is a choice inside the AI fill: Fill and Blur cannot pick the letters
+            // out of the box on their own, so offering it there was a choice that did nothing.
+            if (ai) {
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.watermark_mask_title),
@@ -173,6 +186,7 @@ internal fun WatermarkPanel(
                     },
                 ),
             )
+            }
             AnimatedVisibility(
                 visible = ai,
                 enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
