@@ -981,12 +981,12 @@ fun PreviewContainer(
                                 onWatermarkChange(CropRect(changed.left, changed.top, changed.width, changed.height))
                             },
                             modifier = Modifier.fillMaxSize(),
-                            // A logo is often far smaller than a crop: this box goes down to
-                            // about 8dp on the preview, where a finger can still hold it, and
-                            // the filter takes it from there (about eight pixels across a
-                            // 1280 wide frame, see Watermark.MIN_SIDE).
+                            // A logo is often far smaller than a crop, so this box asks for a
+                            // smaller share of the picture than a crop would - but the same dp
+                            // floor as everything else, because a box smaller than a finger can
+                            // hold is a box that cannot be dragged. The filter takes it from
+                            // there (see Watermark.MIN_SIDE for the frame side).
                             minShare = 0.008f,
-                            minSideDp = 8.dp,
                             onHeldChange = onWatermarkHeld,
                         )
                     }
