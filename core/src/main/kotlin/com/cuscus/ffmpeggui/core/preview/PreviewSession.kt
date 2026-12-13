@@ -207,8 +207,12 @@ class PreviewSession(
         val clip = clips[index]
         val consumed = (clamped - starts[index]).coerceIn(0L, clip.lengthMs)
         val fileMs = clip.clip.inMs + consumed
+        // A sink that already holds the whole sequence is not given one item here: doing that
+        // would replace the playlist with the clip the playhead happens to be on, and the
+        // player would stop dead at the end of it (the preview froze on the second clip for
+        // exactly this). setSequence still rebuilds the playlist when the clips change.
         if (loaded != index) {
-            sink.prepare(clip.clip)
+            if (!sink.capabilities.preloadsSequence) sink.prepare(clip.clip)
             loaded = index
         }
         sink.seekTo(fileMs)
