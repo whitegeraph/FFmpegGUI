@@ -138,6 +138,67 @@ class TransitionRuntimeTest {
         )
     }
 
+    /**
+     * The same question for a kind FFmpeg does not have by name: those are drawn from the recipe
+     * layer as xfade's custom expression, and they are the ones most likely to exist in the UI
+     * only. A whip pans rather than mixes, so what is asserted is that the middle of the join is
+     * neither clip - not that it is their average.
+     */
+    @Test
+    fun aDrawnKindReachesTheFileToo() = runBlocking {
+        val source = File(context.cacheDir, "transition-two-clips.mp4")
+        if (!source.isFile) {
+            instrumentation.context.assets.open("ci-two-clips.mp4").use { input ->
+                source.outputStream().use { input.copyTo(it) }
+            }
+        }
+        val out = File(context.cacheDir, "transition-whip.mp4")
+        out.delete()
+        val request = ConversionRequest(
+            format = OutputFormat.MP4,
+            inputFileName = source.name,
+            sources = listOf(SourceInfo(durationMs = 4_000, width = width, height = height, hasAudio = false)),
+            segments = listOf(
+                Segment(source = 0, startMs = 0, endMs = clipMs, effects = Effects(transition = Transition(TransitionKind.WHIP_LEFT, fadeMs))),
+                Segment(
+                    source = 0,
+                    startMs = clipMs,
+                    endMs = 4_000,
+                    effects = Effects(color = ColorSettings(brightness = -0.45f)),
+                ),
+            ),
+        )
+        val promised = requireNotNull(request.joinedDurationMs())
+        val command = CommandBuilder { _ -> "/fonts/Regular.ttf" }
+            .build(request, MediaPaths(inputs = listOf(source.absolutePath), output = out.absolutePath))
+        assertEquals("the export did not finish", ExecutionResult.Success, FfmpegKitExecutor().execute(command) { })
+        assertTrue("the export wrote nothing", out.isFile && out.length() > 0)
+        val lengthMs = durationOf(out)
+        println("CI-TRANSITION whip: the editor says ${promised}ms, the file is ${lengthMs}ms")
+        assertTrue("the file is ${lengthMs}ms, not the ${promised}ms promised", abs(lengthMs - promised) <= 150)
+
+        val fadeStart = clipMs - fadeMs
+        val beforeCut = pixelsAt(out, fadeStart / 2)
+        val middle = pixelsAt(out, fadeStart + fadeMs / 2)
+        val afterCut = pixelsAt(out, fadeStart + fadeMs + 600)
+        val clipsDiffer = difference(beforeCut, afterCut)
+        val middleFromFirst = difference(middle, beforeCut)
+        val middleFromSecond = difference(middle, afterCut)
+        println(
+            "CI-TRANSITION whip: the clips differ by %.1f; the middle is %.1f from the first and %.1f from the second"
+                .format(clipsDiffer, middleFromFirst, middleFromSecond),
+        )
+        assertTrue("the two clips look the same (%.1f)".format(clipsDiffer), clipsDiffer > 25f)
+        assertTrue(
+            "the middle of the whip is the first clip (%.1f): the drawn kind is not in the file".format(middleFromFirst),
+            middleFromFirst > 8f,
+        )
+        assertTrue(
+            "the middle of the whip is the second clip (%.1f): the drawn kind is not in the file".format(middleFromSecond),
+            middleFromSecond > 8f,
+        )
+    }
+
     private fun durationOf(file: File): Long {
         val mmr = MediaMetadataRetriever()
         try {

@@ -96,5 +96,5 @@ if printf '%s\n' "$out3" | grep -qE '^OK \('; then
 else
   bad "the transition test did not finish green"
 fi
-adb logcat -d -s CI-TRANSITION | tail -15 | while IFS= read -r line; do bad "transition log: ${line}"; done
+adb logcat -d -s CI-TRANSITION System.out | tail -20 | while IFS= read -r line; do bad "transition log: ${line}"; done
 exit 0
