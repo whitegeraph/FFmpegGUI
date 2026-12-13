@@ -90,6 +90,9 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_6
+          # One core, like the rate-badge job: that is the only difference left between the
+          # route that passes here and the one that fails there.
+          cores: 1
           disable-linux-hw-accel: false
           script: bash scripts/debug-open-editor.sh
 
