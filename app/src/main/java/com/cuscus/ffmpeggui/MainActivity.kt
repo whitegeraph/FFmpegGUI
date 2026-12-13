@@ -191,6 +191,9 @@ class MainActivity : ComponentActivity() {
                     // The SVG editor's drawing, kept with the activity (opened from home, edited on its screen).
                     val svgEditor: SvgEditorViewModel = viewModel()
                     val svgBlankName = stringResource(R.string.svg_blank_name)
+                    // The model download cards, made once: a card holds a download in flight and the
+                    // bytes already on the phone, so it has to outlive the recomposition that shows it.
+                    val installCards = remember { com.cuscus.ffmpeggui.speech.InstallCards(this@MainActivity) }
                     // The SVG editor's drawings, shown with the recent projects.
                     val drawingStore = remember { SvgDrawingStore.get(this@MainActivity) }
                     val drawingCards by drawingStore.cards.collectAsState()
@@ -334,6 +337,17 @@ class MainActivity : ComponentActivity() {
                         onStop = vm::stopErase,
                         onDismiss = vm::dismissErase,
                         onOpenSmartFeatures = { com.cuscus.ffmpeggui.settings.SmartPageRequest.next = com.cuscus.ffmpeggui.settings.SmartPage.ERASE; navController.navigate(Screen.settingsCategory(SettingsCategory.SMART)) },
+                        // The models come down inside the app, on the resumable card, here as on the models page.
+                        installs = mapOf(
+                            com.cuscus.ffmpeggui.erase.EraseVariant.FAST to installCards.eraser(
+                                com.cuscus.ffmpeggui.erase.EraseVariant.FAST,
+                                container.smartFeatures.eraseStores.getValue(com.cuscus.ffmpeggui.erase.EraseVariant.FAST),
+                            ),
+                            com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE to installCards.eraser(
+                                com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE,
+                                container.smartFeatures.eraseStores.getValue(com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE),
+                            ),
+                        ),
                     )
                     val sourceLoudness by vm.sourceLoudnessLufs.collectAsState()
                     // The voice set apart from the rest of the sound: its model, the run, the files done.
@@ -1397,6 +1411,8 @@ class MainActivity : ComponentActivity() {
                                         onVerify = smart.store::verify,
                                         onDelete = smart::deleteModel,
                                         onUnload = smart.engine::unload,
+                                        // The speech model comes down inside the app, on the resumable card.
+                                        install = installCards.speech(smart.store),
                                         translation = TranslationFeatureUi(
                                             models = translationModels,
                                             importing = translationImport,
@@ -1428,6 +1444,8 @@ class MainActivity : ComponentActivity() {
                                             onDelete = { smart.deleteVoiceModel() },
                                             onUnload = smart.voiceSeparator::unload,
                                             onDeleteKept = smart.voiceSeparator::deleteAll,
+                                            install = installCards.voice(banditBuild, smart.voiceStore),
+                                            installInstruments = installCards.instruments(smart.instrumentsStore),
                                             instruments = instrumentsModelState,
                                             onImportInstruments = smart.instrumentsStore::import,
                                             onStopImportInstruments = smart.instrumentsStore::stop,
@@ -1444,6 +1462,9 @@ class MainActivity : ComponentActivity() {
                                             onVerify = smart.dubStore::verify,
                                             onDelete = smart::deleteDubModel,
                                             onUnload = smart.dubber::unload,
+                                            // The archive comes down inside the app now, with its progress and a
+                                            // download that carries on from what is already on the phone.
+                                            install = installCards.dub(smart.dubStore),
                                             piper = com.cuscus.ffmpeggui.dub.PiperFeatureUi(
                                                 voices = piperVoicesHere,
                                                 importing = piperImporting,
@@ -1470,6 +1491,16 @@ class MainActivity : ComponentActivity() {
                                             onVerify = { variant -> smart.eraseStores.getValue(variant).verify() },
                                             onDelete = smart::deleteEraseModel,
                                             onUnload = smart.eraser::unload,
+                                            installs = mapOf(
+                                                com.cuscus.ffmpeggui.erase.EraseVariant.FAST to installCards.eraser(
+                                                    com.cuscus.ffmpeggui.erase.EraseVariant.FAST,
+                                                    smart.eraseStores.getValue(com.cuscus.ffmpeggui.erase.EraseVariant.FAST),
+                                                ),
+                                                com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE to installCards.eraser(
+                                                    com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE,
+                                                    smart.eraseStores.getValue(com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE),
+                                                ),
+                                            ),
                                         ),
                                         marks = com.cuscus.ffmpeggui.settings.MarksFeatureUi(
                                             model = markerModel,
@@ -1479,6 +1510,7 @@ class MainActivity : ComponentActivity() {
                                             onVerify = smart.markerStore::verify,
                                             onDeleteAll = smart::deleteMarkersAndGenerativeModels,
                                             onUnload = smart.marker::unload,
+                                            install = installCards.marks(smart.markerStore),
                                         ),
                                         fastKernels = fastKernels,
                                         onFastKernels = smart::setFastKernels,
@@ -1498,6 +1530,7 @@ class MainActivity : ComponentActivity() {
                                             onTest = smart::runCutoutTest,
                                             onStopTest = smart::stopCutoutTest,
                                             onUnload = smart.cutoutEngine::unload,
+                                            install = installCards.cutout(cutoutVariant, smart.cutoutStores.getValue(cutoutVariant)),
                                             refine = RefineFeatureUi(
                                                 model = refineModel,
                                                 loaded = refineLoaded,
@@ -1506,6 +1539,7 @@ class MainActivity : ComponentActivity() {
                                                 onVerify = smart.refineStore::verify,
                                                 onDelete = smart::deleteRefineModel,
                                                 onUnload = smart.refineEngine::unload,
+                                                install = installCards.refine(smart.refineStore),
                                             ),
                                         ),
                                     ),

@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import com.cuscus.ffmpeggui.R
 import com.cuscus.ffmpeggui.ToneColors
 import com.cuscus.ffmpeggui.marking.MarkerModel
+import com.cuscus.ffmpeggui.ui.expressive.ModelInstallProgress
+import com.cuscus.ffmpeggui.ui.expressive.ModelInstallUi
 import com.cuscus.ffmpeggui.speech.SpeechModelStore
 import com.cuscus.ffmpeggui.ui.expressive.MorphingContainer
 import com.cuscus.ffmpeggui.ui.expressive.springPress
@@ -93,6 +95,8 @@ class MarksFeatureUi(
     /** Removes the marks, and the dub's and the eraser's models with them (the others stay). */
     val onDeleteAll: () -> Unit,
     val onUnload: () -> Unit,
+    /** The marks' files coming down inside the app, on the resumable card; null keeps the browser step. */
+    val install: ModelInstallUi? = null,
 ) {
     val ready: Boolean get() = !MarkerModel.NOT_PINNED && model is SpeechModelStore.State.Ready
 }
@@ -164,6 +168,12 @@ internal fun MarksSection(marks: MarksFeatureUi) {
         }
     }
     val files = MarkerModel.FILES
+    val install = marks.install
+    // A build made before the files were published has nothing to download: the box above says so.
+    if (install != null && !MarkerModel.NOT_PINNED) {
+        ModelInstallProgress(install, enabled = true)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.marks_files_title),
@@ -185,6 +195,7 @@ internal fun MarksSection(marks: MarksFeatureUi) {
         onVerify = marks.onVerify,
         onDelete = marks.onDeleteAll,
         onUnload = marks.onUnload,
+        showDownload = install == null,
     )
     SettingsGroup(
         title = stringResource(R.string.marks_sources),

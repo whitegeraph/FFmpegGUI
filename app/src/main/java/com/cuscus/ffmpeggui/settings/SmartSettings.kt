@@ -141,6 +141,8 @@ class SmartFeaturesUi(
     val onVerify: () -> Unit,
     val onDelete: () -> Unit,
     val onUnload: () -> Unit,
+    /** The speech model coming down inside the app, on the resumable card; null keeps the browser step. */
+    val install: ModelInstallUi? = null,
     val cutout: CutoutFeatureUi,
     /** The translation models (any number of language pairs). */
     val translation: TranslationFeatureUi? = null,
@@ -200,6 +202,10 @@ class VoiceFeatureUi(
     val onDelete: () -> Unit,
     val onUnload: () -> Unit,
     val onDeleteKept: () -> Unit,
+    /** The chosen Bandit build coming down inside the app; null keeps the browser step. */
+    val install: ModelInstallUi? = null,
+    /** Spleeter's model coming down inside the app; null keeps the browser step. */
+    val installInstruments: ModelInstallUi? = null,
     /** Spleeter's five stems: the music's instruments. */
     val instruments: SpeechModelStore.State = SpeechModelStore.State.Missing,
     val onImportInstruments: (List<Uri>) -> Unit = {},
@@ -228,6 +234,8 @@ class CutoutFeatureUi(
     val onTest: () -> Unit,
     val onStopTest: () -> Unit,
     val onUnload: () -> Unit,
+    /** The chosen cut-out model coming down inside the app; null keeps the browser step. */
+    val install: ModelInstallUi? = null,
     /** The model that corrects a cut-out where the finger points (optional). */
     val refine: RefineFeatureUi,
 )
@@ -265,6 +273,8 @@ class RefineFeatureUi(
     val onVerify: () -> Unit,
     val onDelete: () -> Unit,
     val onUnload: () -> Unit,
+    /** The model coming down inside the app; null keeps the browser step. */
+    val install: ModelInstallUi? = null,
 )
 
 /** The speech model's page: its card. */
@@ -274,6 +284,11 @@ internal fun SpeechSection(smart: SmartFeaturesUi) {
     // Subtitles from speech.
     val speech = SpeechModel.PARAKEET
     val speechFiles = speech.files.filter { it.asset == null }.joinToString(", ") { it.name }
+    val install = smart.install
+    if (install != null) {
+        ModelInstallProgress(install, enabled = smart.idle)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.smart_model_title),
@@ -295,6 +310,7 @@ internal fun SpeechSection(smart: SmartFeaturesUi) {
         onVerify = smart.onVerify,
         onDelete = smart.onDelete,
         onUnload = smart.onUnload,
+        showDownload = install == null,
     )
 }
 
@@ -337,6 +353,11 @@ internal fun CutoutSection(smart: SmartFeaturesUi) {
         ),
         enabled = cutout.idle,
     )
+    val install = cutout.install
+    if (install != null) {
+        ModelInstallProgress(install, enabled = cutout.idle)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.cutout_model_title_of, cutter.name),
@@ -362,6 +383,7 @@ internal fun CutoutSection(smart: SmartFeaturesUi) {
         onVerify = cutout.onVerify,
         onDelete = cutout.onDelete,
         onUnload = cutout.onUnload,
+        showDownload = install == null,
     )
     if (cutout.model is SpeechModelStore.State.Ready) CutoutTestCard(cutout)
 
@@ -370,6 +392,11 @@ internal fun CutoutSection(smart: SmartFeaturesUi) {
     val refine = cutout.refine
     SectionTitle(stringResource(R.string.refine_section), stringResource(R.string.refine_intro))
     val refineFiles = RefineModel.FILES.files.joinToString(", ") { it.name }
+    val refineInstall = refine.install
+    if (refineInstall != null) {
+        ModelInstallProgress(refineInstall, enabled = cutout.idle)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.refine_model_title, RefineModel.NAME),
@@ -391,6 +418,7 @@ internal fun CutoutSection(smart: SmartFeaturesUi) {
         onVerify = refine.onVerify,
         onDelete = refine.onDelete,
         onUnload = refine.onUnload,
+        showDownload = refineInstall == null,
     )
 
 }
@@ -670,6 +698,11 @@ internal fun VoiceSettingsSection(voice: VoiceFeatureUi) {
     val scene = StemModels.scene(voice.build)
     if (StemModels.pinned(voice.build)) {
         val files = scene.files.joinToString(", ") { it.name }
+        val install = voice.install
+        if (install != null) {
+            ModelInstallProgress(install, enabled = voice.idle)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         ModelCard(
             spec = ModelSpec(
                 title = stringResource(R.string.voice_model_title, scene.name),
@@ -695,12 +728,18 @@ internal fun VoiceSettingsSection(voice: VoiceFeatureUi) {
             onVerify = voice.onVerify,
             onDelete = voice.onDelete,
             onUnload = voice.onUnload,
+            showDownload = install == null,
         )
     } else {
         StemModelOnItsWay(voice.build)
     }
     SectionTitle(stringResource(R.string.stems_instruments_section), stringResource(R.string.stems_instruments_intro))
     val instrumentFiles = StemModels.INSTRUMENTS.files.joinToString(", ") { it.name }
+    val installInstruments = voice.installInstruments
+    if (installInstruments != null) {
+        ModelInstallProgress(installInstruments, enabled = voice.idle)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.stems_instruments_model_title, StemModels.SPLEETER_NAME),
@@ -723,6 +762,7 @@ internal fun VoiceSettingsSection(voice: VoiceFeatureUi) {
         onVerify = voice.onVerifyInstruments,
         onDelete = voice.onDeleteInstruments,
         onUnload = voice.onUnload,
+        showDownload = installInstruments == null,
     )
     if (voice.keptFiles > 0) {
         var confirm by remember { mutableStateOf(false) }

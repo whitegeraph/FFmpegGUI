@@ -6,6 +6,11 @@ import com.cuscus.ffmpeggui.R
 import com.cuscus.ffmpeggui.core.model.InstallWeights
 import com.cuscus.ffmpeggui.dub.DubModel
 import com.cuscus.ffmpeggui.dub.DubModelStore
+import com.cuscus.ffmpeggui.cutout.CutoutModel
+import com.cuscus.ffmpeggui.cutout.CutoutVariant
+import com.cuscus.ffmpeggui.cutout.RefineModel
+import com.cuscus.ffmpeggui.marking.MarkerModel
+import com.cuscus.ffmpeggui.voice.StemModels
 import com.cuscus.ffmpeggui.erase.EraseModel
 import com.cuscus.ffmpeggui.erase.EraseVariant
 import com.cuscus.ffmpeggui.ui.expressive.ModelInstallUi
@@ -163,4 +168,37 @@ class InstallCards(context: Context) {
     /** The dubbing model's card, kept while the app lives. */
     fun dub(store: DubModelStore): ModelInstallUi =
         cards.getOrPut("dub") { ModelInstalls.dub(app, store) }
+
+    /** A model that arrives as its own files, kept while the app lives. */
+    private fun files(title: String, model: SpeechModel, store: SpeechModelStore): ModelInstallUi =
+        cards.getOrPut("files:" + model.folder) { ModelInstalls.files(app, title, model, store) }
+
+    /** The speech model (subtitles), kept while the app lives. */
+    fun speech(store: SpeechModelStore): ModelInstallUi =
+        files(app.getString(R.string.smart_model_title), SpeechModel.PARAKEET, store)
+
+    /** The cut-out model of [variant], kept while the app lives. */
+    fun cutout(variant: CutoutVariant, store: CutoutModelStore): ModelInstallUi =
+        cards.getOrPut("cutout:" + variant.name) { ModelInstalls.cutout(app, CutoutModel.of(variant), store) }
+
+    /** The corrector that follows the finger (EdgeTAM), kept while the app lives. */
+    fun refine(store: SpeechModelStore): ModelInstallUi =
+        cards.getOrPut("refine") { ModelInstalls.files(app, app.getString(R.string.refine_model_title, RefineModel.NAME), RefineModel.FILES, store) }
+
+    /** The Bandit build chosen for setting a voice apart, kept while the app lives. */
+    fun voice(build: StemModels.BanditBuild, store: SpeechModelStore): ModelInstallUi =
+        cards.getOrPut("voice:" + build.name) {
+            val scene = StemModels.scene(build)
+            ModelInstalls.files(app, app.getString(R.string.voice_model_title, scene.name), scene, store)
+        }
+
+    /** Spleeter's five stems, kept while the app lives. */
+    fun instruments(store: SpeechModelStore): ModelInstallUi =
+        cards.getOrPut("instruments") {
+            ModelInstalls.files(app, app.getString(R.string.stems_instruments_model_title, StemModels.SPLEETER_NAME), StemModels.INSTRUMENTS, store)
+        }
+
+    /** The invisible AI marks' files, kept while the app lives. */
+    fun marks(store: SpeechModelStore): ModelInstallUi =
+        cards.getOrPut("marks") { ModelInstalls.files(app, app.getString(R.string.marks_files_title), MarkerModel.FILES, store) }
 }
