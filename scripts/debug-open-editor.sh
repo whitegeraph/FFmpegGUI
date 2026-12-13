@@ -103,7 +103,10 @@ else
   done
 fi
 adb logcat -d > shots/suite-logcat.txt
-grep -E 'VerifyError|Verifier rejected class' shots/suite-logcat.txt | head -5 | while IFS= read -r line; do
-  bad "during the suite: ${line}"
+# Why the process died, in the words of the system that saw it: a verifier rejection, a
+# native crash and an out-of-memory kill all read differently here, and the difference
+# decides what is actually broken.
+grep -E 'VerifyError|Verifier rejected class|FATAL EXCEPTION|Fatal signal|SIGSEGV|lowmemorykiller|OutOfMemory|Killing [0-9]+:' shots/suite-logcat.txt | head -25 | while IFS= read -r line; do
+  bad "logcat: ${line}"
 done
 exit 0
