@@ -302,18 +302,39 @@ private fun point(handle: CropHandle, frame: Rect): Offset = when (handle) {
 /** [start] with [handle] dragged by [delta], any shape, inside the picture ([w] x [h]) and never smaller than [minSide]. */
 private fun free(start: Rect, handle: CropHandle, delta: Offset, w: Float, h: Float, minSide: Float): Rect {
     if (handle == CropHandle.MOVE) {
-        val dx = delta.x.coerceIn(-start.left, w - start.right)
-        val dy = delta.y.coerceIn(-start.top, h - start.bottom)
-        return start.translate(Offset(dx, dy))
+        // The room the box has to move in, made non-empty: a box already at or past the
+        // picture's edge leaves none, and coercing into an empty range throws.
+        val minDx = -start.left
+        val maxDx = (w - start.right).coerceAtLeast(minDx)
+        val minDy = -start.top
+        val maxDy = (h - start.bottom).coerceAtLeast(minDy)
+        return start.translate(Offset(delta.x.coerceIn(minDx, maxDx), delta.y.coerceIn(minDy, maxDy)))
     }
     var left = start.left
     var top = start.top
     var right = start.right
     var bottom = start.bottom
-    if (handle.left) left = (start.left + delta.x).coerceIn(0f, right - minSide)
-    if (handle.right) right = (start.right + delta.x).coerceIn(left + minSide, w)
-    if (handle.top) top = (start.top + delta.y).coerceIn(0f, bottom - minSide)
-    if (handle.bottom) bottom = (start.bottom + delta.y).coerceIn(top + minSide, h)
+    // A box can already be narrower than the minimum side - it was drawn that way, and the
+    // drawing and the dragging measure the minimum differently - which leaves no room between
+    // the picture's edge and the opposite side. Coercing into that empty range threw, and the
+    // throw took the editor down mid-drag. The minimum is dropped for that one drag instead, so
+    // the side follows the finger and stops at the opposite side.
+    if (handle.left) {
+        val limit = if (right - minSide >= 0f) right - minSide else right
+        left = (start.left + delta.x).coerceIn(0f, limit.coerceAtLeast(0f))
+    }
+    if (handle.right) {
+        val floor = if (left + minSide <= w) left + minSide else left
+        right = (start.right + delta.x).coerceIn(floor.coerceAtMost(w).coerceAtLeast(0f), w)
+    }
+    if (handle.top) {
+        val limit = if (bottom - minSide >= 0f) bottom - minSide else bottom
+        top = (start.top + delta.y).coerceIn(0f, limit.coerceAtLeast(0f))
+    }
+    if (handle.bottom) {
+        val floor = if (top + minSide <= h) top + minSide else top
+        bottom = (start.bottom + delta.y).coerceIn(floor.coerceAtMost(h).coerceAtLeast(0f), h)
+    }
     return Rect(left, top, right, bottom)
 }
 
@@ -376,8 +397,9 @@ private fun scaled(from: Rect, zoom: Float, around: Offset, w: Float, h: Float, 
     val height = from.height * s
     val cx = around.x + (from.center.x - around.x) * s
     val cy = around.y + (from.center.y - around.y) * s
-    val left = (cx - width / 2f).coerceIn(0f, w - width)
-    val top = (cy - height / 2f).coerceIn(0f, h - height)
+    // The same guard as the sides: a box as large as the picture leaves no room to slide in.
+    val left = (cx - width / 2f).coerceIn(0f, (w - width).coerceAtLeast(0f))
+    val top = (cy - height / 2f).coerceIn(0f, (h - height).coerceAtLeast(0f))
     return Rect(left, top, left + width, top + height)
 }
 
