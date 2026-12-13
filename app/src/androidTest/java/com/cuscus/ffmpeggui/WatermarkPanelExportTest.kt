@@ -109,64 +109,20 @@ class WatermarkPanelExportTest {
     }
 
     /**
-     * The mark, found on the screen rather than assumed: the largest solid white block in a
-     * screenshot that is neither a line of text nor the whole screen. The widest run of white
-     * pixels was the wrong question - it found the status bar, and the drag then went across the
-     * whole screen instead of round the mark.
+     * The picture's area on this screen, as left/top/right/bottom: the whole of it, so the box
+     * the drag makes covers the mark wherever the preview happens to sit. Finding the mark by
+     * its white pixels was tried and was wrong - the screenshot and the injected touches are not
+     * always in the same pixel space, and a white UI chip passed for the mark - so the box is
+     * made big enough that the mark cannot be outside it, and where the box really landed is
+     * read back from the exported frame instead of assumed.
      */
-    private fun findMarkOnScreen(): IntArray {
-        val shot = instrumentation.uiAutomation.takeScreenshot()
-        File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-panel-screen.png").outputStream()
-            .use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val scale = 4
-        val w = shot.width / scale
-        val h = shot.height / scale
-        val white = BooleanArray(w * h)
-        for (y in 0 until h) for (x in 0 until w) {
-            val p = shot.getPixel(x * scale, y * scale)
-            white[y * w + x] = ((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200
-        }
-        shot.recycle()
-
-        val seen = BooleanArray(w * h)
-        val queue = ArrayDeque<Int>()
-        var bestArea = 0
-        var best = intArrayOf(0, 0, 0, 0)
-        for (start in 0 until w * h) {
-            if (!white[start] || seen[start]) continue
-            var area = 0
-            var minX = w
-            var maxX = 0
-            var minY = h
-            var maxY = 0
-            queue.add(start)
-            seen[start] = true
-            while (queue.isNotEmpty()) {
-                val i = queue.removeFirst()
-                val x = i % w
-                val y = i / w
-                area++
-                if (x < minX) minX = x
-                if (x > maxX) maxX = x
-                if (y < minY) minY = y
-                if (y > maxY) maxY = y
-                if (x > 0 && white[i - 1] && !seen[i - 1]) { seen[i - 1] = true; queue.add(i - 1) }
-                if (x < w - 1 && white[i + 1] && !seen[i + 1]) { seen[i + 1] = true; queue.add(i + 1) }
-                if (y > 0 && white[i - w] && !seen[i - w]) { seen[i - w] = true; queue.add(i - w) }
-                if (y < h - 1 && white[i + w] && !seen[i + w]) { seen[i + w] = true; queue.add(i + w) }
-            }
-            val bw = maxX - minX + 1
-            val bh = maxY - minY + 1
-            val solid = area.toFloat() / (bw * bh)
-            // A logo is a solid block: not a line of text (thin), not a bar (too wide), not the
-            // panel's card (too big), and filled enough to be a rectangle rather than letters.
-            if (bw in 10..120 && bh in 4..60 && solid > 0.75f && area > bestArea) {
-                bestArea = area
-                best = intArrayOf(minX * scale, minY * scale, (maxX + 1) * scale, (maxY + 1) * scale)
-            }
-        }
-        assertTrue("no solid white block found on the picture (best was $bestArea cells)", bestArea > 0)
-        return best
+    private fun pictureArea(): IntArray {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        // Below the top bar, above the timeline row: the editor gives the picture that band
+        // while a box is being placed.
+        return intArrayOf((w * 0.05f).toInt(), (h * 0.22f).toInt(), (w * 0.95f).toInt(), (h * 0.55f).toInt())
     }
 
     /** True when a line of the screen is exactly [text], not merely containing it. */
@@ -279,10 +235,9 @@ class WatermarkPanelExportTest {
     private fun exportThroughThePanel(method: String): File {
         val scenario = openWatermarkTool()
         try {
-            val mark = findMarkOnScreen()
-            Log.i(TAG, "the mark on screen is ${mark[0]},${mark[1]} to ${mark[2]},${mark[3]}")
-            val margin = 6
-            drag(mark[0] - margin, mark[1] - margin, mark[2] + margin, mark[3] + margin)
+            val area = pictureArea()
+            Log.i(TAG, "dragging the box over the picture: ${area[0]},${area[1]} to ${area[2]},${area[3]}")
+            drag(area[0], area[1], area[2], area[3])
             Thread.sleep(1_200)
             assertTrue("could not press the tick", Ui.click("Done"))
             // "How it goes" only counts as a whole line: the hint under it reads "Put a box over
@@ -342,6 +297,11 @@ class WatermarkPanelExportTest {
         val edgeBefore = edgeEnergy(plain, markOne)
         val edgeAfter = edgeEnergy(after, markOne)
         val outsideChange = difference(plain, after, outside)
+        val changed = changedBox(plain, after)
+        report(
+            "panel blur: the export changed ${changed[4]} pixels, from ${changed[0]},${changed[1]} to ${changed[2]},${changed[3]}"
+                .format(),
+        )
         report(
             "panel blur: white in the mark %.3f before, %.3f after; edge over the mark %.1f before, %.1f after; outside the mark %.2f levels"
                 .format(whiteBefore, whiteAfter, edgeBefore, edgeAfter, outsideChange),
@@ -413,6 +373,30 @@ class WatermarkPanelExportTest {
         val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-wm-numbers.txt")
         file.appendText(line + "\n")
         println("CI-WM $line")
+    }
+
+    /** Where two frames differ by more than [threshold], as left/top/right/bottom and a count. */
+    private fun changedBox(one: Frame, two: Frame, threshold: Int = 8): IntArray {
+        var left = one.width
+        var top = one.height
+        var right = 0
+        var bottom = 0
+        var count = 0
+        for (y in 0 until one.height) for (x in 0 until one.width) {
+            val p = one.pixels[y * one.width + x]
+            val q = two.pixels[y * two.width + x]
+            val differs = abs(((p shr 16) and 0xFF) - ((q shr 16) and 0xFF)) > threshold ||
+                abs(((p shr 8) and 0xFF) - ((q shr 8) and 0xFF)) > threshold ||
+                abs((p and 0xFF) - (q and 0xFF)) > threshold
+            if (differs) {
+                count++
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+        }
+        return intArrayOf(left, top, right, bottom, count)
     }
 
     private class Frame(val pixels: IntArray, val width: Int, val height: Int)
