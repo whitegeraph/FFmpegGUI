@@ -117,10 +117,11 @@ class WatermarkPanelExportTest {
      * read back from the exported frame instead of assumed.
      */
     private fun pictureArea(): IntArray {
-        // A drag from 76,868 did place a box on this screen, so the gesture starts there and
-        // reaches out from it. The exact band is logged from the screen and the node bounds, so
-        // a miss can be corrected from the run rather than guessed at again.
-        return intArrayOf(76, 868, 1010, 1300)
+        // Read off the placement screenshot of this screen (1080x2400, picture from about
+        // 22,774 to 1052,1360): the first clip's white mark sits at roughly 75,803 to 228,860,
+        // so the drag goes round it with a margin. A drag that started at 868 was eight pixels
+        // under the mark and left it white in the export, which is how this was found.
+        return intArrayOf(60, 790, 250, 880)
     }
 
     /** True when a line of the screen is exactly [text], not merely containing it. */
@@ -243,7 +244,7 @@ class WatermarkPanelExportTest {
             Ui.describe("Full screen")
             Ui.describe("Play")
             val area = pictureArea()
-            Log.i(TAG, "dragging the box over the picture: ${area[0]},${area[1]} to ${area[2]},${area[3]}")
+            Log.i(TAG, "dragging the box round the mark: ${area[0]},${area[1]} to ${area[2]},${area[3]}")
             drag(area[0], area[1], area[2], area[3])
             Thread.sleep(1_200)
             assertTrue("could not press the tick", Ui.click("Done"))
