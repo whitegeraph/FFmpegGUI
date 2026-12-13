@@ -51,3 +51,26 @@ if grep -qE 'VerifyError|Verifier rejected class' shots/opened-logcat.txt; then
   exit 1
 fi
 echo "no verifier rejection in the log"
+
+# The instrumented suite, on this same build: that is the route that reported the verifier
+# rejection, and it is the only route that has ever reproduced it. What it says goes into the
+# run's annotations, which can be read without signing in to the log.
+adb install -g -r -t "$RUNNER_TEMP/debug-androidTest.apk" > /dev/null
+inst=$(adb shell pm list instrumentation | tr -d '\r' | grep "target=com.cuscus.ffmpeggui" | head -1 | sed -E 's/^instrumentation:([^ ]+).*/\1/')
+echo "instrumentation=$inst"
+set +e
+out=$(adb shell am instrument -w -e class \
+  com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest \
+  "$inst" 2>&1)
+set -e
+printf '%s\n' "$out" > shots/instrument.txt
+printf '%s\n' "$out" | tail -40
+printf '%s\n' "$out" | grep -E 'FAILURES|junit\.framework|VerifyError|Verifier rejected|INSTRUMENTATION_(FAILED|CRASHED)|Caused by|^[0-9]+\) ' | head -30 | while IFS= read -r line; do
+  echo "::error::${line}"
+done
+printf '%s\n' "$out" | grep -qE '^OK \(' && echo "::notice::the instrumented suite finished green" || echo "::error::the instrumented suite did not finish green"
+adb logcat -d > shots/suite-logcat.txt
+grep -E 'VerifyError|Verifier rejected class' shots/suite-logcat.txt | head -5 | while IFS= read -r line; do
+  echo "::error::logcat: ${line}"
+done
+exit 0

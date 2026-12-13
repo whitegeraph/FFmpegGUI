@@ -51,6 +51,15 @@ jobs:
           ls -l app/build/outputs/apk/debug/
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/debug-under-test.apk"
 
+      - name: Build the on-device tests too
+        run: |
+          if ! ./gradlew :app:assembleDebugAndroidTest --stacktrace > "$RUNNER_TEMP/buildtest.log" 2>&1; then
+            grep -E '^e: ' "$RUNNER_TEMP/buildtest.log" | head -10 | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          fi
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/debug-androidTest.apk"
+          ls -l "$RUNNER_TEMP/debug-androidTest.apk"
+
       - name: Measure the editor's dex frames
         continue-on-error: true
         run: |
