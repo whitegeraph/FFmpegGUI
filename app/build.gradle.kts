@@ -84,13 +84,6 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
-        // Lambdas as their own classes, not as one static method per lambda in the enclosing
-        // class. With the invokedynamic default the compiler gives each lambda a static method
-        // whose parameters are everything it captures, and ConfigScreen's capture a hundred and
-        // thirty values: the debug build's class verifier rejected ConfigScreenKt and the
-        // instrumented run crashed the process (ExportSmokeTest). This puts those values in
-        // fields of a lambda class instead, which the verifier reads without trouble.
-        freeCompilerArgs.add("-Xlambdas=class")
     }
 }
 
