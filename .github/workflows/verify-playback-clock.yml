@@ -45,10 +45,17 @@ jobs:
 
       - name: Build the app and the on-device tests
         # pipefail, so a build that fails is a failed step: without it the step's status is
-        # tee's, which is always zero, and the job reports a build it never did.
+        # tee's, which is always zero, and the job reports a build it never did. The retry is
+        # the same one the build check uses, because the Gradle plugin portal 404s for minutes
+        # at a time and that, not the code, is what fails a build here.
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace 2>&1 | tee build.log
+          for attempt in 1 2 3 4 5; do
+            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace 2>&1 | tee build.log && exit 0
+            echo "attempt $attempt failed, trying again"
+            sleep 90
+          done
+          exit 1
 
       - name: Keep the build log when it fails
         if: failure()
