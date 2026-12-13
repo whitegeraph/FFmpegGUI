@@ -352,10 +352,10 @@ fun ConfigScreen(
     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
     // The video itself picked up on the preview (a tap on it): moved and resized there by hand.
     var videoSelected by rememberSaveable { mutableStateOf(false) }
-    // A finger is on the watermark box, placing or adjusting it. While it is, the editor steps
-    // back: the bar at the top and the row of controls under the video go, and the tools panel
-    // drops to its smallest, so the video has the room the box is being placed in. They all
-    // come back the moment the finger lifts, and nothing leaves the tool itself.
+    // Placement has the screen: the bar at the top, the controls under the video and the whole
+    // tools panel are away, and a tick is the only control, so the video is as big as the phone
+    // allows while the box goes on it. Nothing here follows the finger - the editor would then
+    // resize under the gesture. The tick gives it all back, tool still open.
     var placingWatermark by remember { mutableStateOf(false) }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
