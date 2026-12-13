@@ -87,7 +87,7 @@ if [ -z "${inst:-}" ]; then bad "no instrumentation registered after installing 
 
 # The transition between two clips, on the real engine: does the exported file carry it?
 say "the transition and the two watermark methods, on the real engine"
-out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest \
+out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest,com.cuscus.ffmpeggui.WatermarkPanelExportTest \
   "$inst" 2>&1)
 printf '%s\n' "$out3" > shots/transition.txt
 printf '%s\n' "$out3" | tail -40 | while IFS= read -r line; do bad "transition: ${line}"; done
@@ -111,5 +111,16 @@ for crop in plain fill blur; do
   else
     bad "the $crop crop did not come back"
   fi
+done
+# The panel test's own before-and-after crops, pulled the same way.
+for which in before after; do
+  for method in blur fill; do
+    name="ci-panel-$method-$which.png"
+    if adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/$name" "shots/$name" > /dev/null 2>&1; then
+      say "the panel's $method $which crop came back, $(wc -c < "shots/$name") bytes"
+    else
+      say "no panel $method $which crop (that export did not get that far)"
+    fi
+  done
 done
 exit 0

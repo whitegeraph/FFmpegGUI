@@ -1,0 +1,399 @@
+package com.cuscus.ffmpeggui
+
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.util.Log
+import android.view.MotionEvent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/*
+ * The panel's own choice, taken all the way to the file.
+ *
+ * Everything measured so far about fill and blur was measured on a request the test built in
+ * code. That leaves the one thing a person actually does unproven: draw the box on the picture
+ * with a finger, tap the method in "How it goes", press Export, and get a file. This test does
+ * exactly that and measures the file the editor wrote.
+ *
+ * The mark is found on the screen rather than assumed: a screenshot is taken of the picture
+ * before the box is drawn, the widest run of white pixels in it is the mark, and the drag goes
+ * round that. So the test does not depend on where the preview happens to sit on this screen.
+ *
+ * The footage is the deterministic two-clip asset: a white mark at the top left of the first
+ * clip and another at the bottom right of the second. The box is drawn on the first clip's mark,
+ * which is the one the editor shows when it opens, and the frame measured is at one second.
+ */
+class WatermarkPanelExportTest {
+
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+
+    /** The first clip's mark, in pixels of the 320x180 frame. */
+    private val markOne = intArrayOf(16, 12, 64, 30)
+
+    /** A band of the frame the box never reaches. */
+    private val outside = intArrayOf(150, 60, 300, 130)
+
+    private val width = 320
+    private val height = 180
+
+    private fun shot(name: String) {
+        Thread.sleep(900)
+        ShellShot.take(name)
+    }
+
+    private fun touch(action: Int, x: Int, y: Int) {
+        val now = SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(now, now, action, x.toFloat(), y.toFloat(), 0)
+        instrumentation.uiAutomation.injectInputEvent(event, true)
+        event.recycle()
+    }
+
+    private fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int, steps: Int = 10) {
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, fromX, fromY)
+        Thread.sleep(80)
+        for (step in 1..steps) {
+            val x = fromX + (toX - fromX) * step / steps
+            val y = fromY + (toY - fromY) * step / steps
+            val move = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x.toFloat(), y.toFloat(), 0)
+            instrumentation.uiAutomation.injectInputEvent(move, true)
+            move.recycle()
+            Thread.sleep(40)
+        }
+        Thread.sleep(120)
+        touch(MotionEvent.ACTION_UP, toX, toY)
+    }
+
+    private fun installTestVideo(): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "ci-panel-two-clips.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/FFmpegGUI-CI")
+        }
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = context.contentResolver.insert(collection, values) ?: error("MediaStore insert failed")
+        instrumentation.context.assets.open("ci-two-clips.mp4").use { input ->
+            context.contentResolver.openOutputStream(uri)?.use { input.copyTo(it) } ?: error("no output stream")
+        }
+        return uri
+    }
+
+    /** The editor, on the test clip, with the Watermark tool open and no box yet. */
+    private fun openWatermarkTool(): ActivityScenario<MainActivity> {
+        val uri = installTestVideo()
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "video/mp4")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val scenario = ActivityScenario.launch<MainActivity>(intent)
+        assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
+        val picked = Ui.click("Best fit for this file") || Ui.click("MP4")
+        assertTrue("could not pick MP4", picked)
+        assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
+        assertTrue("watermark tool not clickable", Ui.clickScrolling("Watermark"))
+        Thread.sleep(1_800)
+        return scenario
+    }
+
+    /**
+     * The widest run of white pixels in the screenshot, as left/top/right/bottom on the screen:
+     * the mark, found where it is drawn rather than where a layout is assumed to put it.
+     */
+    private fun findMarkOnScreen(): IntArray {
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        try {
+            var best = 0
+            var bestRow = -1
+            var bestStart = -1
+            for (y in (bitmap.height * 0.12f).toInt() until (bitmap.height * 0.88f).toInt()) {
+                var run = 0
+                var start = 0
+                for (x in 0 until bitmap.width) {
+                    val p = bitmap.getPixel(x, y)
+                    val white = ((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200
+                    if (white) {
+                        if (run == 0) start = x
+                        run++
+                        if (run > best) {
+                            best = run
+                            bestRow = y
+                            bestStart = start
+                        }
+                    } else {
+                        run = 0
+                    }
+                }
+            }
+            assertTrue("no white mark found on the picture (widest white run: $best)", best > 40)
+            // The mark's own extent: walk up and down from that row while the run stays wide.
+            var top = bestRow
+            var bottom = bestRow
+            fun wide(y: Int): Boolean {
+                var run = 0
+                for (x in bestStart until bestStart + best) {
+                    val p = bitmap.getPixel(x, y)
+                    if (((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200) run++ else run = 0
+                    if (run > best / 2) return true
+                }
+                return false
+            }
+            while (top > 0 && wide(top - 1)) top--
+            while (bottom < bitmap.height - 1 && wide(bottom + 1)) bottom++
+            return intArrayOf(bestStart, top, bestStart + best, bottom + 1)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** The newest export the editor wrote into its public folder, copied where it can be read. */
+    private fun newestExport(): File {
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.RELATIVE_PATH,
+            MediaStore.Video.Media.DATE_ADDED,
+        )
+        var bestId = -1L
+        var bestName = ""
+        context.contentResolver.query(
+            collection,
+            projection,
+            "${MediaStore.Video.Media.RELATIVE_PATH} LIKE ?",
+            arrayOf("Movies/FFmpegGUI%"),
+            "${MediaStore.Video.Media.DATE_ADDED} DESC",
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(1) ?: continue
+                val path = cursor.getString(2) ?: ""
+                if (path.contains("-CI")) continue
+                if (name == "ci-panel-two-clips.mp4") continue
+                bestId = cursor.getLong(0)
+                bestName = name
+                break
+            }
+        }
+        assertTrue("the export wrote nothing into Movies/FFmpegGUI", bestId > 0)
+        val uri = android.content.ContentUris.withAppendedId(collection, bestId)
+        val out = File(context.cacheDir, "panel-export.mp4")
+        out.delete()
+        context.contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
+            ?: error("could not read the export back")
+        Log.i(TAG, "the export is $bestName, ${out.length()} bytes")
+        return out
+    }
+
+    private fun frameOf(file: File, atMs: Long): Frame {
+        val mmr = MediaMetadataRetriever()
+        val bitmap: Bitmap = try {
+            mmr.setDataSource(file.absolutePath)
+            requireNotNull(mmr.getFrameAtTime(atMs * 1_000, MediaMetadataRetriever.OPTION_CLOSEST)) {
+                "no frame of ${file.name} at ${atMs}ms"
+            }
+        } finally {
+            mmr.release()
+        }
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val frame = Frame(pixels, bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return frame
+    }
+
+    private fun plainFrame(): Frame {
+        val source = File(context.cacheDir, "panel-plain.mp4")
+        if (!source.isFile || source.length() == 0L) {
+            instrumentation.context.assets.open("ci-two-clips.mp4").use { input ->
+                source.outputStream().use { input.copyTo(it) }
+            }
+        }
+        return frameOf(source, 1_000)
+    }
+
+    /**
+     * Draws the box on the mark, taps [method] in "How it goes", exports, and returns the file
+     * the editor wrote. Reports the preview's clock either side of the box, because a preview
+     * that says it is playing while its clock stands still is the more serious fault.
+     */
+    private fun exportThroughThePanel(method: String): File {
+        val scenario = openWatermarkTool()
+        try {
+            val mark = findMarkOnScreen()
+            Log.i(TAG, "the mark on screen is ${mark[0]},${mark[1]} to ${mark[2]},${mark[3]}")
+            val margin = 6
+            drag(mark[0] - margin, mark[1] - margin, mark[2] + margin, mark[3] + margin)
+            Thread.sleep(1_200)
+            assertTrue("could not press the tick", Ui.click("Done"))
+            assertTrue("no box after the drag", Ui.waitFor("How it goes", 20_000))
+            shot("panel-methods")
+
+            assertTrue("could not tap $method", Ui.click(method))
+            Thread.sleep(1_200)
+            shot("panel-chosen-$method")
+
+            // The preview, after a box exists: does its clock move?
+            Ui.click("Play")
+            val clock = (1..4).map {
+                Thread.sleep(900)
+                Ui.previewClockMs()
+            }
+            report("$method: the preview clock after the box was drawn: ${clock.joinToString(", ")}")
+            assertTrue(
+                "$method: the preview's clock never moved (${clock.joinToString(", ")})",
+                clock.filterNotNull().distinct().size > 1,
+            )
+
+            assertTrue("no Export control", Ui.click("Export"))
+            val finished = Ui.waitFor("Export finished", 180_000) || Ui.waitFor("Done", 30_000)
+            shot("panel-exported-$method")
+            assertTrue("the export never reported finishing", finished)
+            return newestExport()
+        } finally {
+            scenario.close()
+        }
+    }
+
+    @Test
+    fun theBlurChosenInThePanelReachesTheFile() {
+        val exported = exportThroughThePanel("Blur")
+        val plain = plainFrame()
+        val after = frameOf(exported, 1_000)
+        val whiteBefore = whiteFraction(plain, markOne)
+        val whiteAfter = whiteFraction(after, markOne)
+        val edgeBefore = edgeEnergy(plain, markOne)
+        val edgeAfter = edgeEnergy(after, markOne)
+        val outsideChange = difference(plain, after, outside)
+        report(
+            "panel blur: white in the mark %.3f before, %.3f after; edge over the mark %.1f before, %.1f after; outside the mark %.2f levels"
+                .format(whiteBefore, whiteAfter, edgeBefore, edgeAfter, outsideChange),
+        )
+        saveCrops(plain, after, "panel-blur")
+        assertTrue("the mark is not white to begin with (%.3f)".format(whiteBefore), whiteBefore > 0.6f)
+        assertTrue("the panel's blur did not reach the file: the mark is still white (%.3f)".format(whiteAfter), whiteAfter < 0.02f)
+        assertTrue(
+            "the panel's blur left the mark's edge (%.1f of %.1f)".format(edgeAfter, edgeBefore),
+            edgeAfter < edgeBefore * 0.35f,
+        )
+        assertTrue("the panel's blur changed the picture elsewhere (%.2f)".format(outsideChange), outsideChange < 2f)
+    }
+
+    @Test
+    fun theFillChosenInThePanelReachesTheFile() {
+        val exported = exportThroughThePanel("Fill")
+        val plain = plainFrame()
+        val after = frameOf(exported, 1_000)
+        val whiteBefore = whiteFraction(plain, markOne)
+        val whiteAfter = whiteFraction(after, markOne)
+        val edgeBefore = edgeEnergy(plain, markOne)
+        val edgeAfter = edgeEnergy(after, markOne)
+        report(
+            "panel fill: white in the mark %.3f before, %.3f after; edge over the mark %.1f before, %.1f after"
+                .format(whiteBefore, whiteAfter, edgeBefore, edgeAfter),
+        )
+        saveCrops(plain, after, "panel-fill")
+        assertTrue("the panel's fill did not reach the file: the mark is still white (%.3f)".format(whiteAfter), whiteAfter < 0.02f)
+        assertTrue(
+            "the panel's fill left the mark's edge (%.1f of %.1f)".format(edgeAfter, edgeBefore),
+            edgeAfter < edgeBefore * 0.35f,
+        )
+    }
+
+    /** Two crops of the same place, before and after, written where the run can pull them. */
+    private fun saveCrops(plain: Frame, after: Frame, name: String) {
+        val region = intArrayOf(0, 0, 96, 48)
+        for ((frame, which) in listOf(plain to "before", after to "after")) {
+            val w = region[2] - region[0]
+            val h = region[3] - region[1]
+            val pixels = IntArray(w * h)
+            for (y in 0 until h) for (x in 0 until w) {
+                pixels[y * w + x] = frame.pixels[(region[1] + y) * frame.width + region[0] + x]
+            }
+            val small = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            small.setPixels(pixels, 0, w, 0, 0, w, h)
+            val big = Bitmap.createScaledBitmap(small, w * 5, h * 5, false)
+            val paint = Paint().apply {
+                color = 0xFFFF3C3C.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+            }
+            Canvas(big).drawRect(
+                (markOne[0] - region[0]) * 5f,
+                (markOne[1] - region[1]) * 5f,
+                (markOne[2] - region[0]) * 5f,
+                (markOne[3] - region[1]) * 5f,
+                paint,
+            )
+            val out = File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-panel-$name-$which.png")
+            out.outputStream().use { big.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            small.recycle()
+            big.recycle()
+        }
+    }
+
+    private fun report(line: String) {
+        val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-wm-numbers.txt")
+        file.appendText(line + "\n")
+        println("CI-WM $line")
+    }
+
+    private class Frame(val pixels: IntArray, val width: Int, val height: Int)
+
+    private fun whiteFraction(frame: Frame, region: IntArray): Float {
+        var white = 0
+        var total = 0
+        for (y in region[1] until region[3]) for (x in region[0] until region[2]) {
+            val p = frame.pixels[y * frame.width + x]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            total++
+            if (minOf(r, g, b) > 200) white++
+        }
+        return if (total == 0) 0f else white.toFloat() / total
+    }
+
+    private fun edgeEnergy(frame: Frame, region: IntArray): Float {
+        var sum = 0.0
+        var count = 0
+        for (y in region[1] until region[3]) for (x in region[0] until (region[2] - 1)) {
+            val a = frame.pixels[y * frame.width + x]
+            val b = frame.pixels[y * frame.width + x + 1]
+            sum += abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF))
+            sum += abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF))
+            sum += abs((a and 0xFF) - (b and 0xFF))
+            count += 3
+        }
+        return if (count == 0) 0f else (sum / count).toFloat()
+    }
+
+    private fun difference(one: Frame, two: Frame, region: IntArray): Float {
+        var sum = 0.0
+        var count = 0
+        for (y in region[1] until region[3]) for (x in region[0] until region[2]) {
+            val p = one.pixels[y * one.width + x]
+            val q = two.pixels[y * two.width + x]
+            sum += abs(((p shr 16) and 0xFF) - ((q shr 16) and 0xFF))
+            sum += abs(((p shr 8) and 0xFF) - ((q shr 8) and 0xFF))
+            sum += abs((p and 0xFF) - (q and 0xFF))
+            count += 3
+        }
+        return if (count == 0) 0f else (sum / count).toFloat()
+    }
+
+    private companion object {
+        const val TAG = "CI-PANEL"
+    }
+}
