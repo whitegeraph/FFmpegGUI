@@ -88,7 +88,7 @@ say "instrumentation=$inst"
 
 say "run the instrumented suite"
 out=$(adb shell am instrument -w -e class \
-  com.cuscus.ffmpeggui.ExportSmokeTest \
+  com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest \
   "$inst" 2>&1)
 printf '%s\n' "$out" > shots/instrument.txt
 printf '%s\n' "$out" | tail -30

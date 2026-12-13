@@ -366,7 +366,11 @@ class ExportSmokeTest {
                 val done = java.util.concurrent.CountDownLatch(1)
                 val failure = java.util.concurrent.atomic.AtomicReference<Throwable>()
                 main.post {
-                    var wrapper: com.cuscus.ffmpeggui.preview.EditorPreviewPlayer? = null
+                  // Everything in here is inside the try, the player's own construction too:
+                  // a throw on the way in used to escape the Runnable and take the whole test
+                  // process down, which reads as "Process crashed" and hides the reason.
+                  var wrapper: com.cuscus.ffmpeggui.preview.EditorPreviewPlayer? = null
+                  try {
                     val exo = when (kind) {
                         "stock", "stock-long" -> androidx.media3.exoplayer.ExoPlayer.Builder(context).build()
                         in setOf("hardware-params-only", "processor-only", "both-no-tap", "both-short-buffer", "audio-bypass-reference") +
@@ -396,7 +400,7 @@ class ExportSmokeTest {
                         }
                         else -> com.cuscus.ffmpeggui.preview.EditorPreviewPlayer(context, prewarmVideo = false).also { wrapper = it }.videoPlayer
                     }
-                    try {
+                    run {
                         val view = checkNotNull(viewRef.get())
                         exo.setVideoSurfaceView(view)
                         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
@@ -426,9 +430,10 @@ class ExportSmokeTest {
                             } catch (e: Throwable) { failure.set(e) }
                             finally { wrapper?.release() ?: exo.release(); done.countDown() }
                         }, 4200L)
-                    } catch (e: Throwable) {
-                        failure.set(e); wrapper?.release() ?: exo.release(); done.countDown()
                     }
+                  } catch (e: Throwable) {
+                    failure.set(e); wrapper?.release(); done.countDown()
+                  }
                 }
                 assertTrue("control timed out ($kind/$count/$audio)", done.await(12, java.util.concurrent.TimeUnit.SECONDS))
                 failure.get()?.let { throw it }
