@@ -314,13 +314,27 @@ private fun free(start: Rect, handle: CropHandle, delta: Offset, w: Float, h: Fl
     var top = start.top
     var right = start.right
     var bottom = start.bottom
-    // Every bound below is ordered before it is coerced. A box narrower than the minimum side,
-    // or one already against the picture's edge, leaves no room between the two, and coercing
-    // into an empty range throws - which crashed the editor in the middle of a drag.
-    if (handle.left) left = (start.left + delta.x).coerceIn(0f, (right - minSide).coerceAtLeast(0f))
-    if (handle.right) right = (start.right + delta.x).coerceIn((left + minSide).coerceAtMost(w), w)
-    if (handle.top) top = (start.top + delta.y).coerceIn(0f, (bottom - minSide).coerceAtLeast(0f))
-    if (handle.bottom) bottom = (start.bottom + delta.y).coerceIn((top + minSide).coerceAtMost(h), h)
+    // A box can already be narrower than the minimum side - it was drawn that way, and the
+    // drawing and the dragging measure the minimum differently - which leaves no room between
+    // the picture's edge and the opposite side. Coercing into that empty range threw, and the
+    // throw took the editor down mid-drag. The minimum is dropped for that one drag instead, so
+    // the side follows the finger and stops at the opposite side.
+    if (handle.left) {
+        val limit = if (right - minSide >= 0f) right - minSide else right
+        left = (start.left + delta.x).coerceIn(0f, limit.coerceAtLeast(0f))
+    }
+    if (handle.right) {
+        val floor = if (left + minSide <= w) left + minSide else left
+        right = (start.right + delta.x).coerceIn(floor.coerceAtMost(w).coerceAtLeast(0f), w)
+    }
+    if (handle.top) {
+        val limit = if (bottom - minSide >= 0f) bottom - minSide else bottom
+        top = (start.top + delta.y).coerceIn(0f, limit.coerceAtLeast(0f))
+    }
+    if (handle.bottom) {
+        val floor = if (top + minSide <= h) top + minSide else top
+        bottom = (start.bottom + delta.y).coerceIn(floor.coerceAtMost(h).coerceAtLeast(0f), h)
+    }
     return Rect(left, top, right, bottom)
 }
 
