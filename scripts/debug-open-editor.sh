@@ -78,53 +78,6 @@ else
   say "no verifier rejection while opening the editor"
 fi
 
-say "install the on-device tests"
-if ! adb install -g -r -t "$RUNNER_TEMP/debug-androidTest.apk" > /dev/null; then
-  bad "the androidTest APK did not install"; exit 1
-fi
-inst=$(adb shell pm list instrumentation | tr -d '\r' | grep "target=com.cuscus.ffmpeggui" | head -1 | sed -E 's/^instrumentation:([^ ]+).*/\1/')
-if [ -z "${inst:-}" ]; then bad "no instrumentation registered after installing the test APK"; exit 1; fi
-say "instrumentation=$inst"
-
-say "run the instrumented suite"
-out=$(adb shell am instrument -w -e class \
-  com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest \
-  "$inst" 2>&1)
-printf '%s\n' "$out" > shots/instrument.txt
-printf '%s\n' "$out" | tail -30
-if printf '%s\n' "$out" | grep -qE '^OK \('; then
-  say "the instrumented suite finished green"
-else
-  bad "the instrumented suite did not finish green"
-  # The whole tail, line by line, because a crash and a failed assertion read differently and
-  # the run's log cannot be read without signing in.
-  printf '%s\n' "$out" | head -60 | while IFS= read -r line; do
-    bad "suite: ${line}"
-  done
-fi
-adb logcat -d > shots/suite-logcat.txt
-# Why the process died, in the words of the system that saw it: a verifier rejection, a
-# native crash and an out-of-memory kill all read differently here, and the difference
-# decides what is actually broken.
-grep -E 'VerifyError|Verifier rejected class|FATAL EXCEPTION|Fatal signal|SIGSEGV|lowmemorykiller|OutOfMemory|Killing [0-9]+:' shots/suite-logcat.txt | head -25 | while IFS= read -r line; do
-  bad "logcat: ${line}"
-done
-# The same test alone, so its death is not mixed up with the eight classes around it, and
-# the crash buffer, which is where a native death writes and the main log does not.
-say "run ExportSmokeTest alone"
-out2=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.ExportSmokeTest "$inst" 2>&1)
-printf '%s\n' "$out2" > shots/export-alone.txt
-printf '%s\n' "$out2" | tail -30 | while IFS= read -r line; do bad "export alone: ${line}"; done
-adb logcat -d -b crash > shots/crash-buffer.txt 2>/dev/null || true
-if [ -s shots/crash-buffer.txt ]; then
-  tail -30 shots/crash-buffer.txt | while IFS= read -r line; do bad "crash buffer: ${line}"; done
-else
-  say "the crash buffer is empty"
-fi
-adb logcat -d | grep -E 'ExportSmokeTest|TestRunner|Force finishing|Process .* died|Killing [0-9]+:' | tail -15 | while IFS= read -r line; do bad "around the test: ${line}"; done
-# The sweep's own last words: the configuration it was on when the process died.
-adb logcat -d -s CI-A11Y | tail -25 | while IFS= read -r line; do bad "sweep: ${line}"; done
-
 # The route the runtime check's rate-badge job takes: Gradle's own connected task, on a
 # booted emulator, exactly as that job runs it. It fails there in twenty-four seconds, and
 # the reason is only in its log, so the reason comes back as annotations from here.
