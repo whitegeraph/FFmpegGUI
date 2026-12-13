@@ -2072,7 +2072,11 @@ fun ConfigScreen(
                         }
                     },
                 )
-                EditorTool.TRANSITION -> selectedClip?.let { clip ->
+                EditorTool.TRANSITION -> if (selectedClip == null) {
+                    // Nothing of this tool exists without a clip: say so rather than
+                    // leave the panel empty, which reads as broken.
+                    Text(stringResource(R.string.panel_pick_clip), style = MaterialTheme.typography.bodySmall)
+                } else selectedClip.let { clip ->
                     val index = playingClips.indexOfFirst { it.id == clip.id }
                     val hasNext = index >= 0 && index < playingClips.lastIndex
                     val played = playingClips.map { it.effects.playedMs(it.lengthMs) }
@@ -2228,7 +2232,11 @@ fun ConfigScreen(
                         stickerSaved = imageSavedId != null,
                     )
                 }
-                EditorTool.FRAMING -> selectedClip?.let { clip ->
+                EditorTool.FRAMING -> if (selectedClip == null) {
+                    // Nothing of this tool exists without a clip: say so rather than
+                    // leave the panel empty, which reads as broken.
+                    Text(stringResource(R.string.panel_pick_clip), style = MaterialTheme.typography.bodySmall)
+                } else selectedClip.let { clip ->
                     FramingSectionContent(
                         zoom = scopeEffects.zoom,
                         panX = scopeEffects.panX,
@@ -2238,7 +2246,11 @@ fun ConfigScreen(
                         keyed = !clip.effects.keyframes.isEmpty,
                     )
                 }
-                EditorTool.MOTION -> selectedClip?.let { clip ->
+                EditorTool.MOTION -> if (selectedClip == null) {
+                    // Nothing of this tool exists without a clip: say so rather than
+                    // leave the panel empty, which reads as broken.
+                    Text(stringResource(R.string.panel_pick_clip), style = MaterialTheme.typography.bodySmall)
+                } else selectedClip.let { clip ->
                     StillMotionContent(
                         motion = clip.effects.motion,
                         onMotion = { motion -> onUpdateEffects(clip.id) { it.copy(motion = motion) } },
