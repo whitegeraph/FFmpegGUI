@@ -104,23 +104,31 @@ class WatermarkMethodsRuntimeTest {
             "fill left the mark's edge (%.1f of %.1f)".format(edgeAfterFill, edgeBefore),
             edgeAfterFill < edgeBefore * 0.35f,
         )
-        // Blur is judged as what a blur can promise: the mark stops being a solid white block and
-        // loses part of its edge. It does not promise the patch disappears - a blur leaves a soft
-        // bright patch by design, which is what the editors he compares to do - and the numbers
-        // above are in the suite's output so the strength stays a visible decision.
+        // Blur has to do what he asked of it: the mark stops being a white block and the box
+        // stops having an edge. The patch keeps some of the mark's brightness, which is what a
+        // blur does with white on a dark picture, so the box's mean against the picture beside it
+        // is reported rather than asserted.
         assertTrue(
-            "blur left the mark as white as it was (%.3f of the box, from %.3f)".format(whiteAfterBlur, whiteBefore),
-            whiteAfterBlur < whiteBefore * 0.75f,
+            "blur left the mark white (%.3f of the box, from %.3f)".format(whiteAfterBlur, whiteBefore),
+            whiteAfterBlur < 0.02f,
         )
         assertTrue(
-            "blur left the mark's edge as sharp as it was (%.1f of %.1f)".format(edgeAfterBlur, edgeBefore),
-            edgeAfterBlur < edgeBefore * 0.8f,
+            "blur left the mark's edge (%.1f of %.1f)".format(edgeAfterBlur, edgeBefore),
+            edgeAfterBlur < edgeBefore * 0.35f,
         )
         assertTrue("fill changed the picture outside the box (%.2f levels)".format(outsideFill), outsideFill < 2f)
         assertTrue("blur changed the picture outside the box (%.2f levels)".format(outsideBlur), outsideBlur < 2f)
 
         val whiteFirstClip = whiteFraction(filledFrame, markOne)
         report("the first clip's mark, which the box never covers, is %.3f white in the filled file".format(whiteFirstClip))
+        // How bright the patch is against the picture beside it: a blur keeps some of the mark's
+        // light, and this is the number that says how much.
+        val beside = intArrayOf(150, 148, 205, 170)
+        report(
+            "the box against the picture beside it: %.1f plain, %.1f filled, %.1f blurred"
+                .format(level(plainFrame, boxRegion), level(filledFrame, boxRegion), level(blurredFrame, boxRegion)) +
+                "; beside: %.1f plain".format(level(plainFrame, beside)),
+        )
         assertTrue("the box took away a mark it was not over (%.3f)".format(whiteFirstClip), whiteFirstClip > 0.6f)
     }
 
@@ -172,6 +180,18 @@ class WatermarkMethodsRuntimeTest {
     }
 
     private class Frame(val pixels: IntArray, val width: Int, val height: Int)
+
+    /** The mean level of [region], for how bright a patch is. */
+    private fun level(frame: Frame, region: IntArray): Float {
+        var sum = 0.0
+        var count = 0
+        for (y in region[1] until region[3]) for (x in region[0] until region[2]) {
+            val p = frame.pixels[y * frame.width + x]
+            sum += (((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)) / 3.0
+            count++
+        }
+        return if (count == 0) 0f else (sum / count).toFloat()
+    }
 
     private fun whiteFraction(frame: Frame, region: IntArray): Float {
         var white = 0

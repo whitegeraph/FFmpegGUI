@@ -61,9 +61,15 @@ internal fun Watermark.boxIn(
  * How wide the blur reaches, in pixels of the box: a share of the box's
  * shorter side, so that the same setting hides a small logo and a large one
  * alike (a fixed radius would do nothing to one and wash out the other).
+ *
+ * The share is large on purpose. A blur that reaches a fifth of the box, which
+ * is what this used to ask for, leaves a white logo a white logo: measured on a
+ * 48x18 mark in a 56x26 box, half of it stayed above 200 in every level and the
+ * box kept three quarters of its edge. At this share the same mark has no white
+ * pixel left in it and the box keeps a seventh of its edge.
  */
 internal fun Watermark.blurSigma(box: WatermarkBox): Double =
-    max(2.0, min(box.width, box.height) * (0.08 + 0.22 * blurStrength.coerceIn(0f, 1f)))
+    (min(box.width, box.height) * (0.6 + 0.8 * blurStrength.coerceIn(0f, 1f))).coerceIn(4.0, 40.0)
 
 /**
  * How much the fill's own seams are softened, in pixels: delogo works the
@@ -102,9 +108,24 @@ internal fun watermarkFilter(
     WatermarkMethod.AI_STILL, WatermarkMethod.AI_FAST, WatermarkMethod.AI_BEST -> null
 
     WatermarkMethod.BLUR -> watermark.boxIn(frameWidth, frameHeight)?.let { box ->
+        // A blur mixes only what is inside it: a region holding nothing but the mark stays a
+        // bright patch however wide the blur is, because its average is the mark's own. So the
+        // blur takes a region grown by half the box's shorter side, from the picture around it,
+        // and lays that back. The mark's brightness is then averaged with its surroundings, and
+        // the region's own edge lands where the picture is already the same, so no seam shows.
+        val area = grown(box, (min(box.width, box.height) / 2).coerceAtLeast(6), frameWidth, frameHeight)
         val sigma = fmt("%.2f", watermark.blurSigma(box))
-        softened(box, sigma, label)
+        softened(area, sigma, label)
     }
+}
+
+/** [box] grown by [grow] on every side, as far as the frame allows. */
+internal fun grown(box: WatermarkBox, grow: Int, frameWidth: Int, frameHeight: Int): WatermarkBox {
+    val x = (box.x - grow).coerceAtLeast(0)
+    val y = (box.y - grow).coerceAtLeast(0)
+    val right = (box.x + box.width + grow).coerceAtMost(frameWidth)
+    val bottom = (box.y + box.height + grow).coerceAtMost(frameHeight)
+    return WatermarkBox(x = x, y = y, width = right - x, height = bottom - y)
 }
 
 /** The box of [frame] blurred by [sigma], laid back where it was. */
