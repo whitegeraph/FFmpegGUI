@@ -188,7 +188,11 @@ jobs:
           # One line: the runner runs each line in its own shell, so a multiline
           # script would lose rc and mask the result. Screenshots are pulled inside
           # the emulator session, before the runner kills the emulator.
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.RateBadgeRuntimeTest --stacktrace; rc=$?; mkdir -p ci-shots; adb pull /sdcard/ci-shots/ ci-shots/ || echo "no screenshots pulled (the test may have failed before writing any)"; adb logcat -d -s CI-RATE CI-COPY CI-A11Y > ci-shots/rate-log.txt; cp -r app/build/outputs/androidTest-results ci-shots/test-results; exit $rc
+          # The plugin portal goes away for minutes at a time, and a job that goes red for
+          # someone else's outage teaches nothing: five attempts, ninety seconds apart, but only
+          # when the failure is the portal. A failing test is reported at once instead of run
+          # five times, so a real red stays quick and stays red.
+          script: 'rc=1; for attempt in 1 2 3 4 5; do ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.RateBadgeRuntimeTest --stacktrace > /tmp/rate.log 2>&1 && { rc=0; break; }; rc=$?; cat /tmp/rate.log; if grep -qE "was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD" /tmp/rate.log; then echo "attempt $attempt failed on the plugin portal, trying again"; sleep 90; else echo "attempt $attempt failed on the test itself, not the portal: not retrying"; break; fi; done; mkdir -p ci-shots; adb pull /sdcard/ci-shots/ ci-shots/ || echo "no screenshots pulled (the test may have failed before writing any)"; adb logcat -d -s CI-RATE CI-COPY CI-A11Y > ci-shots/rate-log.txt; cp -r app/build/outputs/androidTest-results ci-shots/test-results; exit $rc'
 
       - uses: actions/upload-artifact@v4
         if: always()
