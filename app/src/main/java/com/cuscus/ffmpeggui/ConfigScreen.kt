@@ -352,10 +352,10 @@ fun ConfigScreen(
     var previewFullscreen by rememberSaveable { mutableStateOf(false) }
     // The video itself picked up on the preview (a tap on it): moved and resized there by hand.
     var videoSelected by rememberSaveable { mutableStateOf(false) }
-    // A finger is on the watermark box, placing or adjusting it. While it is, the editor steps
-    // back: the bar at the top and the row of controls under the video go, and the tools panel
-    // drops to its smallest, so the video has the room the box is being placed in. They all
-    // come back the moment the finger lifts, and nothing leaves the tool itself.
+    // Placement has the screen: the bar at the top, the controls under the video and the whole
+    // tools panel are away, and a tick is the only control, so the video is as big as the phone
+    // allows while the box goes on it. Nothing here follows the finger - the editor would then
+    // resize under the gesture. The tick gives it all back, tool still open.
     var placingWatermark by remember { mutableStateOf(false) }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
@@ -534,6 +534,13 @@ fun ConfigScreen(
         value = withContext(Dispatchers.IO) { eraseStill(eraseStillContext, source.uri, clip.startMs + inside) }
     }
     val scopeEffects = selectedClip?.let { it.effects.at(keyMsOf(it)) } ?: wholeEffects
+    // Placement owns the screen while the tool that places is open, and gives it back when the
+    // tick is tapped: the preview is at its biggest for the whole gesture, so nothing resizes
+    // mid-drag. Entered only when there is no box yet; the tick leaves it and keeps the tool open.
+    LaunchedEffect(selectedTool) {
+        placingWatermark = (selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE) &&
+            scopeEffects.watermark == null
+    }
     // Changes go through the keyframes: what something with keyframes animates is put in the
     // keyframe at the playhead (see Keyframing.kt).
     val updateScope: ((Effects) -> Effects) -> Unit = { update ->
@@ -1499,7 +1506,11 @@ fun ConfigScreen(
                 watermarkBox = scopeEffects.watermark
                     ?.takeIf { selectedTool == EditorTool.WATERMARK && !previewFullscreen }
                     ?.let { CropRect(left = it.left, top = it.top, width = it.width, height = it.height) },
-                onWatermarkHeld = { held -> placingWatermark = held },
+                // The box is placed with the screen to itself, from the moment the tool opens -
+                // not from the moment a finger lands on it. Changing the layout on touch-down
+                // resized the preview under the finger, so the box grew as it was grabbed, moved
+                // when it was not asked to, and shrank again on release.
+                onWatermarkHeld = { },
                 onWatermarkChange = { box ->
                     onUpdateEffects(scopeClipId) { effects ->
                         effects.copy(
@@ -2704,7 +2715,31 @@ fun ConfigScreen(
                     if (!full && !placingWatermark) topBar(playerSide, usualLayout)
                     movablePreview(Modifier.weight(1f).fillMaxWidth())
                     if (!full && !placingWatermark) controls()
-                    if (!full) toolsPane(Modifier.fillMaxWidth().height(toolsHeight))
+                    if (!full) {
+                        if (placingWatermark) {
+                            // Placing owns the screen: the panel and the tool row are away and
+                            // the tick is the only control, so the picture is as big as the
+                            // phone allows while a finger is putting the box on it.
+                            androidx.compose.foundation.layout.Row(
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                androidx.compose.material3.FilledIconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        // The tick gives the screen back and keeps the box: the
+                                        // tool stays open, with its options, on the box just drawn.
+                                        placingWatermark = false
+                                    },
+                                    shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                                ) {
+                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.panel_done))
+                                }
+                            }
+                        } else {
+                            toolsPane(Modifier.fillMaxWidth().height(toolsHeight))
+                        }
+                    }
                 }
             }
             if (full) {
