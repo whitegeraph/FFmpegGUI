@@ -103,6 +103,8 @@ class WatermarkBoxMinimumTest {
                 val bottom = 1000
                 drag(left, top, right, bottom)
                 Thread.sleep(1_200)
+                // The tick leaves placement; the panel for the box is what follows.
+                assertTrue("could not press the tick", Ui.click("Done"))
                 val boxMade = waitForLine("How it goes", 20_000)
                 Log.i(TAG, "a 60x50 drag made a box: $boxMade")
                 assertTrue("a 60x50 drag made no box at all", boxMade)

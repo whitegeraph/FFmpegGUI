@@ -43,6 +43,9 @@ class WatermarkPanelExportTest {
     /** The first clip's mark, in pixels of the 320x180 frame. */
     private val markOne = intArrayOf(16, 12, 64, 30)
 
+    /** The mark and its own outline, two pixels out: a solid white block has no edge inside it. */
+    private val markEdge = intArrayOf(14, 10, 66, 32)
+
     /** A band of the frame the box never reaches. */
     private val outside = intArrayOf(150, 60, 300, 130)
 
@@ -308,8 +311,8 @@ class WatermarkPanelExportTest {
         val after = frameOf(exported, 1_000)
         val whiteBefore = whiteFraction(plain, markOne)
         val whiteAfter = whiteFraction(after, markOne)
-        val edgeBefore = edgeEnergy(plain, markOne)
-        val edgeAfter = edgeEnergy(after, markOne)
+        val edgeBefore = edgeEnergy(plain, markEdge)
+        val edgeAfter = edgeEnergy(after, markEdge)
         val outsideChange = difference(plain, after, outside)
         val changed = changedBox(plain, after)
         report(
@@ -337,8 +340,8 @@ class WatermarkPanelExportTest {
         val after = frameOf(exported, 1_000)
         val whiteBefore = whiteFraction(plain, markOne)
         val whiteAfter = whiteFraction(after, markOne)
-        val edgeBefore = edgeEnergy(plain, markOne)
-        val edgeAfter = edgeEnergy(after, markOne)
+        val edgeBefore = edgeEnergy(plain, markEdge)
+        val edgeAfter = edgeEnergy(after, markEdge)
         report(
             "panel fill: white in the mark %.3f before, %.3f after; edge over the mark %.1f before, %.1f after"
                 .format(whiteBefore, whiteAfter, edgeBefore, edgeAfter),
