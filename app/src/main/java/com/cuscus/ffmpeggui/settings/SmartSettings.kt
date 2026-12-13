@@ -97,12 +97,15 @@ import com.cuscus.ffmpeggui.cutout.CutoutModel
 import com.cuscus.ffmpeggui.cutout.CutoutVariant
 import com.cuscus.ffmpeggui.cutout.RefineEngine
 import com.cuscus.ffmpeggui.cutout.RefineModel
+import com.cuscus.ffmpeggui.speech.ModelInstalls
 import com.cuscus.ffmpeggui.speech.SmartFeatures
 import com.cuscus.ffmpeggui.speech.SpeechEngine
 import com.cuscus.ffmpeggui.speech.SpeechModel
 import com.cuscus.ffmpeggui.speech.SpeechModelStore
 import com.cuscus.ffmpeggui.translate.TranslationFeatureUi
 import com.cuscus.ffmpeggui.translate.TranslationSettingsSection
+import com.cuscus.ffmpeggui.ui.expressive.ModelInstallProgress
+import com.cuscus.ffmpeggui.ui.expressive.ModelInstallUi
 import com.cuscus.ffmpeggui.ui.expressive.MorphingContainer
 import com.cuscus.ffmpeggui.voice.StemModels
 import com.cuscus.ffmpeggui.dub.DubEngine
@@ -166,6 +169,12 @@ class DubFeatureUi(
     val onVerify: () -> Unit,
     val onDelete: () -> Unit,
     val onUnload: () -> Unit,
+    /**
+     * The model coming down inside the app, with its progress and a download that carries on
+     * where it stopped; null keeps the browser link. Built where the store is held
+     * (ModelInstalls.dub), so this page only has to show it.
+     */
+    val install: ModelInstallUi? = null,
     /** The Piper voices imported. */
     val piper: PiperFeatureUi? = null,
 )
@@ -238,6 +247,12 @@ class EraseFeatureUi(
     val onVerify: (EraseVariant) -> Unit,
     val onDelete: (EraseVariant) -> Unit,
     val onUnload: () -> Unit,
+    /**
+     * Each model coming down inside the app, with its progress and a download that carries on
+     * where it stopped; empty keeps the browser link. Built where the stores are held
+     * (ModelInstalls.eraser), so this page only has to show them.
+     */
+    val installs: Map<EraseVariant, ModelInstallUi> = emptyMap(),
 )
 
 /** The correcting model's state and actions (see RefineModel). */
@@ -384,6 +399,14 @@ internal fun CutoutSection(smart: SmartFeaturesUi) {
 @Composable
 internal fun DubSection(dub: DubFeatureUi) {
     val context = LocalContext.current
+    val install = dub.install
+    if (install != null) {
+        // The model comes down inside the app now, on a card that says how far it has got and
+        // carries on from what is already on the phone; the import step below stays for a file
+        // he already has.
+        ModelInstallProgress(install, enabled = dub.idle)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.dub_model_title, DubModel.NAME),
@@ -406,6 +429,7 @@ internal fun DubSection(dub: DubFeatureUi) {
         onVerify = dub.onVerify,
         onDelete = dub.onDelete,
         onUnload = dub.onUnload,
+        showDownload = install == null,
     )
     dub.piper?.let { PiperSettingsSection(it) }
 }
@@ -776,6 +800,13 @@ internal fun EraseSettingsSection(erase: EraseFeatureUi) {
     val model = EraseModel.of(erase.variant)
     val file = model.files.first()
     val variant = erase.variant
+    val install = erase.installs[variant]
+    if (install != null) {
+        // This model comes down inside the app, on the same card every other model uses: its
+        // progress, the bytes already down and a download that carries on from them.
+        ModelInstallProgress(install, enabled = erase.idle)
+        Spacer(modifier = Modifier.height(12.dp))
+    }
     ModelCard(
         spec = ModelSpec(
             title = stringResource(R.string.erase_model_title, model.name),
@@ -802,6 +833,7 @@ internal fun EraseSettingsSection(erase: EraseFeatureUi) {
         onVerify = { erase.onVerify(variant) },
         onDelete = { erase.onDelete(variant) },
         onUnload = erase.onUnload,
+        showDownload = install == null,
     )
 }
 
@@ -909,6 +941,8 @@ internal fun ModelCard(
     onVerify: () -> Unit,
     onDelete: () -> Unit,
     onUnload: () -> Unit,
+    /** False when a resumable card above already offers the download: the browser step would repeat it. */
+    showDownload: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -1037,46 +1071,48 @@ internal fun ModelCard(
         }
 
         if (ready == null) {
-            // The two steps: the browser downloads, the app imports.
-            Spacer(modifier = Modifier.height(14.dp))
-            Step(
-                number = 1,
-                title = stringResource(R.string.smart_step_download),
-                text = spec.downloadText,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    spec.downloads.forEach { (file, url) ->
-                        FilledTonalButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                if (onDownload != null) onDownload() else openLink(context, url)
-                            },
-                            enabled = idle,
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                when {
-                                    onDownload != null -> stringResource(
-                                        R.string.smart_download_now,
-                                        Formatter.formatShortFileSize(context, spec.installedBytes),
-                                    )
-                                    spec.downloads.size == 1 -> stringResource(R.string.smart_download)
-                                    else -> file
+            // The two steps: the download (the resumable card above when there is one) and the import.
+            if (showDownload) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Step(
+                    number = 1,
+                    title = stringResource(R.string.smart_step_download),
+                    text = spec.downloadText,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        spec.downloads.forEach { (file, url) ->
+                            FilledTonalButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    if (onDownload != null) onDownload() else openLink(context, url)
                                 },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                                enabled = idle,
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    when {
+                                        onDownload != null -> stringResource(
+                                            R.string.smart_download_now,
+                                            Formatter.formatShortFileSize(context, spec.installedBytes),
+                                        )
+                                        spec.downloads.size == 1 -> stringResource(R.string.smart_download)
+                                        else -> file
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            com.cuscus.ffmpeggui.ui.expressive.LinkDestination(url, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
                         }
-                        com.cuscus.ffmpeggui.ui.expressive.LinkDestination(url, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
                     }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
             Step(
-                number = 2,
+                number = if (showDownload) 2 else 1,
                 title = stringResource(R.string.smart_step_import),
                 text = spec.importText,
             ) {

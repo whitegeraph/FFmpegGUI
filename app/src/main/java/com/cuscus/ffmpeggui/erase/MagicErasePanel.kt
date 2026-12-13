@@ -97,6 +97,8 @@ import com.cuscus.ffmpeggui.hdr.HdrSources
 import com.cuscus.ffmpeggui.ui.expressive.MorphingContainer
 import com.cuscus.ffmpeggui.ui.expressive.OptionTile
 import com.cuscus.ffmpeggui.ui.expressive.OptionTileRow
+import com.cuscus.ffmpeggui.ui.expressive.ModelInstallProgress
+import com.cuscus.ffmpeggui.ui.expressive.ModelInstallUi
 import com.cuscus.ffmpeggui.ui.expressive.PanelCard
 import com.cuscus.ffmpeggui.ui.expressive.PanelHint
 import com.cuscus.ffmpeggui.ui.expressive.TileOption
@@ -120,6 +122,12 @@ class MagicEraseUi(
     val onStop: () -> Unit,
     val onDismiss: () -> Unit,
     val onOpenSmartFeatures: () -> Unit,
+    /**
+     * Each model coming down inside the app, with its progress and a download that carries on
+     * where it stopped; empty keeps the way to the models page. Built where the stores are held
+     * (ModelInstalls.eraser).
+     */
+    val installs: Map<EraseVariant, ModelInstallUi> = emptyMap(),
 )
 
 internal val LocalMagicErase = staticCompositionLocalOf<MagicEraseUi?> { null }
@@ -144,7 +152,13 @@ private val WORK_SHAPES = listOf(
  * ([onReplace]: one step of undo).
  */
 @Composable
-fun MagicEraseContent(uri: Uri, enabled: Boolean, onReplace: (Uri) -> Unit) {
+fun MagicEraseContent(
+    uri: Uri,
+    enabled: Boolean,
+    /** The models' cards, when the caller has them; otherwise the ones the panel was given. */
+    installs: Map<EraseVariant, ModelInstallUi>? = null,
+    onReplace: (Uri) -> Unit,
+) {
     val ui = LocalMagicErase.current ?: return
     val cut = LocalSubjectCut.current
     val scheme = MaterialTheme.colorScheme
@@ -196,11 +210,18 @@ fun MagicEraseContent(uri: Uri, enabled: Boolean, onReplace: (Uri) -> Unit) {
 
         if (!modelReady) {
             modelChoice()
-            PanelHint(stringResource(R.string.erase_needs_model))
-            FilledTonalButton(onClick = ui.onOpenSmartFeatures, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.erase_get_model))
+            val install = (installs ?: ui.installs)[ui.variant]
+            if (install != null) {
+                // The model comes down here, on the same card every other model uses: how far it has
+                // got, the bytes already down, and a download that carries on from them.
+                ModelInstallProgress(install, enabled = enabled)
+            } else {
+                PanelHint(stringResource(R.string.erase_needs_model))
+                FilledTonalButton(onClick = ui.onOpenSmartFeatures, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.erase_get_model))
+                }
             }
             return@Column
         }

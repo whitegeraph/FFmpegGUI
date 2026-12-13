@@ -142,3 +142,25 @@ object ModelInstalls {
         )
     }
 }
+
+/**
+ * The download cards of one feature, made once and kept.
+ *
+ * A card holds a download in flight, the bytes already on the phone and the line that says it is
+ * carrying on from them, so it has to outlive the recomposition that shows it: built inside a
+ * composable it would be a new card every time anything changed, and the progress would start
+ * again at nothing. Ask for the same model and the same card comes back.
+ */
+class InstallCards(context: Context) {
+
+    private val app = context.applicationContext
+    private val cards = HashMap<String, ModelInstallUi>()
+
+    /** The magic eraser's card for [variant], kept while the app lives. */
+    fun eraser(variant: EraseVariant, store: SpeechModelStore): ModelInstallUi =
+        cards.getOrPut("erase:" + variant.name) { ModelInstalls.eraser(app, variant, store) }
+
+    /** The dubbing model's card, kept while the app lives. */
+    fun dub(store: DubModelStore): ModelInstallUi =
+        cards.getOrPut("dub") { ModelInstalls.dub(app, store) }
+}
