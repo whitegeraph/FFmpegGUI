@@ -2622,141 +2622,24 @@ fun ConfigScreen(
     }
 
     EditorTheme {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(if (previewFullscreen) Color.Black else MaterialTheme.colorScheme.background),
-        ) {
-            // A window too low for the preview above the tools (a phone on its side)
-            // puts them side by side. Measured without the keyboard, so that opening it
-            // never switches layouts (which would take the focus away from the field).
-            // Or always, on a screen wider than it is tall, when the settings put the player on a side.
-            val landscape = maxWidth > maxHeight
-            val landscapeLayout = LocalAppSettings.current.landscapeLayout
-            val autoSides = landscape && maxHeight < EDITOR_TOOLS_HEIGHT + EDITOR_CHROME_HEIGHT + MIN_PREVIEW_HEIGHT
-            val sideBySideNow = landscapeLayout.forcesSides(landscape) || autoSides
-            // The way back to the usual layout, where it would change something (a tablet).
-            val usualLayout = landscapeLayout.offersUsualLayout(landscape, autoSides)
-            // A large screen (a tablet on its side, a monitor): the timeline across the whole
-            // width at the bottom, the preview above it, and an open tool's panel beside the
-            // preview, so that the timeline and the preview stay in sight while it is open.
-            val studioNow = !sideBySideNow && maxWidth >= STUDIO_MIN_WIDTH && maxHeight >= STUDIO_MIN_HEIGHT
-            // In full screen the layout stays the one it was entered from, whatever way the
-            // phone is turned: the preview is never built again (it would start over).
-            val layoutNow = sideBySideNow to studioNow
-            val frozenLayout = remember(previewFullscreen) { layoutNow }
-            val (sideBySide, studio) = if (previewFullscreen) frozenLayout else layoutNow
-            val full = previewFullscreen
-            // Side by side, the player is on the left unless the settings put it on the right.
-            val playerRight = sideBySide && landscapeLayout == LandscapeLayout.PLAYER_RIGHT
-            // The switch shows on a landscape screen, saying where the player is now.
-            val playerSide = if (landscape) playerRight else null
-            if (studio) {
-                val motion = MaterialTheme.motionScheme
-                val panelWidth = (maxWidth * SIDE_PANEL_SHARE).coerceIn(SIDE_PANEL_MIN_WIDTH, SIDE_PANEL_MAX_WIDTH)
-                Column(modifier = Modifier.fillMaxSize().imePadding()) {
-                    if (!full && !placingWatermark) topBar(playerSide, usualLayout)
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                            movablePreview(Modifier.weight(1f).fillMaxWidth())
-                            if (!full && !placingWatermark) controls()
-                        }
-                        if (!full) AnimatedContent(
-                            targetState = selectedTool,
-                            transitionSpec = {
-                                (slideInHorizontally(motion.defaultSpatialSpec()) { it / 3 } + fadeIn(motion.defaultEffectsSpec())) togetherWith
-                                        fadeOut(motion.fastEffectsSpec()) using SizeTransform(clip = false)
-                            },
-                            contentAlignment = Alignment.TopEnd,
-                            label = "sidePanel",
-                            modifier = Modifier.fillMaxHeight(),
-                        ) { tool ->
-                            if (tool != null) {
-                                Box(modifier = Modifier.width(panelWidth).fillMaxHeight().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)) {
-                                    panelArea(tool, true)
-                                }
-                            }
-                        }
-                    }
-                    if (!full) Box(modifier = Modifier.fillMaxWidth().height(EDITOR_TOOLS_HEIGHT)) { timelineArea() }
-                }
-            } else if (sideBySide) {
-                // The player keeps its place in the composition, so it is never built again
-                // (it would start over) when it changes side: only where it is laid changes.
-                SideBySide(
-                    playerRight = playerRight,
-                    toolsShown = !full,
-                    modifier = Modifier.fillMaxSize().imePadding(),
-                    player = {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            if (!full && !placingWatermark) topBar(playerSide, usualLayout)
-                            movablePreview(Modifier.weight(1f).fillMaxWidth())
-                        }
-                    },
-                    tools = {
-                        if (!full) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                if (!placingWatermark) controls()
-                                toolsPane(Modifier.fillMaxWidth().weight(1f))
-                            }
-                        }
-                    },
-                )
-            } else {
-                // An open panel grows to show all of its content, up to what leaves the
-                // preview a usable size; the timeline and tool row keep their height.
-                val density = LocalDensity.current
-                val tallestTools = (maxHeight - EDITOR_CHROME_HEIGHT - MIN_PREVIEW_HEIGHT).coerceAtLeast(EDITOR_TOOLS_HEIGHT)
-                val wantedTools = if (selectedTool == null || placingWatermark) {
-                    // Placing the box, the panel drops to its smallest: the video takes the rest.
-                    EDITOR_TOOLS_HEIGHT
-                } else {
-                    (with(density) { (panelHeaderPx + panelContentPx).toDp() }.coerceAtLeast(PANEL_HEADER_HEIGHT) + 8.dp).coerceIn(EDITOR_TOOLS_HEIGHT, tallestTools)
-                }
-                val toolsHeight by animateDpAsState(
-                    targetValue = wantedTools,
-                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                    label = "toolsHeight",
-                )
-                Column(modifier = Modifier.fillMaxSize().imePadding()) {
-                    if (!full && !placingWatermark) topBar(playerSide, usualLayout)
-                    movablePreview(Modifier.weight(1f).fillMaxWidth())
-                    if (!full && !placingWatermark) controls()
-                    if (!full) {
-                        if (placingWatermark) {
-                            // Placing owns the screen: the panel and the tool row are away and
-                            // the tick is the only control, so the picture is as big as the
-                            // phone allows while a finger is putting the box on it.
-                            androidx.compose.foundation.layout.Row(
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            ) {
-                                androidx.compose.material3.FilledIconButton(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        // The tick gives the screen back and keeps the box: the
-                                        // tool stays open, with its options, on the box just drawn.
-                                        placingWatermark = false
-                                    },
-                                    shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.panel_done))
-                                }
-                            }
-                        } else {
-                            toolsPane(Modifier.fillMaxWidth().height(toolsHeight))
-                        }
-                    }
-                }
-            }
-            if (full) {
-                FullscreenControls(
-                    playback = playback,
-                    onSeek = { outputMs -> seekTimeline(Math.round(clock.timelineMs(outputMs))) },
-                    onExit = { previewFullscreen = false },
-                )
-            }
-        }
+        EditorScreenContent(
+            previewFullscreen = previewFullscreen,
+            onExitFullscreen = { previewFullscreen = false },
+            placingWatermark = placingWatermark,
+            onLeavePlacement = { placingWatermark = false },
+            selectedTool = selectedTool,
+            panelHeaderPx = panelHeaderPx,
+            panelContentPx = panelContentPx,
+            topBar = topBar,
+            controls = controls,
+            movablePreview = movablePreview,
+            toolsPane = toolsPane,
+            panelArea = panelArea,
+            timelineArea = timelineArea,
+            playback = playback,
+            onSeekFullscreen = { outputMs -> seekTimeline(Math.round(clock.timelineMs(outputMs))) },
+            haptic = haptic,
+        )
 
         if (showExportDialog) {
             ExportDialog(
@@ -2897,7 +2780,7 @@ private fun Modifier.ignoringTouches(): Modifier = pointerInput(Unit) {
 /** Room between the frame arrows and play / pause. */
 private val FRAME_STEP_GAP = 2.dp
 
-private val EDITOR_TOOLS_HEIGHT = TIMELINE_HEIGHT + TOOLBAR_HEIGHT + 8.dp
+internal val EDITOR_TOOLS_HEIGHT = TIMELINE_HEIGHT + TOOLBAR_HEIGHT + 8.dp
 /** Height of the row with the clock, play / pause, undo and redo. */
 private val CONTROL_ROW_HEIGHT = 56.dp
 
@@ -2910,9 +2793,9 @@ private val TOP_BAR_MARGIN = 4.dp
 private val TOP_BAR_CORNER = 30.dp
 
 /** Top bar and control row. */
-private val EDITOR_CHROME_HEIGHT = EDITOR_TOP_BAR_HEIGHT + CONTROL_ROW_HEIGHT
+internal val EDITOR_CHROME_HEIGHT = EDITOR_TOP_BAR_HEIGHT + CONTROL_ROW_HEIGHT
 /** Below this the preview is too small to be of use above the tools. */
-private val MIN_PREVIEW_HEIGHT = 200.dp
+internal val MIN_PREVIEW_HEIGHT = 200.dp
 
 /** From this size the editor lays itself out as on a large screen (see the layout). */
 internal val STUDIO_MIN_WIDTH = 840.dp
@@ -3312,7 +3195,7 @@ private fun KeyframeButton(playback: PreviewPlayback, keyframeAt: (PreviewSnapsh
  * an edge shows them for a moment).
  */
 @Composable
-private fun BoxScope.FullscreenControls(
+internal fun BoxScope.FullscreenControls(
     playback: PreviewPlayback,
     /** Goes to this instant of the exported video. */
     onSeek: (Long) -> Unit,

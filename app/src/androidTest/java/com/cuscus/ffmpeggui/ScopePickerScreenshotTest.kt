@@ -53,8 +53,12 @@ class ScopePickerScreenshotTest {
                 Thread.sleep(1_500)
                 assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
 
-                // The watermark tool: the picker sits beside its title.
+                // The watermark tool: the picker sits beside its title. With no box yet the
+                // tool keeps the screen to be drawn on, so the header comes back on the tick.
                 assertTrue("watermark tool not clickable", Ui.clickScrolling("Watermark"))
+                assertTrue("no tick while placing", Ui.waitFor("Done", 20_000))
+                assertTrue("could not leave placement", Ui.click("Done"))
+                Thread.sleep(1_400)
                 assertTrue("no picker in the watermark's header", Ui.waitFor("Whole video", 20_000))
                 shot("scope-picker-watermark")
 
