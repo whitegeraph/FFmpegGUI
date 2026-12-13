@@ -1,0 +1,197 @@
+package com.cuscus.ffmpeggui
+
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import androidx.test.platform.app.InstrumentationRegistry
+import com.cuscus.ffmpeggui.core.command.CommandBuilder
+import com.cuscus.ffmpeggui.core.command.MediaPaths
+import com.cuscus.ffmpeggui.core.engine.ExecutionResult
+import com.cuscus.ffmpeggui.core.model.ConversionRequest
+import com.cuscus.ffmpeggui.core.model.Effects
+import com.cuscus.ffmpeggui.core.model.OutputFormat
+import com.cuscus.ffmpeggui.core.model.Segment
+import com.cuscus.ffmpeggui.core.model.SourceInfo
+import com.cuscus.ffmpeggui.core.model.Watermark
+import com.cuscus.ffmpeggui.core.model.WatermarkMethod
+import com.cuscus.ffmpeggui.media.FfmpegKitExecutor
+import java.io.File
+import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/*
+ * The two methods he asked for by name, fill and blur, measured in the exported file.
+ *
+ * The footage is the deterministic two-clip asset: a gradient with a white mark at the top left
+ * for the first two seconds and a second white mark at the bottom right for the last two, so a
+ * box over the second mark is a mark whose removal cannot be mistaken for a flat patch. Three
+ * files are exported from the same request: one with no watermark at all, one with the box filled
+ * and one with it blurred. Every number below is measured on a frame decoded from those files.
+ *
+ * What has to hold, for each method: the mark inside the box stops being a white block and stops
+ * being an edge, and the picture outside the box is the one the export without a watermark made,
+ * to within two levels. Fill also has to leave the box looking like what surrounds it, since that
+ * is the whole claim of delogo.
+ */
+class WatermarkMethodsRuntimeTest {
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val testAssets get() = InstrumentationRegistry.getInstrumentation().context.assets
+
+    private val width = 320
+    private val height = 180
+
+    /** The second clip's mark, in pixels of the frame: the bottom right one the box is drawn on. */
+    private val markTwo = intArrayOf(248, 150, 296, 168)
+
+    /** The box over it, a little wider than the mark so no edge of it is left behind. */
+    private val box = Watermark(
+        left = 244f / 320f,
+        top = 146f / 180f,
+        width = 56f / 320f,
+        height = 26f / 180f,
+    )
+
+    /** A band of the frame the box never reaches, for "nothing else changed". */
+    private val outside = intArrayOf(20, 60, 300, 130)
+
+    /** The first clip's own mark, which the box never covers. */
+    private val markOne = intArrayOf(16, 12, 64, 30)
+
+    @Test
+    fun fillAndBlurBothTakeTheMarkOutOfTheExportedFile() = runBlocking {
+        val source = File(context.cacheDir, "methods-two-clips.mp4")
+        testAssets.open("ci-two-clips.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+
+        val plain = export(source, "methods-plain.mp4", watermark = null)
+        val filled = export(source, "methods-fill.mp4", watermark = box.copy(method = WatermarkMethod.FILL))
+        val blurred = export(source, "methods-blur.mp4", watermark = box.copy(method = WatermarkMethod.BLUR))
+
+        val atMs = 3_000L
+        val plainFrame = frameOf(plain, atMs)
+        val filledFrame = frameOf(filled, atMs)
+        val blurredFrame = frameOf(blurred, atMs)
+
+        val whiteBefore = whiteFraction(plainFrame, markTwo)
+        val whiteAfterFill = whiteFraction(filledFrame, markTwo)
+        val whiteAfterBlur = whiteFraction(blurredFrame, markTwo)
+        val edgeBefore = edgeEnergy(plainFrame, markTwo)
+        val edgeAfterFill = edgeEnergy(filledFrame, markTwo)
+        val edgeAfterBlur = edgeEnergy(blurredFrame, markTwo)
+        val outsideFill = difference(plainFrame, filledFrame, outside)
+        val outsideBlur = difference(plainFrame, blurredFrame, outside)
+        println(
+            "CI-WM white in the box: %.3f before, %.3f filled, %.3f blurred; edge: %.1f before, %.1f filled, %.1f blurred; outside the box: %.2f filled, %.2f blurred"
+                .format(whiteBefore, whiteAfterFill, whiteAfterBlur, edgeBefore, edgeAfterFill, edgeAfterBlur, outsideFill, outsideBlur),
+        )
+
+        assertTrue("the mark is not white to begin with (%.3f)".format(whiteBefore), whiteBefore > 0.6f)
+        assertTrue("the mark has no edge to begin with (%.1f)".format(edgeBefore), edgeBefore > 8f)
+
+        assertTrue(
+            "fill left the mark white (%.3f of the box, from %.3f)".format(whiteAfterFill, whiteBefore),
+            whiteAfterFill < 0.02f,
+        )
+        assertTrue(
+            "fill left the mark's edge (%.1f of %.1f)".format(edgeAfterFill, edgeBefore),
+            edgeAfterFill < edgeBefore * 0.4f,
+        )
+        assertTrue(
+            "blur left the mark white (%.3f of the box, from %.3f)".format(whiteAfterBlur, whiteBefore),
+            whiteAfterBlur < whiteBefore * 0.5f,
+        )
+        assertTrue(
+            "blur left the mark's edge (%.1f of %.1f)".format(edgeAfterBlur, edgeBefore),
+            edgeAfterBlur < edgeBefore * 0.4f,
+        )
+        assertTrue("fill changed the picture outside the box (%.2f levels)".format(outsideFill), outsideFill < 2f)
+        assertTrue("blur changed the picture outside the box (%.2f levels)".format(outsideBlur), outsideBlur < 2f)
+
+        val whiteFirstClip = whiteFraction(filledFrame, markOne)
+        println("CI-WM the first clip's mark, which the box never covers, is %.3f white in the filled file".format(whiteFirstClip))
+        assertTrue("the box took away a mark it was not over (%.3f)".format(whiteFirstClip), whiteFirstClip > 0.6f)
+    }
+
+    /** One export of the two clips, the box on the second one when [watermark] is given. */
+    private suspend fun export(source: File, name: String, watermark: Watermark?): File {
+        val out = File(context.cacheDir, name)
+        out.delete()
+        val request = ConversionRequest(
+            format = OutputFormat.MP4,
+            inputFileName = source.name,
+            sources = listOf(SourceInfo(durationMs = 4_000, width = width, height = height, hasAudio = false)),
+            segments = listOf(
+                Segment(source = 0, startMs = 0, endMs = 2_000),
+                Segment(source = 0, startMs = 2_000, endMs = 4_000, effects = Effects(watermark = watermark)),
+            ),
+        )
+        val command = CommandBuilder { _ -> "/fonts/Regular.ttf" }
+            .build(request, MediaPaths(inputs = listOf(source.absolutePath), output = out.absolutePath))
+        assertEquals("the export of $name did not finish", ExecutionResult.Success, FfmpegKitExecutor().execute(command) { })
+        assertTrue("the export of $name wrote nothing", out.isFile && out.length() > 0)
+        return out
+    }
+
+    private fun frameOf(file: File, atMs: Long): Frame {
+        val mmr = MediaMetadataRetriever()
+        val bitmap: Bitmap = try {
+            mmr.setDataSource(file.absolutePath)
+            requireNotNull(mmr.getFrameAtTime(atMs * 1_000, MediaMetadataRetriever.OPTION_CLOSEST)) {
+                "no frame of ${file.name} at ${atMs}ms"
+            }
+        } finally {
+            mmr.release()
+        }
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val frame = Frame(pixels, bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return frame
+    }
+
+    private class Frame(val pixels: IntArray, val width: Int, val height: Int)
+
+    private fun whiteFraction(frame: Frame, region: IntArray): Float {
+        var white = 0
+        var total = 0
+        for (y in region[1] until region[3]) for (x in region[0] until region[2]) {
+            val p = frame.pixels[y * frame.width + x]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            total++
+            if (minOf(r, g, b) > 200) white++
+        }
+        return if (total == 0) 0f else white.toFloat() / total
+    }
+
+    private fun edgeEnergy(frame: Frame, region: IntArray): Float {
+        var sum = 0.0
+        var count = 0
+        for (y in region[1] until region[3]) for (x in region[0] until (region[2] - 1)) {
+            val a = frame.pixels[y * frame.width + x]
+            val b = frame.pixels[y * frame.width + x + 1]
+            sum += abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF))
+            sum += abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF))
+            sum += abs((a and 0xFF) - (b and 0xFF))
+            count += 3
+        }
+        return if (count == 0) 0f else (sum / count).toFloat()
+    }
+
+    private fun difference(one: Frame, two: Frame, region: IntArray): Float {
+        var sum = 0.0
+        var count = 0
+        for (y in region[1] until region[3]) for (x in region[0] until region[2]) {
+            val p = one.pixels[y * one.width + x]
+            val q = two.pixels[y * two.width + x]
+            sum += abs(((p shr 16) and 0xFF) - ((q shr 16) and 0xFF))
+            sum += abs(((p shr 8) and 0xFF) - ((q shr 8) and 0xFF))
+            sum += abs((p and 0xFF) - (q and 0xFF))
+            count += 3
+        }
+        return if (count == 0) 0f else (sum / count).toFloat()
+    }
+}

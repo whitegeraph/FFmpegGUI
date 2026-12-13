@@ -86,8 +86,8 @@ inst=$(adb shell pm list instrumentation | tr -d '\r' | grep "target=com.cuscus.
 if [ -z "${inst:-}" ]; then bad "no instrumentation registered after installing the test APK"; exit 1; fi
 
 # The transition between two clips, on the real engine: does the exported file carry it?
-say "the transition route: one test, on the real engine"
-out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest \
+say "the transition and the two watermark methods, on the real engine"
+out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest \
   "$inst" 2>&1)
 printf '%s\n' "$out3" > shots/transition.txt
 printf '%s\n' "$out3" | tail -40 | while IFS= read -r line; do bad "transition: ${line}"; done
@@ -96,5 +96,5 @@ if printf '%s\n' "$out3" | grep -qE '^OK \('; then
 else
   bad "the transition test did not finish green"
 fi
-adb logcat -d -s CI-TRANSITION System.out | tail -20 | while IFS= read -r line; do bad "transition log: ${line}"; done
+adb logcat -d -s CI-TRANSITION CI-WM System.out | tail -25 | while IFS= read -r line; do bad "transition log: ${line}"; done
 exit 0
