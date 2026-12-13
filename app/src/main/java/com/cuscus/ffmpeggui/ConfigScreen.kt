@@ -357,14 +357,6 @@ fun ConfigScreen(
     // drops to its smallest, so the video has the room the box is being placed in. They all
     // come back the moment the finger lifts, and nothing leaves the tool itself.
     var placingWatermark by remember { mutableStateOf(false) }
-    // Placement owns the screen while the tool that places is open, and gives it back when it
-    // closes: the preview is at its biggest for the whole gesture, so nothing resizes mid-drag.
-    LaunchedEffect(selectedTool) {
-        // Entered when the tool opens without a box to place; the tick leaves it. Deliberately
-        // not keyed on the box itself: drawing the first box must not resize the preview.
-        placingWatermark = (selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE) &&
-            scopeEffects.watermark == null
-    }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
     // A GIF: pictures only, so no sound tools at all (the preview plays without sound too).
@@ -542,6 +534,13 @@ fun ConfigScreen(
         value = withContext(Dispatchers.IO) { eraseStill(eraseStillContext, source.uri, clip.startMs + inside) }
     }
     val scopeEffects = selectedClip?.let { it.effects.at(keyMsOf(it)) } ?: wholeEffects
+    // Placement owns the screen while the tool that places is open, and gives it back when the
+    // tick is tapped: the preview is at its biggest for the whole gesture, so nothing resizes
+    // mid-drag. Entered only when there is no box yet; the tick leaves it and keeps the tool open.
+    LaunchedEffect(selectedTool) {
+        placingWatermark = (selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE) &&
+            scopeEffects.watermark == null
+    }
     // Changes go through the keyframes: what something with keyframes animates is put in the
     // keyframe at the playhead (see Keyframing.kt).
     val updateScope: ((Effects) -> Effects) -> Unit = { update ->
