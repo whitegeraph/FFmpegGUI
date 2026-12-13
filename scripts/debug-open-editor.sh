@@ -92,13 +92,15 @@ out=$(adb shell am instrument -w -e class \
   "$inst" 2>&1)
 printf '%s\n' "$out" > shots/instrument.txt
 printf '%s\n' "$out" | tail -30
-printf '%s\n' "$out" | grep -E 'FAILURES|junit\.framework|VerifyError|Verifier rejected|INSTRUMENTATION_(FAILED|CRASHED)|Caused by|^[0-9]+\) ' | head -30 | while IFS= read -r line; do
-  bad "suite: ${line}"
-done
 if printf '%s\n' "$out" | grep -qE '^OK \('; then
   say "the instrumented suite finished green"
 else
   bad "the instrumented suite did not finish green"
+  # The whole tail, line by line, because a crash and a failed assertion read differently and
+  # the run's log cannot be read without signing in.
+  printf '%s\n' "$out" | tail -45 | while IFS= read -r line; do
+    bad "suite: ${line}"
+  done
 fi
 adb logcat -d > shots/suite-logcat.txt
 grep -E 'VerifyError|Verifier rejected class' shots/suite-logcat.txt | head -5 | while IFS= read -r line; do
