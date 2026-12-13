@@ -9,8 +9,9 @@
 set -uo pipefail
 mkdir -p shots
 trap 'adb logcat -d > shots/full-logcat.txt' EXIT
+FAILS=$(mktemp)
 say() { echo "::notice::phase: $*"; }
-bad() { echo "::error::$*"; }
+bad() { echo "::error::$*"; echo x >> "$FAILS"; }
 
 PKG=com.cuscus.ffmpeggui.cliptest20261123
 
@@ -90,13 +91,13 @@ say "the transition and the two watermark methods, on the real engine"
 out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest,com.cuscus.ffmpeggui.WatermarkPanelExportTest \
   "$inst" 2>&1)
 printf '%s\n' "$out3" > shots/transition.txt
-printf '%s\n' "$out3" | tail -40 | while IFS= read -r line; do bad "transition: ${line}"; done
+printf '%s\n' "$out3" | grep -E "^(OK|FAILURES|INSTRUMENTATION_|There (was|were))" | while IFS= read -r line; do say "instrument: ${line}"; done
 if printf '%s\n' "$out3" | grep -qE '^OK \('; then
   say "the transition test finished green"
 else
   bad "the transition test did not finish green"
 fi
-adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL System.out | tail -40 | while IFS= read -r line; do bad "transition log: ${line}"; done
+adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL System.out | tail -40 | while IFS= read -r line; do say "log: ${line}"; done
 # The numbers the tests write, pulled from the app's own files: a log buffer is not a channel.
 adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-wm-numbers.txt" /tmp/ci-wm-numbers.txt > /dev/null 2>&1
 if [ -s /tmp/ci-wm-numbers.txt ]; then
@@ -127,4 +128,10 @@ done
 mkdir -p shots/ci-shots
 adb pull /sdcard/ci-shots/ shots/ci-shots/ > /dev/null 2>&1 && say "the test screenshots came back: $(ls shots/ci-shots | tr '\n' ' ')"
 adb pull /sdcard/ui.xml shots/ui-last.xml > /dev/null 2>&1
+# A run that found problems is a red run: the annotations above say what they were, and this
+# makes the job agree with them instead of reporting success over a crashed suite.
+if [ -s "$FAILS" ]; then
+  bad "this run failed: $(wc -l < "$FAILS") problems, listed above"
+  exit 1
+fi
 exit 0
