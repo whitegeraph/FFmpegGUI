@@ -1765,9 +1765,6 @@ fun ConfigScreen(
             title = stringResource(tool.labelRes),
             scope = when (tool) {
                 EditorTool.LAYERS -> layersScope
-                // Its own card says where it applies, in words; a chip here would be
-                // the same fact twice, and the title needs the room.
-                EditorTool.WATERMARK -> null
                 else -> scopeLabel.takeUnless { usesScopePicker }
             },
             scopePicker = if (usesScopePicker) {
@@ -2174,27 +2171,6 @@ fun ConfigScreen(
                             onUpdateEffects(scopeClipId) { it.copy(watermark = change(it.watermark)) }
                         },
                         enabled = !isManualMode,
-                        scope = if (onClip) WatermarkScope.CLIP else WatermarkScope.WHOLE,
-                        clipLabel = selectedClip?.let { clip ->
-                            val start = timeline.startOf(timeline.indexOf(clip.id)).coerceAtLeast(0L)
-                            val end = start + clip.lengthMs
-                            "%d:%02d to %d:%02d".format(
-                                start / 60_000, start / 1000 % 60, end / 60_000, end / 1000 % 60,
-                            )
-                        },
-                        onScope = { wanted ->
-                            val box = moving ?: Watermark()
-                            when (wanted) {
-                                WatermarkScope.CLIP -> selectedClip?.let { clip ->
-                                    onUpdateEffects(clip.id) { it.copy(watermark = box) }
-                                    onUpdateEffects(null) { it.copy(watermark = null) }
-                                }
-                                WatermarkScope.WHOLE -> {
-                                    onUpdateEffects(null) { it.copy(watermark = box) }
-                                    selectedClip?.let { clip -> onUpdateEffects(clip.id) { it.copy(watermark = null) } }
-                                }
-                            }
-                        },
                     )
                 }
                 EditorTool.HDR -> HdrVideoPanel(
@@ -3636,7 +3612,7 @@ private fun eraseStill(context: android.content.Context, uri: android.net.Uri, a
 
 
 private val INLINE_SCOPE_TOOLS = setOf(EditorTool.SMART_CUTS, EditorTool.SMART_SCENES,
-    EditorTool.SMART_BEATS, EditorTool.SUBTITLE)
+    EditorTool.SMART_BEATS, EditorTool.SUBTITLE, EditorTool.WATERMARK)
 
 /** The editor's existing scope chips, kept together with the full tool title. */
 @Composable
