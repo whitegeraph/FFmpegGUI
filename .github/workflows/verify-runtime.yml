@@ -16,6 +16,8 @@ on:
       - linux-desktop
       - watermark-removal
       - watermark-proof-and-labels
+      # The ConfigScreen split, until it is merged.
+      - split-config
   workflow_dispatch:
 
 permissions:
@@ -115,7 +117,7 @@ jobs:
           # com.cuscus.ffmpeggui.debug.
 
 
-          script: 'set -e; if [ -f apks/app-debug.apk ] && [ -f apks/app-debug-androidTest.apk ]; then echo "route: installing the APKs the build check built, no Gradle"; adb install -g -r -t apks/app-debug.apk || { echo "::error::the app APK did not install"; exit 1; }; adb install -g -r -t apks/app-debug-androidTest.apk || { echo "::error::the test APK did not install"; exit 1; }; inst=$(adb shell pm list instrumentation | tr -d "\r" | grep "target=com.cuscus.ffmpeggui" | head -1 | sed -E "s/^instrumentation:([^ ]+).*/\1/"); if [ -z "$inst" ]; then echo "::error::no instrumentation registered after installing the test APK"; adb shell pm list instrumentation; exit 1; fi; echo "instrumentation=$inst"; set +e; out=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest,com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest,com.cuscus.ffmpeggui.WatermarkBoxMinimumTest,com.cuscus.ffmpeggui.WatermarkPanelExportTest "$inst" 2>&1); rc=$?; set -e; echo "$out"; if ! echo "$out" | grep -q "^OK ("; then echo "::error::the on-device tests did not finish green"; rc=1; fi; else echo "route: rebuilt with Gradle, no APK artifact for $GITHUB_SHA"; ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest,com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest,com.cuscus.ffmpeggui.WatermarkBoxMinimumTest,com.cuscus.ffmpeggui.WatermarkPanelExportTest --stacktrace; rc=$?; fi; mkdir -p ci-shots; adb pull /sdcard/ci-shots/ ci-shots/ || echo "no screenshots pulled (tests may have failed before writing any)"; adb logcat -d -s CI-A11Y CI-CLOCK > ci-shots/editor-tree.txt; cp -r app/build/outputs/androidTest-results ci-shots/test-results 2>/dev/null || true; exit $rc'
+          script: 'set -e; if [ -f apks/app-debug.apk ] && [ -f apks/app-debug-androidTest.apk ]; then echo "route: installing the APKs the build check built, no Gradle"; adb install -g -r -t apks/app-debug.apk || { echo "::error::the app APK did not install"; exit 1; }; adb install -g -r -t apks/app-debug-androidTest.apk || { echo "::error::the test APK did not install"; exit 1; }; inst=$(adb shell pm list instrumentation | tr -d "\r" | grep "target=com.cuscus.ffmpeggui" | head -1 | sed -E "s/^instrumentation:([^ ]+).*/\1/"); if [ -z "$inst" ]; then echo "::error::no instrumentation registered after installing the test APK"; adb shell pm list instrumentation; exit 1; fi; echo "instrumentation=$inst"; set +e; out=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest "$inst" 2>&1); rc=$?; set -e; echo "$out"; if ! echo "$out" | grep -q "^OK ("; then echo "::error::the on-device tests did not finish green"; rc=1; fi; else echo "route: rebuilt with Gradle, no APK artifact for $GITHUB_SHA"; ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest --stacktrace; rc=$?; fi; mkdir -p ci-shots; adb pull /sdcard/ci-shots/ ci-shots/ || echo "no screenshots pulled (tests may have failed before writing any)"; adb logcat -d -s CI-A11Y CI-CLOCK > ci-shots/editor-tree.txt; cp -r app/build/outputs/androidTest-results ci-shots/test-results 2>/dev/null || true; exit $rc'
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -141,6 +143,42 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # The APKs the build check already built for this exact commit.
+      - name: Find the build check that built the APKs
+        id: apks
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Wait for the build check of this commit, since both start on the same push:
+          # up to 15 minutes, then fall back to building here.
+          id=""
+          for i in $(seq 1 30); do
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-check.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+            [ -n "$id" ] && break
+            echo "no green build check for $GITHUB_SHA yet, waiting ($i)"
+            sleep 30
+          done
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          echo "build check for $GITHUB_SHA: ${id:-none}"
+
+      - name: Fetch the APKs it built
+        if: steps.apks.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: app-apks
+          run-id: ${{ steps.apks.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apks
+
+      - name: Which route this run takes
+        run: |
+          if [ -f apks/app-debug.apk ] && [ -f apks/app-debug-androidTest.apk ]; then
+            echo "route: the APKs from build check ${{ steps.apks.outputs.run_id }} for $GITHUB_SHA - no Gradle, no plugin portal" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "route: no APK artifact for $GITHUB_SHA, so this job rebuilds with Gradle" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Install the Android SDK packages
         run: |
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -153,12 +191,10 @@ jobs:
         run: bash scripts/fetch-ffmpeg-kit-next.sh
 
       - name: Build the app and the on-device tests
-        # pipefail, so a build that fails is a failed step: without it the step's status is
-        # tee's, which is always zero, and the job reports a build it never did. The retry is
-        # the same one the build check uses, because the Gradle plugin portal 404s for minutes
-        # at a time and that, not the code, is what fails a build here.
+        # Only when the APKs could not be fetched: the usual route installs them instead, and
+        # then this job never touches the Gradle plugin portal at all.
+        if: ${{ hashFiles('apks/app-debug.apk') == '' }}
         run: |
-          set -o pipefail
           for attempt in 1 2 3 4 5; do
             ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace 2>&1 | tee build.log && exit 0
             echo "attempt $attempt failed, trying again"
@@ -201,7 +237,7 @@ jobs:
           # someone else's outage teaches nothing: five attempts, ninety seconds apart, but only
           # when the failure is the portal. A failing test is reported at once instead of run
           # five times, so a real red stays quick and stays red.
-          script: 'rc=1; for attempt in 1 2 3 4 5; do ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.RateBadgeRuntimeTest --stacktrace > /tmp/rate.log 2>&1 && { rc=0; break; }; rc=$?; cat /tmp/rate.log; if grep -qE "was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD" /tmp/rate.log; then echo "attempt $attempt failed on the plugin portal, trying again"; sleep 90; else echo "attempt $attempt failed on the test itself, not the portal: not retrying"; break; fi; done; mkdir -p ci-shots; adb pull /sdcard/ci-shots/ ci-shots/ || echo "no screenshots pulled (the test may have failed before writing any)"; adb logcat -d -s CI-RATE CI-COPY CI-A11Y > ci-shots/rate-log.txt; cp -r app/build/outputs/androidTest-results ci-shots/test-results; exit $rc'
+          script: 'rc=1; if [ -f apks/app-debug.apk ] && [ -f apks/app-debug-androidTest.apk ]; then echo "route: installing the APKs the build check built, no Gradle"; adb install -g -r -t apks/app-debug.apk || { echo "::error::the app APK did not install"; exit 1; }; adb install -g -r -t apks/app-debug-androidTest.apk || { echo "::error::the test APK did not install"; exit 1; }; inst=$(adb shell pm list instrumentation | tr -d "\r" | grep "target=com.cuscus.ffmpeggui" | head -1 | sed -E "s/^instrumentation:([^ ]+).*/\1/"); if [ -z "$inst" ]; then echo "::error::no instrumentation registered after installing the test APK"; adb shell pm list instrumentation; exit 1; fi; echo "instrumentation=$inst"; out=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.RateBadgeRuntimeTest "$inst" 2>&1); rc=$?; echo "$out"; case "$out" in *INSTRUMENTATION_FAILED*|*FAILURES*) echo "::error::the rate-badge run failed"; rc=1;; esac; echo "$out" | grep -q "^OK (" || { echo "::error::the rate-badge test never reported OK"; rc=1; }; else echo "route: rebuilt with Gradle, no APK artifact for $GITHUB_SHA"; for attempt in 1 2 3 4 5; do ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.RateBadgeRuntimeTest --stacktrace > /tmp/rate.log 2>&1 && { rc=0; break; }; rc=$?; cat /tmp/rate.log; if grep -qE "was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD" /tmp/rate.log; then echo "attempt $attempt failed on the plugin portal, trying again"; sleep 90; else echo "attempt $attempt failed on the test itself, not the portal: not retrying"; break; fi; done; fi; mkdir -p ci-shots; adb pull /sdcard/ci-shots/ ci-shots/ || echo "no screenshots pulled (the test may have failed before writing any)"; adb logcat -d -s CI-RATE CI-COPY CI-A11Y > ci-shots/rate-log.txt; cp -r app/build/outputs/androidTest-results ci-shots/test-results 2>/dev/null || true; exit $rc'
 
       - uses: actions/upload-artifact@v4
         if: always()
