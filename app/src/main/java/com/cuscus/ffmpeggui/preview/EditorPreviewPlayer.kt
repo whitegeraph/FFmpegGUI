@@ -240,7 +240,7 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         // DisplayMetrics.refreshRate is gone from the SDK the app builds against, so the
         // screen's rate comes from its mode. Below API 30 there is no display on the
         // context: sixty is the answer every screen of that age would have given.
-        screenFps = if (Build.VERSION.SDK_INT >= 30) context.display?.mode?.refreshRate ?: 60f else 60f,
+        screenFps = screenRefreshRate(context),
     )
 
     /** The shared preview session: it owns the sequence and how each clip plays. */
@@ -1348,4 +1348,21 @@ internal class GainBooster {
         }
         enhancer = null
     }
+}
+
+
+/**
+ * The screen's refresh rate, asked of the display service rather than of the context.
+ *
+ * A context that is not a window's own - an application, a service, a test's target
+ * context - throws from `Context.display` on API 30 and later ("Tried to obtain display
+ * from a Context not associated with one"), and the throw is not something `?:` catches.
+ * The preview player is built with whatever context it is handed, so it asks the display
+ * service, which answers from any context. Sixty when there is no answer.
+ */
+private fun screenRefreshRate(context: Context): Float {
+    if (Build.VERSION.SDK_INT < 30) return 60f
+    val displays = context.getSystemService(android.hardware.display.DisplayManager::class.java) ?: return 60f
+    val display = displays.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: displays.displays.firstOrNull() ?: return 60f
+    return display.mode?.refreshRate ?: 60f
 }
