@@ -357,6 +357,11 @@ fun ConfigScreen(
     // drops to its smallest, so the video has the room the box is being placed in. They all
     // come back the moment the finger lifts, and nothing leaves the tool itself.
     var placingWatermark by remember { mutableStateOf(false) }
+    // Placement owns the screen while the tool that places is open, and gives it back when it
+    // closes: the preview is at its biggest for the whole gesture, so nothing resizes mid-drag.
+    LaunchedEffect(selectedTool) {
+        placingWatermark = selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE
+    }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
     // A GIF: pictures only, so no sound tools at all (the preview plays without sound too).
@@ -1499,7 +1504,11 @@ fun ConfigScreen(
                 watermarkBox = scopeEffects.watermark
                     ?.takeIf { selectedTool == EditorTool.WATERMARK && !previewFullscreen }
                     ?.let { CropRect(left = it.left, top = it.top, width = it.width, height = it.height) },
-                onWatermarkHeld = { held -> placingWatermark = held },
+                // The box is placed with the screen to itself, from the moment the tool opens -
+                // not from the moment a finger lands on it. Changing the layout on touch-down
+                // resized the preview under the finger, so the box grew as it was grabbed, moved
+                // when it was not asked to, and shrank again on release.
+                onWatermarkHeld = { },
                 onWatermarkChange = { box ->
                     onUpdateEffects(scopeClipId) { effects ->
                         effects.copy(
