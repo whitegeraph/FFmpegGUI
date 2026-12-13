@@ -104,4 +104,12 @@ if [ -s /tmp/ci-wm-numbers.txt ]; then
 else
   bad "the watermark numbers file was not written"
 fi
+# The three crops the watermark test wrote from the exported files, for the picture.
+for crop in plain fill blur; do
+  if adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-wm-$crop.png" "shots/ci-wm-$crop.png" > /dev/null 2>&1; then
+    say "the $crop crop came back, $(wc -c < "shots/ci-wm-$crop.png") bytes"
+  else
+    bad "the $crop crop did not come back"
+  fi
+done
 exit 0

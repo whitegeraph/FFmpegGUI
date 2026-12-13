@@ -108,14 +108,15 @@ internal fun watermarkFilter(
     WatermarkMethod.AI_STILL, WatermarkMethod.AI_FAST, WatermarkMethod.AI_BEST -> null
 
     WatermarkMethod.BLUR -> watermark.boxIn(frameWidth, frameHeight)?.let { box ->
-        // A blur mixes only what is inside it: a region holding nothing but the mark stays a
-        // bright patch however wide the blur is, because its average is the mark's own. So the
-        // blur takes a region grown by half the box's shorter side, from the picture around it,
-        // and lays that back. The mark's brightness is then averaged with its surroundings, and
-        // the region's own edge lands where the picture is already the same, so no seam shows.
-        val area = grown(box, (min(box.width, box.height) / 2).coerceAtLeast(6), frameWidth, frameHeight)
+        // A blur mixes only what is inside it, so a region holding nothing but the mark stays a
+        // bright patch however wide the blur is: its average is the mark's own. Two things fix
+        // that. The blur takes a region grown out into the picture, so the mark's light is
+        // averaged with what surrounds it, and the grown region fades out at its own edge, so the
+        // join back to the picture is a ramp instead of the rectangle it used to be.
+        val grow = (min(box.width, box.height) * 0.75).toInt().coerceAtLeast(6)
+        val area = grown(box, grow, frameWidth, frameHeight)
         val sigma = fmt("%.2f", watermark.blurSigma(box))
-        softened(area, sigma, label)
+        softened(area, sigma, label, feather = (grow * 3 / 5).coerceAtLeast(3))
     }
 }
 
@@ -129,7 +130,16 @@ internal fun grown(box: WatermarkBox, grow: Int, frameWidth: Int, frameHeight: I
 }
 
 /** The box of [frame] blurred by [sigma], laid back where it was. */
-private fun softened(box: WatermarkBox, sigma: String, label: String): String =
-    "split[${label}a][${label}b];" +
-        "[${label}b]crop=w=${box.width}:h=${box.height}:x=${box.x}:y=${box.y},gblur=sigma=$sigma:steps=2[${label}c];" +
+private fun softened(box: WatermarkBox, sigma: String, label: String, feather: Int = 0): String {
+    val blur = "[${label}b]crop=w=${box.width}:h=${box.height}:x=${box.x}:y=${box.y},gblur=sigma=$sigma:steps=2"
+    if (feather <= 0) {
+        return "split[${label}a][${label}b];$blur[${label}c];[${label}a][${label}c]overlay=x=${box.x}:y=${box.y}"
+    }
+    // The blurred patch fades to nothing at its own edge, over [feather] pixels, so that laying
+    // it back leaves a ramp rather than a step where it meets the picture.
+    val edge = "min(min(X\\,${box.width - 1}-X)\\,min(Y\\,${box.height - 1}-Y))"
+    val alpha = "255*clip($edge/$feather\\,0\\,1)"
+    return "split[${label}a][${label}b];" +
+        "$blur,format=yuva420p,geq=lum='p(X,Y)':cb='p(X,Y)':cr='p(X,Y)':a='$alpha'[${label}c];" +
         "[${label}a][${label}c]overlay=x=${box.x}:y=${box.y}"
+}

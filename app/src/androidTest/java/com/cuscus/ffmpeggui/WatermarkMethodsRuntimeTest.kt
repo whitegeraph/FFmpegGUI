@@ -1,6 +1,8 @@
 package com.cuscus.ffmpeggui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.media.MediaMetadataRetriever
 import androidx.test.platform.app.InstrumentationRegistry
 import com.cuscus.ffmpeggui.core.command.CommandBuilder
@@ -130,6 +132,13 @@ class WatermarkMethodsRuntimeTest {
                 "; beside: %.1f plain".format(level(plainFrame, beside)),
         )
         assertTrue("the box took away a mark it was not over (%.3f)".format(whiteFirstClip), whiteFirstClip > 0.6f)
+
+        // The same three states, cropped around the box and written out beside the numbers, so
+        // the picture he is shown comes from these exported files and not from a mock-up.
+        val crop = intArrayOf(200, 112, 320, 180)
+        saveCrop("ci-wm-plain.png", plainFrame, crop, zoom = 4)
+        saveCrop("ci-wm-fill.png", filledFrame, crop, zoom = 4)
+        saveCrop("ci-wm-blur.png", blurredFrame, crop, zoom = 4)
     }
 
     /**
@@ -140,6 +149,40 @@ class WatermarkMethodsRuntimeTest {
         val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "ci-wm-numbers.txt")
         file.appendText(line + "\n")
         println("CI-WM $line")
+    }
+
+    /**
+     * [frame] cropped to [region] and enlarged, with the box drawn on it, written beside the
+     * numbers so the run can pull the picture those numbers were measured from.
+     */
+    private fun saveCrop(name: String, frame: Frame, region: IntArray, zoom: Int) {
+        val w = region[2] - region[0]
+        val h = region[3] - region[1]
+        val pixels = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            pixels[y * w + x] = frame.pixels[(region[1] + y) * frame.width + region[0] + x]
+        }
+        val small = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        small.setPixels(pixels, 0, w, 0, 0, w, h)
+        val big = Bitmap.createScaledBitmap(small, w * zoom, h * zoom, false)
+        val paint = Paint().apply {
+            color = 0xFFFF3C3C.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+        }
+        Canvas(big).drawRect(
+            ((boxRegion[0] - region[0]) * zoom).toFloat(),
+            ((boxRegion[1] - region[1]) * zoom).toFloat(),
+            ((boxRegion[2] - region[0]) * zoom).toFloat(),
+            ((boxRegion[3] - region[1]) * zoom).toFloat(),
+            paint,
+        )
+        val out = File(context.getExternalFilesDir(null) ?: context.filesDir, name)
+        out.outputStream().use { big.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        small.recycle()
+        big.recycle()
+        assertTrue("$name was not written", out.isFile && out.length() > 0)
+        report("$name is ${out.length()} bytes, ${w * zoom}x${h * zoom}")
     }
 
     /** One export of the two clips, the box on the second one when [watermark] is given. */
