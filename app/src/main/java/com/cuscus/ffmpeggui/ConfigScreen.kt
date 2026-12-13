@@ -360,7 +360,10 @@ fun ConfigScreen(
     // Placement owns the screen while the tool that places is open, and gives it back when it
     // closes: the preview is at its biggest for the whole gesture, so nothing resizes mid-drag.
     LaunchedEffect(selectedTool) {
-        placingWatermark = selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE
+        // Entered when the tool opens without a box to place; the tick leaves it. Deliberately
+        // not keyed on the box itself: drawing the first box must not resize the preview.
+        placingWatermark = (selectedTool == EditorTool.WATERMARK || selectedTool == EditorTool.OVERLAY_ERASE) &&
+            scopeEffects.watermark == null
     }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
@@ -2725,7 +2728,9 @@ fun ConfigScreen(
                                 androidx.compose.material3.FilledIconButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        selectedTool = null
+                                        // The tick gives the screen back and keeps the box: the
+                                        // tool stays open, with its options, on the box just drawn.
+                                        placingWatermark = false
                                     },
                                     shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
                                 ) {
