@@ -12,6 +12,8 @@ on:
       # The watermark box's own branch, until it is merged into the one above.
       - watermark-removal
       - watermark-proof-and-labels
+      # The ConfigScreen split, until it is merged.
+      - split-config
   workflow_dispatch:
 
 permissions:

@@ -16,6 +16,8 @@ on:
       - linux-desktop
       - watermark-removal
       - watermark-proof-and-labels
+      # The ConfigScreen split, until it is merged.
+      - split-config
   workflow_dispatch:
 
 permissions:
