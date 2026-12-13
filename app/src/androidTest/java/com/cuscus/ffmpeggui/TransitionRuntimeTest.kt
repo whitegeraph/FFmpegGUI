@@ -75,7 +75,7 @@ class TransitionRuntimeTest {
         // What the editor promises before anything runs: the clips overlap, so the video is
         // shorter than the two of them by the length of the fade.
         val promised = requireNotNull(request.joinedDurationMs())
-        Log.i(TAG, "the editor says the joined video is ${promised}ms (two clips of $clipMs less the $fadeMs fade)")
+        println("CI-TRANSITION the editor says the joined video is ${promised}ms (two clips of $clipMs less the $fadeMs fade)")
         assertEquals("the model does not take the fade out of the length", 2 * clipMs - fadeMs, promised)
 
         val command = CommandBuilder { _ -> "/fonts/Regular.ttf" }
@@ -85,7 +85,7 @@ class TransitionRuntimeTest {
         assertTrue("the export wrote nothing", out.isFile && out.length() > 0)
 
         val lengthMs = durationOf(out)
-        Log.i(TAG, "the exported file is ${lengthMs}ms long")
+        println("CI-TRANSITION the exported file is ${lengthMs}ms long")
         assertTrue(
             "the file is ${lengthMs}ms, not the ${promised}ms the editor promised: the fade did not shorten it",
             abs(lengthMs - promised) <= 150,
@@ -100,9 +100,8 @@ class TransitionRuntimeTest {
         val middleFromFirst = difference(middle, beforeCut)
         val middleFromSecond = difference(middle, afterCut)
         val middleFromMix = difference(middle, mix(beforeCut, afterCut))
-        Log.i(
-            TAG,
-            "levels: the two clips differ by %.1f; the middle of the fade is %.1f from the first, %.1f from the second, and %.1f from their mix"
+        println(
+            "CI-TRANSITION levels: the two clips differ by %.1f; the middle of the fade is %.1f from the first, %.1f from the second, and %.1f from their mix"
                 .format(clipsDiffer, middleFromFirst, middleFromSecond, middleFromMix),
         )
 
@@ -128,7 +127,7 @@ class TransitionRuntimeTest {
         val steps = listOf(60L, fadeMs / 2, fadeMs - 60L).map { pixelsAt(out, fadeStart + it) }
         val fromFirst = steps.map { difference(it, beforeCut) }
         val fromSecond = steps.map { difference(it, afterCut) }
-        Log.i(TAG, "across the fade, from the first clip: ${fromFirst.joinToString { "%.1f".format(it) }}; from the second: ${fromSecond.joinToString { "%.1f".format(it) }}")
+        println("CI-TRANSITION across the fade, from the first clip: ${fromFirst.joinToString { "%.1f".format(it) }}; from the second: ${fromSecond.joinToString { "%.1f".format(it) }}")
         assertTrue(
             "the picture does not move away from the first clip across the fade: $fromFirst",
             fromFirst[0] < fromFirst[1] && fromFirst[1] < fromFirst[2],
