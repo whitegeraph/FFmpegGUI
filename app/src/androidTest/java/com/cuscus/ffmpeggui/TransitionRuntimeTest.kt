@@ -122,6 +122,21 @@ class TransitionRuntimeTest {
             "the middle of the fade (%.1f from the mix) is not a mix of the two clips".format(middleFromMix),
             middleFromMix < minOf(middleFromFirst, middleFromSecond) * 0.6f,
         )
+
+        // And it is a fade, not a jump: sampled across the fade, the picture has to become
+        // less like the first clip and more like the second, step by step.
+        val steps = listOf(60L, fadeMs / 2, fadeMs - 60L).map { pixelsAt(out, fadeStart + it) }
+        val fromFirst = steps.map { difference(it, beforeCut) }
+        val fromSecond = steps.map { difference(it, afterCut) }
+        Log.i(TAG, "across the fade, from the first clip: ${fromFirst.joinToString { "%.1f".format(it) }}; from the second: ${fromSecond.joinToString { "%.1f".format(it) }}")
+        assertTrue(
+            "the picture does not move away from the first clip across the fade: $fromFirst",
+            fromFirst[0] < fromFirst[1] && fromFirst[1] < fromFirst[2],
+        )
+        assertTrue(
+            "the picture does not move towards the second clip across the fade: $fromSecond",
+            fromSecond[0] > fromSecond[1] && fromSecond[1] > fromSecond[2],
+        )
     }
 
     private fun durationOf(file: File): Long {
