@@ -96,8 +96,16 @@ class WatermarkScopeScreenshotTest {
                     }
                 }
                 assertTrue("the watermark tool never came into the clip's own row", found)
-                // The picker beside the title is the scope control now: "Whole video" is its first chip.
+                // With no box yet the tool takes the whole screen to be drawn on: the panel,
+                // and the scope row in its header with it, comes back on the tick.
+                assertTrue("no tick while placing", Ui.waitFor("Done", 20_000))
+                assertTrue("could not leave placement", Ui.click("Done"))
+                Thread.sleep(1_400)
+                // The row is the tool's own title, full, with a chip for the whole video and a
+                // chip for each clip - the v0.9.7 row, in place of the old picker.
+                assertTrue("the tool's full title is not in the row", Ui.waitFor("Remove watermark", 20_000))
                 assertTrue("scope control missing", Ui.waitFor("Whole video", 20_000))
+                assertTrue("the clip's own chip is missing", Ui.waitFor("Clip 1", 20_000))
                 shot("watermark-scope-clip-selected")
                 // A box has to exist before either scope means anything.
                 assertTrue("could not put a box on the video", Ui.click("Put a box over the logo"))
