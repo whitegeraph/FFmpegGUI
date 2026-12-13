@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,9 +94,18 @@ fun CropOverlay(
      */
     minShare: Float = MIN_SHARE,
     minSideDp: Dp = MIN_SIDE,
+    /**
+     * With no frame yet, a drag on the picture draws the first one: press, drag,
+     * lift, and that rectangle becomes the frame. A tap, or a drag too small to
+     * be meant, makes nothing. The frame is handed over in the same fractions the
+     * picture is drawn in, so what is drawn is what is got, at any size.
+     */
+    createFromDrag: Boolean = false,
 ) {
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var held by remember { mutableStateOf<CropHandle?>(null) }
+    // The rectangle being drawn, in pixels of the picture, until the finger lifts.
+    var draft by remember { mutableStateOf<Rect?>(null) }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val accent = MaterialTheme.colorScheme.primary
@@ -104,6 +114,10 @@ fun CropOverlay(
     val currentOnChange by rememberUpdatedState(onCropRectChange)
     val currentFreeform by rememberUpdatedState(freeform)
     val currentOnHeld by rememberUpdatedState(onHeldChange)
+    val currentCreating by rememberUpdatedState(createFromDrag)
+    // A draft left behind by a gesture the system took away is not drawn on top of the box
+    // that replaced it.
+    LaunchedEffect(currentCreating) { if (!currentCreating) draft = null }
     // While a handle is held: the rule of thirds fades in, the handle grows.
     val grip by animateFloatAsState(if (held != null) 1f else 0f, motion.fastSpatialSpec(), label = "cropGrip")
 
@@ -124,6 +138,44 @@ fun CropOverlay(
                     chain.systemGestureExclusion { handleArea(handle) }
                 },
             )
+            // The first frame, drawn by the finger itself: nothing to catch yet, so the
+            // gesture is the drag, not a handle. It only takes the touch once it has moved
+            // past the slop, so a tap on the picture still reaches what is under it.
+            .pointerInput(currentCreating) {
+                if (!currentCreating) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    if (w <= 0f || h <= 0f) return@awaitEachGesture
+                    val slop = viewConfiguration.touchSlop
+                    val minSide = max(minSideDp.toPx(), CREATE_MIN_SIDE.toPx())
+                    var moved = false
+                    var current = down.position
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        current = change.position
+                        if (!moved && (current - down.position).getDistance() > slop) moved = true
+                        if (moved) {
+                            draft = Rect(
+                                min(down.position.x, current.x).coerceIn(0f, w),
+                                min(down.position.y, current.y).coerceIn(0f, h),
+                                max(down.position.x, current.x).coerceIn(0f, w),
+                                max(down.position.y, current.y).coerceIn(0f, h),
+                            )
+                            change.consume()
+                        }
+                        if (!change.pressed) break
+                    }
+                    val made = draft
+                    draft = null
+                    if (moved && made != null && made.width >= minSide && made.height >= minSide) {
+                        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                        currentOnChange(Rect(made.left / w, made.top / h, made.right / w, made.bottom / h))
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -190,7 +242,11 @@ fun CropOverlay(
             },
     ) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
-        val frame = Rect(cropRect.left * size.width, cropRect.top * size.height, cropRect.right * size.width, cropRect.bottom * size.height)
+        // While the first frame is being drawn, the draft is the frame; its handles wait
+        // until the finger lifts and the frame is really there.
+        val drawing = draft
+        val frame = drawing ?: Rect(cropRect.left * size.width, cropRect.top * size.height, cropRect.right * size.width, cropRect.bottom * size.height)
+        if (frame.width <= 0f || frame.height <= 0f) return@Canvas
 
         // What is cut away, dimmed.
         val outside = Path().apply {
@@ -201,7 +257,7 @@ fun CropOverlay(
         drawPath(outside, Color.Black.copy(alpha = 0.58f))
 
         // The rule of thirds, while the frame is being changed.
-        if (grip > 0.01f) {
+        if (grip > 0.01f && drawing == null) {
             val line = Color.White.copy(alpha = 0.55f * grip)
             for (k in 1..2) {
                 val x = frame.left + frame.width * k / 3f
@@ -215,6 +271,7 @@ fun CropOverlay(
         drawRect(Color.White.copy(alpha = 0.9f), topLeft = frame.topLeft, size = frame.size, style = Stroke(width = 1.5.dp.toPx()))
 
         // The handles: brackets at the corners, bars in the middle of the sides, drawn inside the frame.
+        if (drawing != null) return@Canvas
         val active = held
         CropHandle.entries.filter { it != CropHandle.MOVE }.forEach { handle ->
             val isHeld = active == handle || active == CropHandle.MOVE
@@ -405,3 +462,6 @@ private const val MIN_SHARE = 0.08f
 
 /** How close to an edge (or the middle) a side is pulled onto it. */
 private val SNAP_DISTANCE = 10.dp
+
+/** The smallest a frame drawn by a finger may be: smaller than this, the drag was a tap. */
+private val CREATE_MIN_SIDE = 24.dp
