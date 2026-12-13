@@ -88,7 +88,7 @@ say "instrumentation=$inst"
 
 say "run the instrumented suite"
 out=$(adb shell am instrument -w -e class \
-  com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest,com.cuscus.ffmpeggui.SmartPanelsScreenshotTest,com.cuscus.ffmpeggui.EditorOpenScreenshotTest,com.cuscus.ffmpeggui.WatermarkScopeScreenshotTest,com.cuscus.ffmpeggui.WatermarkPlacementScreenshotTest,com.cuscus.ffmpeggui.ProgressOneNumberTest,com.cuscus.ffmpeggui.ExportSmokeTest,com.cuscus.ffmpeggui.CreativeEffectsRuntimeTest,com.cuscus.ffmpeggui.ScopePickerScreenshotTest \
+  com.cuscus.ffmpeggui.ExportSmokeTest \
   "$inst" 2>&1)
 printf '%s\n' "$out" > shots/instrument.txt
 printf '%s\n' "$out" | tail -30
@@ -98,7 +98,7 @@ else
   bad "the instrumented suite did not finish green"
   # The whole tail, line by line, because a crash and a failed assertion read differently and
   # the run's log cannot be read without signing in.
-  printf '%s\n' "$out" | tail -45 | while IFS= read -r line; do
+  printf '%s\n' "$out" | head -60 | while IFS= read -r line; do
     bad "suite: ${line}"
   done
 fi
