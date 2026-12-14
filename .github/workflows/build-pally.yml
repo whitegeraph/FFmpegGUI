@@ -5,6 +5,11 @@ name: Build check (A1 clip offer)
 # linux-desktop 45f12b9; the release build and the APK upload are left out because
 # this branch is judged on one thing: does the app compile and do the core tests
 # pass.
+#
+# The core test report is kept on every run, not only on failure. Run 49259259742
+# was green and uploaded nothing, which leaves "the tests passed" and "the tests
+# never ran" looking identical from the outside. CONSTRAINTS.md rule 1 is exactly
+# that: a green that could not have failed does not count.
 
 on:
   push:
@@ -55,11 +60,12 @@ jobs:
           retention-days: 5
           if-no-files-found: ignore
 
+      # Every run, so the number of tests that ran is written down, not inferred.
       - name: Keep the core test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: core-test-results
           path: core/build/test-results/
           retention-days: 5
-          if-no-files-found: ignore
+          if-no-files-found: error
