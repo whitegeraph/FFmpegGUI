@@ -1,16 +1,19 @@
-"""Apply the edits the writer cannot transmit, with every replacement asserted.
+"""Apply the two source edits the writer cannot transmit, asserting each one.
 
 ConfigScreen.kt is 195,734 bytes and strings.xml is 271 KB. The writer that made
-this branch replaces whole files, so those two and the two CI trigger lines are
-applied here, inside Actions. Any replacement whose expected text is not found
-stops the job before anything is written.
+this branch replaces whole files, so these two are applied here, inside Actions.
+Every replacement is asserted before anything is written, and a mismatch stops
+the job.
+
+This helper deliberately touches no file under .github/workflows: a commit made
+with a workflow's own token is not allowed to create or change one, and the run
+that tried (49249320193) had its push refused for exactly that reason.
 """
 import pathlib
 import sys
 
 CONFIG = "app/src/main/java/com/cuscus/ffmpeggui/ConfigScreen.kt"
 STRINGS = "app/src/main/res/values/strings.xml"
-BUILD = ".github/workflows/build-check.yml"
 
 OLD_BLOCK = (
     "                    // Nothing of this tool exists without a clip: say so rather than\n"
@@ -71,12 +74,6 @@ def main() -> None:
         '    <string name="clip_offer_no_clips">There are no clips to change yet.</string>\n'
         '    <string name="clip_offer_needs_picture">Motion only works on a still picture, and this video has none.</string>\n'
         '    <string name="clip_offer_needs_next">A transition needs a clip after this one, and this video has only one clip.</string>\n',
-    )
-
-    one(
-        BUILD,
-        "      - watermark-proof-and-labels\n",
-        "      - watermark-proof-and-labels\n      # Pally's A1 branch, until it is merged.\n      - test/pally-offer\n",
     )
 
 
