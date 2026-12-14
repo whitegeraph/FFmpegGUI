@@ -16,7 +16,7 @@ that produced a green could have passed while running nothing, it is not green.
 
 **2. Every feature has a device test that measures the exported file, not the code.**
 Taught by the blur that read fine and left a white block in the file: 0.505 of the mark still
-white after blurring, against 1.000 before. And by the watermark panel, whose method choice was
+white after blurring, against 1.000 before (hand-measured, no run id). And by the watermark panel, whose method choice was
 only proven once a test drew a box with a finger, tapped the method, exported, and measured the
 file the editor wrote.
 In practice: the test opens the app, does the gesture a person does, exports, decodes the output
@@ -51,8 +51,13 @@ committing. A whole-file copy from a stale branch is never the merge.
 
 ## The numbers the next change has to meet
 
-Measured on the device, decoded from the exported file, on `ci-two-clips.mp4`, box
-`244,146,56,26`, mark `248,150,296,168` (runs 49136970772 and 49157181056):
+Hand-measured on the device, decoded from the exported file, on `ci-two-clips.mp4`, box
+`244,146,56,26`, mark `248,150,296,168` (hand measurement, no run id).
+
+The two runs once cited here,
+49136970772 and 49157181056, are frame-timing and screenshot runs on
+split-config, not a pixel measurement, as the 2026-12-14 audit found.
+
 
 | What | Plain | Fill | Blur (after the fix) |
 |---|---|---|---|
