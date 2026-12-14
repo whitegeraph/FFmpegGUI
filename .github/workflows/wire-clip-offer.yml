@@ -1,0 +1,39 @@
+name: Wire the clip offer
+
+# The writer that made this branch replaces whole files and cannot transmit
+# ConfigScreen.kt (195,734 bytes) or strings.xml (271 KB) in one write, so this
+# job applies those edits and the two CI trigger lines from inside Actions, with
+# every replacement asserted, then deletes itself in the commit it pushes.
+
+on:
+  push:
+    branches:
+      - test/pally-offer
+
+permissions:
+  contents: write
+
+jobs:
+  wire:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/pally-offer
+          fetch-depth: 0
+
+      - name: Apply the edits
+        run: |
+          set -euo pipefail
+          python3 tools/wire_clip_offer.py
+          git --no-pager diff --stat
+
+      - name: Commit, drop this helper, push
+        run: |
+          set -euo pipefail
+          git config user.name "pally-builder"
+          git config user.email "builder@pally.local"
+          git rm -q .github/workflows/wire-clip-offer.yml tools/wire_clip_offer.py
+          git add -A
+          git commit -m "Wire the clip offer into the three panels, and drop the helper that did it"
+          git push origin HEAD:test/pally-offer
