@@ -118,6 +118,7 @@ import com.cuscus.ffmpeggui.core.preview.frameRatio
 import com.cuscus.ffmpeggui.core.preview.turnedRatio
 import com.cuscus.ffmpeggui.core.timeline.Clip
 import com.cuscus.ffmpeggui.core.timeline.Timeline
+import com.cuscus.ffmpeggui.core.editing.ClipOnlyTool
 import com.cuscus.ffmpeggui.preview.outputClock
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.cuscus.ffmpeggui.ui.expressive.ConnectedChoiceGroup
@@ -2091,9 +2092,11 @@ fun ConfigScreen(
                     },
                 )
                 EditorTool.TRANSITION -> if (selectedClip == null) {
-                    // Nothing of this tool exists without a clip: say so rather than
-                    // leave the panel empty, which reads as broken.
-                    Text(stringResource(R.string.panel_pick_clip), style = MaterialTheme.typography.bodySmall)
+                    // Nothing of this tool exists without a clip, so offer a clip
+                    // it can change instead of a sentence that goes nowhere.
+                    ClipOnlyPanelOffer(ClipOnlyTool.TRANSITION, EditorTool.TRANSITION.labelRes, timeline.clips, clipAtPlayhead, { clip ->
+                        sources.firstOrNull { it.id == clip.sourceId }?.isStill == true
+                    }, { id -> selectClip(id) })
                 } else selectedClip.let { clip ->
                     val index = playingClips.indexOfFirst { it.id == clip.id }
                     val hasNext = index >= 0 && index < playingClips.lastIndex
@@ -2244,9 +2247,11 @@ fun ConfigScreen(
                     )
                 }
                 EditorTool.FRAMING -> if (selectedClip == null) {
-                    // Nothing of this tool exists without a clip: say so rather than
-                    // leave the panel empty, which reads as broken.
-                    Text(stringResource(R.string.panel_pick_clip), style = MaterialTheme.typography.bodySmall)
+                    // Nothing of this tool exists without a clip, so offer a clip
+                    // it can change instead of a sentence that goes nowhere.
+                    ClipOnlyPanelOffer(ClipOnlyTool.FRAMING, EditorTool.FRAMING.labelRes, timeline.clips, clipAtPlayhead, { clip ->
+                        sources.firstOrNull { it.id == clip.sourceId }?.isStill == true
+                    }, { id -> selectClip(id) })
                 } else selectedClip.let { clip ->
                     FramingSectionContent(
                         zoom = scopeEffects.zoom,
@@ -2258,9 +2263,11 @@ fun ConfigScreen(
                     )
                 }
                 EditorTool.MOTION -> if (selectedClip == null) {
-                    // Nothing of this tool exists without a clip: say so rather than
-                    // leave the panel empty, which reads as broken.
-                    Text(stringResource(R.string.panel_pick_clip), style = MaterialTheme.typography.bodySmall)
+                    // Nothing of this tool exists without a clip, so offer a clip
+                    // it can change instead of a sentence that goes nowhere.
+                    ClipOnlyPanelOffer(ClipOnlyTool.MOTION, EditorTool.MOTION.labelRes, timeline.clips, clipAtPlayhead, { clip ->
+                        sources.firstOrNull { it.id == clip.sourceId }?.isStill == true
+                    }, { id -> selectClip(id) })
                 } else selectedClip.let { clip ->
                     StillMotionContent(
                         motion = clip.effects.motion,
