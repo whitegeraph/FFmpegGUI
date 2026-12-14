@@ -88,7 +88,7 @@ if [ -z "${inst:-}" ]; then bad "no instrumentation registered after installing 
 
 # The transition between two clips, on the real engine: does the exported file carry it?
 say "the transition and the two watermark methods, on the real engine"
-out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest,com.cuscus.ffmpeggui.WatermarkPanelExportTest,com.cuscus.ffmpeggui.WatermarkBoxMinimumTest \
+out3=$(adb shell am instrument -w -e class com.cuscus.ffmpeggui.TransitionRuntimeTest,com.cuscus.ffmpeggui.WatermarkMethodsRuntimeTest,com.cuscus.ffmpeggui.WatermarkPanelExportTest,com.cuscus.ffmpeggui.WatermarkBoxMinimumTest,com.cuscus.ffmpeggui.ExportSheetLabelsTest \
   "$inst" 2>&1)
 printf '%s\n' "$out3" > shots/transition.txt
 printf '%s\n' "$out3" | grep -E "^(OK|FAILURES|INSTRUMENTATION_|There (was|were))" | while IFS= read -r line; do say "instrument: ${line}"; done
@@ -97,7 +97,7 @@ if printf '%s\n' "$out3" | grep -qE '^OK \('; then
 else
   bad "the transition test did not finish green"
 fi
-adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL CI-BOX CI-A11Y System.out | tail -80 | while IFS= read -r line; do say "log: ${line}"; done
+adb logcat -d -s CI-TRANSITION CI-WM CI-PANEL CI-BOX CI-LABELS CI-A11Y System.out | tail -80 | while IFS= read -r line; do say "log: ${line}"; done
 # The numbers the tests write, pulled from the app's own files: a log buffer is not a channel.
 adb pull "/sdcard/Android/data/com.cuscus.ffmpeggui.cliptest20261123/files/ci-wm-numbers.txt" /tmp/ci-wm-numbers.txt > /dev/null 2>&1
 if [ -s /tmp/ci-wm-numbers.txt ]; then

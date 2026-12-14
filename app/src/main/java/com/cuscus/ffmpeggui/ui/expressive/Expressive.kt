@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +41,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -244,6 +247,11 @@ private const val MAX_FILLED_OPTIONS = 5
 /**
  * Picks one of [options]: a connected button group, the selected button
  * filled and rounder. [label] gives the text of each option.
+ *
+ * The buttons share the width only when every label fits in its share. A row that splits the
+ * width evenly truncates the longest word - the export sheet's "Original" came out "Origi…" -
+ * and a word that is cut is a label that lies about its control. When a label does not fit, the
+ * row gives way instead: it scrolls, and each button is as wide as its own word.
  */
 @Composable
 fun <T> ConnectedChoiceGroup(
@@ -255,35 +263,48 @@ fun <T> ConnectedChoiceGroup(
     enabled: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
-    val fill = options.size <= MAX_FILLED_OPTIONS
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = if (fill) {
-            modifier.fillMaxWidth()
-        } else {
-            modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        },
-    ) {
-        options.forEachIndexed { index, option ->
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    // Tapping the chosen option again keeps it chosen.
-                    onSelect(option)
-                },
-                shapes = connectedShapes(index, options.size),
-                enabled = enabled,
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                // Announced as one choice among several, as in the official sample.
-                modifier = (if (fill) Modifier.weight(1f) else Modifier).semantics { role = Role.RadioButton },
-            ) {
-                Text(
-                    text = label(option),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val measurer = rememberTextMeasurer()
+    val textStyle = MaterialTheme.typography.labelLarge
+    val chipPadding = 10.dp
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
+        val labels = ArrayList<String>(options.size)
+        for (option in options) labels.add(label(option))
+        // What one button has to hold: its own word, its padding, and a little for the border.
+        val widest = labels.maxOfOrNull { measurer.measure(it, textStyle).size.width } ?: 0
+        val needed = with(density) { widest.toDp() } + chipPadding * 2 + 6.dp
+        val share = if (options.isEmpty()) 0.dp else (maxWidth - spacing * (options.size - 1)) / options.size
+        val fill = options.size <= MAX_FILLED_OPTIONS && needed <= share
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            modifier = if (fill) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            },
+        ) {
+            options.forEachIndexed { index, option ->
+                ToggleButton(
+                    checked = option == selected,
+                    onCheckedChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        // Tapping the chosen option again keeps it chosen.
+                        onSelect(option)
+                    },
+                    shapes = connectedShapes(index, options.size),
+                    enabled = enabled,
+                    contentPadding = PaddingValues(horizontal = chipPadding),
+                    // Announced as one choice among several, as in the official sample.
+                    modifier = (if (fill) Modifier.weight(1f) else Modifier).semantics { role = Role.RadioButton },
+                ) {
+                    Text(
+                        text = labels[index],
+                        style = textStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

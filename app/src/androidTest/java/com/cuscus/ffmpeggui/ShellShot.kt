@@ -106,6 +106,11 @@ object Ui {
         return true
     }
 
+    /** The bounds on screen of the node whose label is exactly [text], or null if there is none. */
+    fun bounds(text: String): android.graphics.Rect? =
+        all().firstOrNull { label(it).trim().equals(text, ignoreCase = true) }
+            ?.let { node -> android.graphics.Rect().also { node.getBoundsInScreen(it) } }
+
     /** Every node showing [text], with what it says about itself, for the CI log. */
     fun describe(text: String) {
         all().filter { label(it).contains(text, ignoreCase = true) }.forEach { n ->
