@@ -3547,7 +3547,7 @@
     <string name="transition_cross_reveal">Cross reveal</string>
     <string name="audio_voice_presets_title">Voice presets</string>
     <string name="audio_blocked_effect_hint">This scope retains a blocked effect. Use Off, turn off lo-fi, or choose Clean / reset. Saving keeps your settings.</string>
-    <string name="audio_render_blocked_suffix"> (render blocked)</string>
+    <string name="audio_render_blocked_suffix">\u0020(render blocked)</string>
     <string name="render_blocked_banner">FFmpeg render/export blocked: %1$s. Turn off lo-fi bitcrushing or choose Clean. Android generated vibrato is available; desktop and manual native vibrato stay restricted. Saved settings unchanged.</string>
     <string name="audio_clip_scope_export_note">This clip only, before the join. Export includes these changes. Live preview does not yet include this clip\'s audio effects.</string>
     <string name="subtitle_clip_scope_note">Transcript cuts and Keep affect this clip only. A line outside this clip makes no change.</string>
