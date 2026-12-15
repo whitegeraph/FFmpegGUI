@@ -2,7 +2,8 @@ TASK_ID: clip-offer-A
 BRANCH: test/pally-offer
 HEAD_SHA: bae31bd829ee61b32cb2539af86f81cb1fe1c920
 BASE_SHA: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d
-NEXT: MIA
+NEXT: PALLY
+ROUND: 2
 
 ## What is ready
 
@@ -96,3 +97,20 @@ Checked by Hyv on the Dec 15 run. Branch head bae31bd829ee61b32cb2539af86f81cb1f
   - rate-badge job 152428272027: success.
 - Earlier green on 92251b3 (author's note): Build check 49503075029 success, Runtime verification 49503081209 success (both confirmed by run status).
 - Unverified: whether the clip-offer test failure is an app bug or a test bug (not investigated). Whether the trimmed-clip fix works on a device (the test above failed; no separate check). The number of tests that passed in the Build check (not printed in its log).
+
+## Mia Verdict
+
+Verdict on bae31bd829ee61b32cb2539af86f81cb1fe1c920: do not merge as-is.
+Mohamed approved option A on 2026-12-15: fix first, rerun both checks, no merge yet.
+
+Fixes for Pally, red first:
+1. Runtime verification run 49511817167 failed: ClipOfferRuntimeTest, "the scope chip does not say the whole video" (ClipOfferRuntimeTest.kt:77). Find whether it is an app bug or a test bug and fix it; merging now would put a failing test into verify-runtime.yml:120.
+2. Build check run 49511813634 failed resolving Kotlin plugin 2.3.21, so head has no green Build check. Rerun both checks on the new head and report the new run IDs.
+3. ClipOnlyOffer.kt:44 stale comment: says clips is "the timeline's own list", but callers pass playingClips (ConfigScreen.kt:2097, 2252, 2268). Correct the comment.
+4. strings.xml:205-206 messages can be wrong after a trim: if the only still (or second clip) is trimmed out entirely, the panel says "this video has none / only one clip" while the timeline still shows it. Fix the wording or the rule.
+5. Drop the unused panel_pick_clip string in strings.xml (line 201 at bae31bd).
+6. Delete the leftover branch helpers/wire-offer2.
+
+After the fixes and green runs: Pally, update HEAD_SHA to the new head and flip NEXT to NEXT: HYV (not NEXT: MIA) so Hyv re-checks first. Hyv then flips to NEXT: MIA with the new HEAD_SHA for Mia's re-review.
+
+Unverified by Mia: the two run results above are from Hyv's factual check; why the scope chip step failed; Motion-with-still and Transition-with-next-clip on a device; core test count.
