@@ -17,15 +17,16 @@ test taps the clip, scrolls to the tool, opens it, and then taps the Whole video
 chip. That last tap is what puts the panel back in whole-video focus, where the
 offer lives.
  *
- * Rule 4 of CONSTRAINTS.md is the point: these panels used to be a sentence that
- * went nowhere. The framing test taps the button and reads the editor's own log
- * line back, so a control that draws but does nothing fails.
+ * A click returning true is not proof a panel opened: run 49533753574 clicked the
+ * Transition tile, got true, and stayed on the editor. So every open now waits for
+ * the panel's own chip before the test believes it, and keeps walking the row
+ * (both directions) until that happens.
  *
- * Not covered here, deliberately: Motion's "needs a picture" sentence. The Motion
-tile only appears when the selected clip is a still, and with a still in the video
-that plays, the rule offers the clip instead of refusing; the sentence needs the
-only still trimmed out of the whole video. The rule's own core tests cover both
-motion outcomes without a device.
+ * Not covered here, deliberately: Motion's "needs a picture" sentence, by the
+owner's call on 2026-12-15. The Motion tile only appears when the selected clip is
+a still, and with a still in the video that plays the rule offers the clip instead
+of refusing, so the sentence needs the only still trimmed out of the whole video.
+The rule's own core tests cover both Motion outcomes without a device.
  */
 class ClipOfferRuntimeTest {
 
@@ -56,16 +57,26 @@ class ClipOfferRuntimeTest {
         return uri
     }
 
-    /** Scrolls the tool row until [label] is clickable; the row is lazy, so walking is required. */
-    private fun openTool(label: String, swipes: Int = 14): Boolean {
-        if (Ui.click(label)) return true
+    /** True only when the panel actually opened: its header carries the Whole video chip. */
+    private fun tapToolAndWait(label: String): Boolean {
+        if (!Ui.click(label)) return false
+        repeat(5) {
+            Thread.sleep(700)
+            if (Ui.texts().any { it == "Whole video" }) return true
+        }
+        return false
+    }
+
+    /** Walks the tool row in both directions until the tool's panel opens. */
+    private fun openTool(label: String, swipes: Int = 18): Boolean {
+        if (tapToolAndWait(label)) return true
         repeat(swipes) {
             Ui.swipeRow("1000 2175", "200 2175")
-            if (Ui.click(label)) return true
+            if (tapToolAndWait(label)) return true
         }
         repeat(swipes) {
             Ui.swipeRow("200 2175", "1000 2175")
-            if (Ui.click(label)) return true
+            if (tapToolAndWait(label)) return true
         }
         return false
     }
@@ -97,8 +108,7 @@ class ClipOfferRuntimeTest {
     fun framingOffersAClipAndTheTapLands() {
         withEditorOpen("ci-clip-offer-framing.mp4") {
             selectTheClip()
-            expect(openTool("Zoom"), "Zoom was never in the clip's tool row")
-            expect(Ui.waitFor("Whole video", 20_000), "no Whole video chip in the panel")
+            expect(openTool("Zoom"), "Zoom's panel never opened")
             expect(Ui.click("Whole video"), "could not put the whole video back in focus")
             expect(
                 Ui.waitFor("works on one clip", 20_000),
@@ -117,8 +127,7 @@ class ClipOfferRuntimeTest {
     fun transitionSaysItNeedsAClipAfter() {
         withEditorOpen("ci-clip-offer-transition.mp4") {
             selectTheClip()
-            expect(openTool("Transition"), "Transition was never in the clip's tool row")
-            expect(Ui.waitFor("Whole video", 20_000), "no Whole video chip in the panel")
+            expect(openTool("Transition"), "Transition's panel never opened")
             expect(Ui.click("Whole video"), "could not put the whole video back in focus")
             expect(
                 Ui.waitFor("A transition needs a clip after this one", 20_000),
