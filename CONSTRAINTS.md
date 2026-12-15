@@ -16,7 +16,8 @@ that produced a green could have passed while running nothing, it is not green.
 
 **2. Every feature has a device test that measures the exported file, not the code.**
 Taught by the blur that read fine and left a white block in the file: 0.505 of the mark still
-white after blurring, against 1.000 before. And by the watermark panel, whose method choice was
+white after blurring, against 1.000 before (hand-measured, no
+run id; the fixed blur measures 0.000, run 49136970772). And by the watermark panel, whose method choice was
 only proven once a test drew a box with a finger, tapped the method, exported, and measured the
 file the editor wrote.
 In practice: the test opens the app, does the gesture a person does, exports, decodes the output
@@ -52,14 +53,25 @@ committing. A whole-file copy from a stale branch is never the merge.
 ## The numbers the next change has to meet
 
 Measured on the device, decoded from the exported file, on `ci-two-clips.mp4`, box
-`244,146,56,26`, mark `248,150,296,168` (runs 49136970772 and 49157181056):
+`244,146,56,26`, mark `248,150,296,168` (run 49136970772).
+
+Run 49136970772 measured them, on split-config at 3f6daae0c5: its annotation reads
+"white in the box: 1.000 before, 0.000 filled, 0.000 blurred", and its job log carries
+the same line from the step that ran WatermarkMethodsRuntimeTest, which exported
+methods-plain, methods-fill and methods-blur from ci-two-clips.mp4 and decoded a
+frame at 3000ms from each. Run 49157181056 measured the same way: its pixel
+numbers are in its job log, not its annotations. Rule 2's 0.505 is the blur before
+the fix and keeps no run id; the fixed blur measures 0.000.
 
 | What | Plain | Fill | Blur (after the fix) |
 |---|---|---|---|
 | White inside the mark | 1.000 | 0.000 | 0.000 |
 | Edge over the box | 5.0 | 0.0 | 0.8 |
 | Picture outside the box, changed levels | — | 0.05 | 0.08 |
-| Box brightness against the picture beside it | 56.7 | 56.7 | 101.2 |
+| Box brightness against the picture beside it | 174.2 | 56.7 | 101.2 |
+
+The picture beside the box reads 56.7 in the same run, so that is what the box stands
+against, not what the box itself reads.
 
 The box's minimum side is **24dp**, one number for drawing, moving, resizing and pinching. A
 drag under it grows to it instead of vanishing. A 60x50 drag on a 1080x2400 screen must make a
