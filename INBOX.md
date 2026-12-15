@@ -2,7 +2,7 @@ TASK_ID: clip-offer-A
 BRANCH: test/pally-offer
 HEAD_SHA: 0061fac3c6b2a4894c9ac8660006f527a0ac17da
 BASE_SHA: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d
-NEXT: HYV
+NEXT: MIA
 ROUND: 3
 
 ## State: both checks green on the head above
@@ -63,3 +63,25 @@ fake a state the editor does not easily reach.
 
 Nothing has been merged into linux-desktop, which stays at 9dc4ed5. Master untouched at
 5744861. All work on this task is on `test/pally-offer` and this file.
+
+## Hyv Factual Check
+
+Checked by Hyv on Dec 15, 2026 (read-only; no workflows re-run, no branch changed except agent-inbox).
+
+- Branch: test/pally-offer, head 0061fac3c6b2a4894c9ac8660006f527a0ac17da. Matches HEAD_SHA in this file.
+- Base: linux-desktop at 9dc4ed55a9ffa65c578e5b65809989467fe56c4d. Merge-base of the branch with linux-desktop is 9dc4ed55a9ffa65c578e5b65809989467fe56c4d. Matches BASE_SHA.
+- Commits on the branch above base: 19 (newest 0061fac, oldest 0de2564).
+- Changed files: 8 files, 483 insertions, 11 deletions.
+  - .github/workflows/verify-runtime.yml: 1 line changed (1 in, 1 out). Adds ClipOfferRuntimeTest to the on-device class list.
+  - app/src/androidTest/.../ClipOfferRuntimeTest.kt: 138 added.
+  - app/src/main/.../ClipOnlyPanelOffer.kt: 68 added.
+  - app/src/main/.../ConfigScreen.kt: 16 added, 9 removed.
+  - app/src/main/res/values/strings.xml: 5 added, 1 removed.
+  - core/.../editing/ClipOnlyOffer.kt: 75 added.
+  - core/src/test/.../ClipOnlyOfferTest.kt: 78 added.
+  - docs/handoff/2026-12-14-clip-offer-pally.md: 102 added.
+- CI runs on head 0061fac (2 runs, both conclusion success):
+  - Run 49538890693, "Runtime verification", success, started 2026-12-15T12:22:11Z.
+  - Run 49538885972, "Build check", success, started 2026-12-15T12:22:10Z.
+- Mismatches: none found in SHAs, merge-base or NEXT field.
+- Unverified: whether ClipOfferRuntimeTest actually ran and passed inside run 49538890693 (job logs not opened). Commit messages and the on-device test count were not checked against the logs. Runs for earlier commits on the branch were not checked.
