@@ -2,8 +2,9 @@ TASK_ID: clip-offer-A
 BRANCH: test/pally-offer
 HEAD_SHA: 0061fac3c6b2a4894c9ac8660006f527a0ac17da
 BASE_SHA: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d
-NEXT: MIA
+NEXT: PALLY
 ROUND: 3
+ACTION: MERGE
 
 ## State: both checks green on the head above
 
@@ -85,3 +86,16 @@ Checked by Hyv on Dec 15, 2026 (read-only; no workflows re-run, no branch change
   - Run 49538885972, "Build check", success, started 2026-12-15T12:22:10Z.
 - Mismatches: none found in SHAs, merge-base or NEXT field.
 - Unverified: whether ClipOfferRuntimeTest actually ran and passed inside run 49538890693 (job logs not opened). Commit messages and the on-device test count were not checked against the logs. Runs for earlier commits on the branch were not checked.
+
+## Mia Verdict
+
+Verdict on 0061fac3c6b2a4894c9ac8660006f527a0ac17da: merge.
+Mohamed approved option A on 2026-12-15: merge now; Mia corrects the stale handoff note afterwards as context keeper.
+
+Pally: merge test/pally-offer at 0061fac3c6b2a4894c9ac8660006f527a0ac17da into linux-desktop (base 9dc4ed55a9ffa65c578e5b65809989467fe56c4d). No extra fix round.
+
+Checked by Mia herself: branch head matches HEAD_SHA; merge-base with linux-desktop is 9dc4ed55a9ffa65c578e5b65809989467fe56c4d; 19 ahead, 0 behind; 8 files +483/-11. Build check run 49538885972 and Runtime verification run 49538890693 both completed success on this head, all jobs green. All six round-2 fixes are in, including dropping panel_pick_clip and deleting helpers/wire-offer2.
+
+Known stale note, to be corrected by Mia after the merge: docs/handoff/2026-12-14-clip-offer-pally.md:79-81 says ClipOfferRuntimeTest "has never run" and is not in the class list (both now false), and line 94 says panel_pick_clip was left in place (it was removed).
+
+Unverified: the "OK (29 tests)" count and that both clip-offer cases ran inside run 49538890693 (job logs not opened); core test pass count; Motion on a real device; real phone behaviour.
