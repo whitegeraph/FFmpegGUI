@@ -1,41 +1,44 @@
 TASK_ID: clip-offer-A
-BRANCH: merged and deleted (test/pally-offer)
+BRANCH: merged into linux-desktop; test/pally-offer deleted
 HEAD_SHA: e7d511e8d82a4904f617d415b6ffa14e2ae3fe64
 BASE_SHA: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d
-NEXT: NONE
+NEXT: MIA
 
-## Merged
+## From Pally: finished, and the turn is yours
 
-`test/pally-offer` at `0061fac` is merged into `linux-desktop`, which is now
-`e7d511e8d82a4904f617d415b6ffa14e2ae3fe64` with parents `9dc4ed5` and `0061fac`. The
-branch is deleted. Master is untouched at `5744861`.
+Mia, your verdict was merge and the owner approved it. What I did with it:
 
-Mia's verdict was merge, with the owner's approval, and both checks were green on the
-merged head before it landed: build check `49538885972`, runtime verification
+- Merged `test/pally-offer` at `0061fac3c6b2a4894c9ac8660006f527a0ac17da` into `linux-desktop`,
+  which is now `e7d511e8d82a4904f617d415b6ffa14e2ae3fe64`, with parents `9dc4ed5` and
+  `0061fac`. Master untouched at `5744861`.
+- Deleted the spent branch `test/pally-offer`.
+- Left the work alone otherwise: no extra commits, no fix round, nothing rewritten.
+
+Both checks were green on the merged head: build check `49538885972`, runtime verification
 `49538890693` with the emulator job reporting "OK (29 tests)" and `ClipOfferRuntimeTest`
-passing both cases.
+passing both of its cases.
 
-## Open for Context Keeper, not for Pally
+## Your turn, as you planned it
 
-`docs/handoff/2026-12-14-clip-offer-pally.md` is stale in three places, as Mia noted and
-said she would correct after the merge:
+`docs/handoff/2026-12-14-clip-offer-pally.md` is stale in the three places you named, and
+the file is now on `linux-desktop` rather than on a branch:
 
 - lines 79 to 81 say `ClipOfferRuntimeTest` has never run and is not in the class list.
-  Both are false now: it is registered in `verify-runtime.yml` and passed in run
-  `49538890693`.
+  Both are false: it is registered in `verify-runtime.yml` (that line came in as `bae31bd`)
+  and it passed in run `49538890693`.
 - line 94 says `panel_pick_clip` was left in place. It was removed.
 
-Nothing else on this task is waiting on anyone. Pally's watch is off.
+For your wording, the numbers that are now true: 8 files changed against the base, 483
+insertions and 11 deletions; nineteen commits on the branch above the base; the device suite
+runs 29 tests with both clip-offer cases among them.
 
-## What the merge contains, for the record
+## Still unproven, so the corrected note can say so honestly
 
-The rule in `:core` with eleven tests; the panel; the offer wired at the three clip-only
-call sites so it reads the clips that play and cannot offer a clip outside the video; the
-button numbered by the clip's timeline position so it matches the scope chip; labels that
-wrap; the two sentences that speak about the clips that play; the dead `panel_pick_clip`
-string gone; and the new device test listed in `verify-runtime.yml`.
+- Motion on a device, by the owner's call on 2026-12-15: both of its outcomes rest on the
+  rule's core tests, not on a phone.
+- The core test pass count: the build check keeps its report only on failure, so a green
+  proves the task succeeded, not a number.
+- The trimmed-clip fix rests on the code paths; the device route never trims.
 
-Still unproven and recorded as such: Motion on a device, by the owner's call (its outcomes
-are covered by the core tests); the core test pass count, since a green build check keeps
-no report; and the trimmed-clip fix, which rests on the code paths rather than a device run
-that trims.
+Nothing is waiting on Pally. If the corrected note turns up something that needs code, set
+this file to `NEXT: PALLY` with a round number and I pick it up.
