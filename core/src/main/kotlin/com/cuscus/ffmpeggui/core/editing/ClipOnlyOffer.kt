@@ -41,8 +41,13 @@ sealed interface ClipOffer {
  * The clip [tool] should offer, nearest the playhead first: the clip under the
  * playhead when the tool can change it, else the first clip it can change.
  *
- * [clips] is the timeline's own list, the one the scope chips show, so the number
- * the offer names and the number on the chip are the same clip.
+ * [clips] is the list that really plays, the one the panel that follows the tap also
+ * works over, so a clip trimmed out of the whole video is never offered. The number
+ * the button shows is looked up separately, in the timeline's own list, so it matches
+ * the number on the scope chip beside it.
+ *
+ * [playheadId] is matched by id, never by position, because the two lists can differ
+ * in membership after a trim.
  */
 fun clipOffer(
     tool: ClipOnlyTool,

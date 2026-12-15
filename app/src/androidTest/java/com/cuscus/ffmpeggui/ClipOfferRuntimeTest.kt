@@ -13,23 +13,25 @@ import org.junit.Test
  * The three one-clip tools, with the whole video in focus, on a device.
  *
  * Rule 4 of CONSTRAINTS.md says a control that does nothing with no explanation is a
- * bug. These panels used to be exactly that: a sentence that went nowhere. This
-test taps what the panel now offers and reads the editor's own log line back, the
+ * bug. These panels used to be exactly that: a sentence that went nowhere. These
+tests tap what the panel now offers and read the editor's own log line back, the
 same route the watermark scope test uses to prove a tap reached the selection.
  *
- * What it does not cover: Motion with a real still picture, and Transition with a
- * clip after it. Both need a project with a still or two clips, and the test assets
- * hold one video, so those two paths are covered by the core rule's own tests
- * instead of on a device.
+ * One test per panel, each launching the editor fresh, so nothing one panel does can
+ * leave the next one in the wrong scope.
+ *
+ * What they do not cover: Motion with a real still picture, and Transition with a
+ * clip that follows. Both need a project with a still or two clips, and the test
+ * assets hold one video, so those choices are covered by the rule's own core tests.
  */
 class ClipOfferRuntimeTest {
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
 
-    private fun installTestVideo(): Uri {
+    private fun installTestVideo(name: String): Uri {
         val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, "ci-clip-offer.mp4")
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/FFmpegGUI-CI")
         }
@@ -54,9 +56,9 @@ class ClipOfferRuntimeTest {
         return found
     }
 
-    @Test
-    fun clipOfferOffersAClipOrExplainsItself() {
-        val uri = installTestVideo()
+    /** Opens the editor on a one-clip video and hands the body a lambda to assert in. */
+    private fun withEditorOpen(name: String, body: () -> Unit) {
+        val uri = installTestVideo(name)
         val intent = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .setDataAndType(uri, "video/mp4")
@@ -67,35 +69,50 @@ class ClipOfferRuntimeTest {
             assertTrue("format was never picked", picked)
             assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
             assertTrue("the timeline shows no clip", Ui.waitFor("Clip 1 of", 60_000))
-            assertTrue("the scope chip does not say the whole video", Ui.waitFor("Whole video", 20_000))
+            body()
+        }
+    }
 
-            // Zoom (FRAMING): any clip, so it must offer one and the tap must land.
+    @Test
+    fun framingOffersAClipAndTheTapLands() {
+        withEditorOpen("ci-clip-offer-framing.mp4") {
             assertTrue("Zoom was never in the tool row", openTool("Zoom"))
+            // The scope chip lives in the panel header, so it is checked with the panel open.
+            assertTrue(
+                "the panel header does not say the whole video is in focus",
+                Ui.waitFor("Whole video", 20_000),
+            )
             assertTrue(
                 "the framing panel did not offer a clip",
                 Ui.waitFor("Zoom works on one clip. Pick the one to change:", 20_000),
             )
-            assertTrue("no 'Switch to Clip' button", Ui.waitFor("Switch to Clip 1", 20_000))
+            assertTrue("no 'Switch to Clip 1' button", Ui.waitFor("Switch to Clip 1", 20_000))
             Ui.clearLog()
             assertTrue("could not tap the clip offer", Ui.click("Switch to Clip 1"))
             val said = Ui.logText()
             assertTrue("the tap never reached the editor's selection", said.contains("selectClip("))
             assertTrue("the tap did not select the clip the button named", said.contains("at 0 of 1"))
-            assertTrue("the scope chip did not change to the clip", Ui.waitFor("Clip 1", 20_000))
+            assertTrue("the scope did not change to the clip", Ui.waitFor("Clip 1", 20_000))
+        }
+    }
 
-            // Motion: a still only, and this video has none, so it must say why.
-            Ui.back()
+    @Test
+    fun motionSaysItNeedsAPicture() {
+        withEditorOpen("ci-clip-offer-motion.mp4") {
             assertTrue("Motion was never in the tool row", openTool("Motion"))
             assertTrue(
-                "Motion did not explain that it needs a still picture",
+                "Motion did not say it needs a still picture",
                 Ui.waitFor("Motion only works on a still picture, and this video has none.", 20_000),
             )
+        }
+    }
 
-            // Transition: needs a clip after this one, and there is only one.
-            Ui.back()
+    @Test
+    fun transitionSaysItNeedsAClipAfter() {
+        withEditorOpen("ci-clip-offer-transition.mp4") {
             assertTrue("Transition was never in the tool row", openTool("Transition"))
             assertTrue(
-                "Transition did not explain that it needs a clip after this one",
+                "Transition did not say it needs a clip after this one",
                 Ui.waitFor(
                     "A transition needs a clip after this one, and this video has only one clip.",
                     20_000,
