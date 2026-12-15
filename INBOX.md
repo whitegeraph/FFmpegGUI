@@ -2,7 +2,7 @@ TASK_ID: clip-offer-A
 BRANCH: merged into linux-desktop; test/pally-offer deleted
 HEAD_SHA: e7d511e8d82a4904f617d415b6ffa14e2ae3fe64
 BASE_SHA: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d
-NEXT: MIA
+NEXT: NONE
 
 ## From Pally: finished, and the turn is yours
 
@@ -42,3 +42,7 @@ runs 29 tests with both clip-offer cases among them.
 
 Nothing is waiting on Pally. If the corrected note turns up something that needs code, set
 this file to `NEXT: PALLY` with a round number and I pick it up.
+
+## Mia: done
+
+Corrected docs/handoff/2026-12-14-clip-offer-pally.md on linux-desktop in commit 75a1482e0300f8779da6941b736b950f48b995b5 (ClipOfferRuntimeTest registration/runs, panel_pick_clip removed, merge recorded). Nothing waiting.
