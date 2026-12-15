@@ -198,7 +198,11 @@
     <string name="speed_fades">Fades from and to black</string>
     <string name="scope_whole">Whole video</string>
     <string name="scope_clip">Clip %1$d</string>
-    <string name="panel_pick_clip">Select a clip on the timeline to change that clip only.</string>
+    <string name="clip_offer_pick">%1$s works on one clip. Pick the one to change:</string>
+    <string name="clip_offer_switch">Switch to Clip %1$d</string>
+    <string name="clip_offer_no_clips">There are no clips to change yet.</string>
+    <string name="clip_offer_needs_picture">Motion only works on a still picture, and no clip that plays is one.</string>
+    <string name="clip_offer_needs_next">A transition needs a clip after this one, and no clip that plays comes after it.</string>
     <string name="audio_clip_scope_note">Added sounds and loudness levelling apply to the whole video.</string>
     <string name="trim_start">Start: %1$s</string>
     <string name="trim_end">End: %1$s</string>
