@@ -2094,7 +2094,7 @@ fun ConfigScreen(
                 EditorTool.TRANSITION -> if (selectedClip == null) {
                     // Nothing of this tool exists without a clip, so offer a clip
                     // it can change instead of a sentence that goes nowhere.
-                    ClipOnlyPanelOffer(ClipOnlyTool.TRANSITION, EditorTool.TRANSITION.labelRes, timeline.clips, clipAtPlayhead, { clip ->
+                    ClipOnlyPanelOffer(ClipOnlyTool.TRANSITION, EditorTool.TRANSITION.labelRes, playingClips, timeline.clips, clipAtPlayhead, { clip ->
                         sources.firstOrNull { it.id == clip.sourceId }?.isStill == true
                     }, { id -> selectClip(id) })
                 } else selectedClip.let { clip ->
@@ -2249,7 +2249,7 @@ fun ConfigScreen(
                 EditorTool.FRAMING -> if (selectedClip == null) {
                     // Nothing of this tool exists without a clip, so offer a clip
                     // it can change instead of a sentence that goes nowhere.
-                    ClipOnlyPanelOffer(ClipOnlyTool.FRAMING, EditorTool.FRAMING.labelRes, timeline.clips, clipAtPlayhead, { clip ->
+                    ClipOnlyPanelOffer(ClipOnlyTool.FRAMING, EditorTool.FRAMING.labelRes, playingClips, timeline.clips, clipAtPlayhead, { clip ->
                         sources.firstOrNull { it.id == clip.sourceId }?.isStill == true
                     }, { id -> selectClip(id) })
                 } else selectedClip.let { clip ->
@@ -2265,7 +2265,7 @@ fun ConfigScreen(
                 EditorTool.MOTION -> if (selectedClip == null) {
                     // Nothing of this tool exists without a clip, so offer a clip
                     // it can change instead of a sentence that goes nowhere.
-                    ClipOnlyPanelOffer(ClipOnlyTool.MOTION, EditorTool.MOTION.labelRes, timeline.clips, clipAtPlayhead, { clip ->
+                    ClipOnlyPanelOffer(ClipOnlyTool.MOTION, EditorTool.MOTION.labelRes, playingClips, timeline.clips, clipAtPlayhead, { clip ->
                         sources.firstOrNull { it.id == clip.sourceId }?.isStill == true
                     }, { id -> selectClip(id) })
                 } else selectedClip.let { clip ->
