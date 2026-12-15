@@ -18,7 +18,9 @@ tests tap what the panel now offers and read the editor's own log line back, the
 same route the watermark scope test uses to prove a tap reached the selection.
  *
  * One test per panel, each launching the editor fresh, so nothing one panel does can
- * leave the next one in the wrong scope.
+ * leave the next one in the wrong scope. The two explanatory sentences are asserted
+ * by their opening words, because their tails say which clips they mean and may be
+ * reworded without the behaviour changing.
  *
  * What they do not cover: Motion with a real still picture, and Transition with a
  * clip that follows. Both need a project with a still or two clips, and the test
@@ -102,7 +104,7 @@ class ClipOfferRuntimeTest {
             assertTrue("Motion was never in the tool row", openTool("Motion"))
             assertTrue(
                 "Motion did not say it needs a still picture",
-                Ui.waitFor("Motion only works on a still picture, and this video has none.", 20_000),
+                Ui.waitFor("Motion only works on a still picture", 20_000),
             )
         }
     }
@@ -113,10 +115,7 @@ class ClipOfferRuntimeTest {
             assertTrue("Transition was never in the tool row", openTool("Transition"))
             assertTrue(
                 "Transition did not say it needs a clip after this one",
-                Ui.waitFor(
-                    "A transition needs a clip after this one, and this video has only one clip.",
-                    20_000,
-                ),
+                Ui.waitFor("A transition needs a clip after this one", 20_000),
             )
         }
     }
