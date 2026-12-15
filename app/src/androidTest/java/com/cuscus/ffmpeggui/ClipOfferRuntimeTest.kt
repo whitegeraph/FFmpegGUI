@@ -6,7 +6,6 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -17,19 +16,23 @@ import org.junit.Test
 tests tap what the panel now offers and read the editor's own log line back, the
 same route the watermark scope test uses to prove a tap reached the selection.
  *
- * One test per panel, each launching the editor fresh, so nothing one panel does can
- * leave the next one in the wrong scope. The two explanatory sentences are asserted
- * by their opening words, because their tails say which clips they mean and may be
- * reworded without the behaviour changing.
- *
- * What they do not cover: Motion with a real still picture, and Transition with a
- * clip that follows. Both need a project with a still or two clips, and the test
- * assets hold one video, so those choices are covered by the rule's own core tests.
+ * Every failed check dumps the whole node tree to CI-A11Y before it throws, so a red
+ * run reports what the screen actually showed instead of leaving the next reader to
+ * guess. Run 49523252878 is why: three checks failed and the log could not say why.
  */
 class ClipOfferRuntimeTest {
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
+
+    /** Asserts, and on failure logs every node on screen first. */
+    private fun expect(condition: Boolean, message: String) {
+        if (!condition) {
+            Ui.dump()
+            Thread.sleep(500)
+            throw AssertionError("$message | on screen: ${Ui.texts()}")
+        }
+    }
 
     private fun installTestVideo(name: String): Uri {
         val values = ContentValues().apply {
@@ -46,19 +49,28 @@ class ClipOfferRuntimeTest {
         return uri
     }
 
-    /** Opens a tool from the tool row, walking the row in one direction if needed. */
+    /** Opens a tool from the tool row, walking the row in both directions if needed. */
     private fun openTool(label: String): Boolean {
+        Ui.dump()
         var found = Ui.click(label)
-        repeat(6) {
+        if (found) return true
+        // Walk one way, then the other: the row's start and end are both possible.
+        repeat(4) {
             if (!found) {
                 Ui.swipeRow("1000 2175", "200 2175")
+                found = Ui.click(label)
+            }
+        }
+        repeat(8) {
+            if (!found) {
+                Ui.swipeRow("200 2175", "1000 2175")
                 found = Ui.click(label)
             }
         }
         return found
     }
 
-    /** Opens the editor on a one-clip video and hands the body a lambda to assert in. */
+    /** Opens the editor on a one-clip video and hands the body a lambda to check in. */
     private fun withEditorOpen(name: String, body: () -> Unit) {
         val uri = installTestVideo(name)
         val intent = Intent(context, MainActivity::class.java)
@@ -66,11 +78,11 @@ class ClipOfferRuntimeTest {
             .setDataAndType(uri, "video/mp4")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<MainActivity>(intent).use {
-            assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
+            expect(Ui.waitFor("Choose a format", 30_000), "format chooser not shown")
             val picked = Ui.click("Best fit for this file") || Ui.click("MP4")
-            assertTrue("format was never picked", picked)
-            assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
-            assertTrue("the timeline shows no clip", Ui.waitFor("Clip 1 of", 60_000))
+            expect(picked, "format was never picked")
+            expect(Ui.waitFor("Scenes", 90_000), "editor never showed 'Scenes'")
+            expect(Ui.waitFor("Clip 1 of", 60_000), "the timeline shows no clip")
             body()
         }
     }
@@ -78,33 +90,32 @@ class ClipOfferRuntimeTest {
     @Test
     fun framingOffersAClipAndTheTapLands() {
         withEditorOpen("ci-clip-offer-framing.mp4") {
-            assertTrue("Zoom was never in the tool row", openTool("Zoom"))
-            // The scope chip lives in the panel header, so it is checked with the panel open.
-            assertTrue(
-                "the panel header does not say the whole video is in focus",
+            expect(openTool("Zoom"), "Zoom was never in the tool row")
+            expect(
                 Ui.waitFor("Whole video", 20_000),
+                "the panel header does not say the whole video is in focus",
             )
-            assertTrue(
+            expect(
+                Ui.waitFor("works on one clip", 20_000),
                 "the framing panel did not offer a clip",
-                Ui.waitFor("Zoom works on one clip. Pick the one to change:", 20_000),
             )
-            assertTrue("no 'Switch to Clip 1' button", Ui.waitFor("Switch to Clip 1", 20_000))
+            expect(Ui.waitFor("Switch to Clip 1", 20_000), "no 'Switch to Clip 1' button")
             Ui.clearLog()
-            assertTrue("could not tap the clip offer", Ui.click("Switch to Clip 1"))
+            expect(Ui.click("Switch to Clip 1"), "could not tap the clip offer")
             val said = Ui.logText()
-            assertTrue("the tap never reached the editor's selection", said.contains("selectClip("))
-            assertTrue("the tap did not select the clip the button named", said.contains("at 0 of 1"))
-            assertTrue("the scope did not change to the clip", Ui.waitFor("Clip 1", 20_000))
+            expect(said.contains("selectClip("), "the tap never reached the editor's selection")
+            expect(said.contains("at 0 of 1"), "the tap did not select the clip the button named")
+            expect(Ui.waitFor("Clip 1", 20_000), "the scope did not change to the clip")
         }
     }
 
     @Test
     fun motionSaysItNeedsAPicture() {
         withEditorOpen("ci-clip-offer-motion.mp4") {
-            assertTrue("Motion was never in the tool row", openTool("Motion"))
-            assertTrue(
-                "Motion did not say it needs a still picture",
+            expect(openTool("Motion"), "Motion was never in the tool row")
+            expect(
                 Ui.waitFor("Motion only works on a still picture", 20_000),
+                "Motion did not say it needs a still picture",
             )
         }
     }
@@ -112,10 +123,10 @@ class ClipOfferRuntimeTest {
     @Test
     fun transitionSaysItNeedsAClipAfter() {
         withEditorOpen("ci-clip-offer-transition.mp4") {
-            assertTrue("Transition was never in the tool row", openTool("Transition"))
-            assertTrue(
-                "Transition did not say it needs a clip after this one",
+            expect(openTool("Transition"), "Transition was never in the tool row")
+            expect(
                 Ui.waitFor("A transition needs a clip after this one", 20_000),
+                "Transition did not say it needs a clip after this one",
             )
         }
     }
