@@ -9,16 +9,23 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 
 /**
- * The three one-clip tools, with the whole video in focus, on a device.
+ * The offer panel, reached the way a person reaches it, on a device.
  *
- * Rule 4 of CONSTRAINTS.md says a control that does nothing with no explanation is a
- * bug. These panels used to be exactly that: a sentence that went nowhere. These
-tests tap what the panel now offers and read the editor's own log line back, the
-same route the watermark scope test uses to prove a tap reached the selection.
+ * The row only holds Zoom, Motion and Transition while a clip is selected: with
+ * nothing selected it is built from wholeItems, which has none of them. So each
+test taps the clip, scrolls to the tool, opens it, and then taps the Whole video
+chip. That last tap is what puts the panel back in whole-video focus, where the
+offer lives.
  *
- * Every failed check dumps the whole node tree to CI-A11Y before it throws, so a red
- * run reports what the screen actually showed instead of leaving the next reader to
- * guess. Run 49523252878 is why: three checks failed and the log could not say why.
+ * Rule 4 of CONSTRAINTS.md is the point: these panels used to be a sentence that
+ * went nowhere. The framing test taps the button and reads the editor's own log
+ * line back, so a control that draws but does nothing fails.
+ *
+ * Not covered here, deliberately: Motion's "needs a picture" sentence. The Motion
+tile only appears when the selected clip is a still, and with a still in the video
+that plays, the rule offers the clip instead of refusing; the sentence needs the
+only still trimmed out of the whole video. The rule's own core tests cover both
+motion outcomes without a device.
  */
 class ClipOfferRuntimeTest {
 
@@ -49,25 +56,18 @@ class ClipOfferRuntimeTest {
         return uri
     }
 
-    /** Opens a tool from the tool row, walking the row in both directions if needed. */
-    private fun openTool(label: String): Boolean {
-        Ui.dump()
-        var found = Ui.click(label)
-        if (found) return true
-        // Walk one way, then the other: the row's start and end are both possible.
-        repeat(4) {
-            if (!found) {
-                Ui.swipeRow("1000 2175", "200 2175")
-                found = Ui.click(label)
-            }
+    /** Scrolls the tool row until [label] is clickable; the row is lazy, so walking is required. */
+    private fun openTool(label: String, swipes: Int = 14): Boolean {
+        if (Ui.click(label)) return true
+        repeat(swipes) {
+            Ui.swipeRow("1000 2175", "200 2175")
+            if (Ui.click(label)) return true
         }
-        repeat(8) {
-            if (!found) {
-                Ui.swipeRow("200 2175", "1000 2175")
-                found = Ui.click(label)
-            }
+        repeat(swipes) {
+            Ui.swipeRow("200 2175", "1000 2175")
+            if (Ui.click(label)) return true
         }
-        return found
+        return false
     }
 
     /** Opens the editor on a one-clip video and hands the body a lambda to check in. */
@@ -87,14 +87,19 @@ class ClipOfferRuntimeTest {
         }
     }
 
+    /** Selects the only clip, which is what puts the three tools in the row. */
+    private fun selectTheClip() {
+        expect(Ui.click("Clip 1 of"), "could not tap the clip on the timeline")
+        Thread.sleep(600)
+    }
+
     @Test
     fun framingOffersAClipAndTheTapLands() {
         withEditorOpen("ci-clip-offer-framing.mp4") {
-            expect(openTool("Zoom"), "Zoom was never in the tool row")
-            expect(
-                Ui.waitFor("Whole video", 20_000),
-                "the panel header does not say the whole video is in focus",
-            )
+            selectTheClip()
+            expect(openTool("Zoom"), "Zoom was never in the clip's tool row")
+            expect(Ui.waitFor("Whole video", 20_000), "no Whole video chip in the panel")
+            expect(Ui.click("Whole video"), "could not put the whole video back in focus")
             expect(
                 Ui.waitFor("works on one clip", 20_000),
                 "the framing panel did not offer a clip",
@@ -105,25 +110,16 @@ class ClipOfferRuntimeTest {
             val said = Ui.logText()
             expect(said.contains("selectClip("), "the tap never reached the editor's selection")
             expect(said.contains("at 0 of 1"), "the tap did not select the clip the button named")
-            expect(Ui.waitFor("Clip 1", 20_000), "the scope did not change to the clip")
-        }
-    }
-
-    @Test
-    fun motionSaysItNeedsAPicture() {
-        withEditorOpen("ci-clip-offer-motion.mp4") {
-            expect(openTool("Motion"), "Motion was never in the tool row")
-            expect(
-                Ui.waitFor("Motion only works on a still picture", 20_000),
-                "Motion did not say it needs a still picture",
-            )
         }
     }
 
     @Test
     fun transitionSaysItNeedsAClipAfter() {
         withEditorOpen("ci-clip-offer-transition.mp4") {
-            expect(openTool("Transition"), "Transition was never in the tool row")
+            selectTheClip()
+            expect(openTool("Transition"), "Transition was never in the clip's tool row")
+            expect(Ui.waitFor("Whole video", 20_000), "no Whole video chip in the panel")
+            expect(Ui.click("Whole video"), "could not put the whole video back in focus")
             expect(
                 Ui.waitFor("A transition needs a clip after this one", 20_000),
                 "Transition did not say it needs a clip after this one",
