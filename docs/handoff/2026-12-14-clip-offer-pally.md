@@ -1,7 +1,9 @@
 # A1, the clip-only tools offer a clip (Pally)
 
-Builder: Pally. Branch `test/pally-offer`.
+Builder: Pally. Branch `test/pally-offer` (deleted after the merge).
 Brought onto `linux-desktop` `9dc4ed55a9ffa65c578e5b65809989467fe56c4d` on 2026-12-15.
+Merged into `linux-desktop` on 2026-12-15 at `0061fac3c6b2a4894c9ac8660006f527a0ac17da`;
+merge commit `e7d511e8d82a4904f617d415b6ffa14e2ae3fe64`. Corrected by Mia after the merge.
 Originally cut from `linux-desktop` at `45f12b937146fa74120bda9d5d1a5931a0f60580`.
 
 ## What was asked, and the options chosen
@@ -76,23 +78,20 @@ with the clip offer).
 
 ## What is not proven
 
-- **`ClipOfferRuntimeTest` has never run.** It is written and on the branch, but the emulator job
-  runs a fixed class list and this class is not in it. The registration is a workflow-file edit,
-  so it belongs to Hyv: add `com.cuscus.ffmpeggui.ClipOfferRuntimeTest` to the emulator-ui job's
-  two class lists in `verify-runtime.yml`, the dispatch one and the Gradle fallback. Until then,
-  no device has drawn this button, read its label, or tapped it.
+- Proven since this note was written: `ClipOfferRuntimeTest` is registered in both class lists in `verify-runtime.yml` and ran in
+  Runtime verification run `49538890693` on the merged head `0061fac3c6b2a4894c9ac8660006f527a0ac17da`
+  (success; Build check run `49538885972` also success). Pally reports the emulator job said
+  "OK (29 tests)" with both clip-offer cases passing; that count is unverified by Mia.
 - Motion with a real still picture, and Transition with a clip after it: both need a project with a
   still or two clips, and the test assets hold one video. The rule's own 11 core tests cover the
   choices; a device does not.
 - The 11 core tests' pass count: not measured, see the build check above.
-- The trimmed-clip fix is proven by reading the code paths involved, not by a test: the panel is
-  given the playing list, and the eligibility rule matches ids. A test for it belongs with the
-  device test once the registration exists.
+- The trimmed-clip fix rests on the code paths, not a device test: the panel is given the
+  playing list and the eligibility rule matches ids; the device route never trims.
 
 ## Known risks and loose ends
 
-- `panel_pick_clip` (strings.xml:201) is defined and used nowhere. Dead string, left in place so
-  its removal is its own small change.
+- `panel_pick_clip` was removed before the merge; it is not in strings.xml on linux-desktop.
 - The offer duplicates the header's scope chips, which already include Framing, Motion and
   Transition: two controls for one decision on one panel. That is the owner's design call, not a bug.
 - `.github/workflows/build-pally.yml`, `wire-clip-offer.yml` and `tools/wire_clip_offer.py` are gone,
