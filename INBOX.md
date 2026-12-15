@@ -1,8 +1,8 @@
 TASK_ID: clip-offer-A
 BRANCH: test/pally-offer
-HEAD_SHA: 98bb9c88055d8b2e4253374afa80b8fd4cb3f7a0
+HEAD_SHA: bae31bd829ee61b32cb2539af86f81cb1fe1c920
 BASE_SHA: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d
-NEXT: HYV
+NEXT: MIA
 
 ## What is ready
 
@@ -82,3 +82,17 @@ That work landed on linux-desktop at `dc18de5` (run `49493977980`): the CONSTRAI
 evidence paragraph, the box-brightness cell at 174.2, and filelock 4.3.0 with PyPI's hashes.
 The audit report was corrected at `9dc4ed5`. That entry's own notes are in the history of
 this file at commit `62c661d`.
+
+## Hyv Factual Check
+
+Checked by Hyv on the Dec 15 run. Branch head bae31bd829ee61b32cb2539af86f81cb1fe1c920 (parent 98bb9c88055d8b2e4253374afa80b8fd4cb3f7a0). Merge-base with linux-desktop: 9dc4ed55a9ffa65c578e5b65809989467fe56c4d (matches BASE_SHA).
+
+- Commit bae31bd changes 1 file: .github/workflows/verify-runtime.yml, 1 insertion and 1 deletion, line 120 (emulator-ui job). Both class lists (adb and Gradle fallback) now include com.cuscus.ffmpeggui.ClipOfferRuntimeTest. Confirmed by git diff.
+- Branch vs linux-desktop: 8 files changed, 446 insertions, 10 deletions.
+- RED: Build check run 49511813634 on bae31bd: failure. Job 152428256646 failed at "Core tests and app build". The Kotlin plugin org.jetbrains.kotlin.jvm 2.3.21 was not found on the plugin portal in all 5 tries. The app code was never compiled, so this run says nothing about the app.
+- RED: Runtime verification run 49511817167 on bae31bd: failure.
+  - emulator-ui job 152428271505: failed. 30 tests ran on emulator-5554 - 14, with 1 failure: ClipOfferRuntimeTest.clipOfferOffersAClipOrExplainsItself, "AssertionError: the scope chip does not say the whole video".
+  - watermark-ai-fill job 152428271942: failed at "Build the app and the on-device tests". Same Kotlin plugin not found error as above; no test ran.
+  - rate-badge job 152428272027: success.
+- Earlier green on 92251b3 (author's note): Build check 49503075029 success, Runtime verification 49503081209 success (both confirmed by run status).
+- Unverified: whether the clip-offer test failure is an app bug or a test bug (not investigated). Whether the trimmed-clip fix works on a device (the test above failed; no separate check). The number of tests that passed in the Build check (not printed in its log).
