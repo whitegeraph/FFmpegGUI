@@ -22,12 +22,18 @@ import com.cuscus.ffmpeggui.core.timeline.Clip
  * Which clip that is comes from clipOffer() in :core, where it is tested without a
  * device. This only draws the answer and hands the tap over: nothing is edited
  * here, so the controls can never write to a clip the user has not picked.
+ *
+ * [clips] is the list that really plays, so a clip trimmed out of the whole video
+ * is never offered: the export will not contain it, and the panel that follows the
+ * tap works over that same list. [numberIn] is the timeline's own list, only so the
+ * number on the button matches the number on the scope chip beside it.
  */
 @Composable
 fun ClipOnlyPanelOffer(
     tool: ClipOnlyTool,
     @StringRes titleRes: Int,
     clips: List<Clip>,
+    numberIn: List<Clip>,
     playheadClipId: String?,
     isStill: (Clip) -> Boolean,
     onPick: (String) -> Unit,
@@ -36,12 +42,16 @@ fun ClipOnlyPanelOffer(
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (offer) {
             is ClipOffer.Offer -> {
+                val picked = clips[offer.index]
+                val timelineIndex = numberIn.indexOfFirst { it.id == picked.id }
+                val number = if (timelineIndex >= 0) timelineIndex + 1 else offer.index + 1
                 Text(
                     text = stringResource(R.string.clip_offer_pick, stringResource(titleRes)),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                OutlinedButton(onClick = { onPick(clips[offer.index].id) }) {
-                    Text(stringResource(R.string.clip_offer_switch, offer.index + 1), maxLines = 1)
+                OutlinedButton(onClick = { onPick(picked.id) }) {
+                    // No maxLines: a long label wraps rather than being cut (rule 5).
+                    Text(stringResource(R.string.clip_offer_switch, number))
                 }
             }
 
