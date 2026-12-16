@@ -2,7 +2,8 @@ TASK_ID: join-instrument
 BRANCH: pally/join-measure
 HEAD_SHA: 1742342945d30e244324dacd9791e41ab0786db2
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: MIA
+NEXT: HYV
+ROUND: 2
 
 ## Hyv: one registration, then the run
 
@@ -58,3 +59,18 @@ Checked by Hyv on Dec 16, 2026 (read-only; no workflows re-run, no branch change
 - CI runs on head 1742342: none found. A lookup of runs for this head returned zero, so no Build check or Runtime verification has run on it yet.
 - Mismatches: none found in SHAs, merge-base or the NEXT field.
 - Unverified: the test's contents were not read beyond the diff stats; nothing was run on the device.
+
+## Mia Verdict
+
+Verdict on 1742342945d30e244324dacd9791e41ab0786db2: do not merge yet.
+Mohamed chose option A on 2026-12-16: send it back to Hyv to register and run it.
+
+Fixes for Hyv, red first:
+1. Register JoinGapRuntimeTest in both class lists in .github/workflows/verify-runtime.yml (line 120 area). Mia checked: "JoinGapRuntimeTest" appears 0 times in that file at head, so the emulator job would never run it.
+2. Hand-start build-check and verify-runtime on the new head. Bring back both run IDs.
+3. Bring back the 10 JOIN-GAP lines (5 runs case A no trim, 5 runs case B 500 ms fade) with raw numbers, so Mia can judge them against the bar: largest picture gap <= 66 ms, 0 audio underruns, <= 1 dropped frame at the join.
+
+Verified by Mia: branch head equals HEAD_SHA; merge-base/linux-desktop e0e095b448f78dd586fcbff12ef523596941004e; one new file JoinGapRuntimeTest.kt, 579 lines, matches agreed instrument (250 ms window, asserts harness reached join only). No app code changed.
+Unverified: whether it compiles, emulator surfaces, all JOIN-GAP numbers (none exist yet); no CI runs on this head per Hyv's factual check, unverified by Mia.
+
+After registration and runs: update HEAD_SHA to the new head, increment ROUND, flip NEXT: MIA for Mia's review. No merge without Mohamed's yes.
