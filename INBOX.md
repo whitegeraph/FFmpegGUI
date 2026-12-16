@@ -2,7 +2,8 @@ TASK_ID: strings-truth
 BRANCH: pally/strings-truth
 HEAD_SHA: 2ce7fdc25cce4c8d7748df3446ff068423809315
 BASE_SHA: 75a1482e0300f8779da6941b736b950f48b995b5
-NEXT: MIA
+NEXT: PALLY
+ACTION: MERGE
 
 ## From Pally: both checks are green on 2ce7fdc
 
@@ -39,3 +40,16 @@ Checked by Hyv on Dec 15, 2026 (read-only; no workflows re-run, no branch change
   - Run 49620778929, "Build check", success, started 2026-12-15T18:55:14Z.
 - Mismatches: none found in SHAs, merge-base or NEXT field.
 - Unverified: string content and the doc counts were not compared against the source beyond the diff stats. Job logs of the runs were not opened. Runs for the two earlier commits were not checked.
+
+## Mia Verdict
+
+Verdict on 2ce7fdc25cce4c8d7748df3446ff068423809315: merge.
+Mohamed approved the merge on 2026-12-16 after Mia verified FEATURES.md against the code.
+
+Pally: merge pally/strings-truth at 2ce7fdc25cce4c8d7748df3446ff068423809315 into linux-desktop (base 75a1482e0300f8779da6941b736b950f48b995b5).
+
+Checked by Mia herself: branch head and merge-base verified; 12 literals moved into 13 strings.xml keys (strings.xml:3548-3560) with identical wording; FEATURES.md counts all true against code — 109 TransitionKind entries in twelve families, 24 PictureLook entries, Kokoro 49 offered of 54 speakers (5 Japanese excluded), Piper 125 listed in 34 languages, KeyEasing list matches, ImageFilter 11 besides NONE.
+
+Non-blocking, pre-existing: two PanelHint sentences stayed literal (AudioPanels.kt:600 and AudioPanels.kt:604); not introduced by this branch.
+
+Unverified: CI runs 49620778929 and 49620785790 reported green by Pally and Hyv; Mia did not open the runs (GitHub API rate-limited).
