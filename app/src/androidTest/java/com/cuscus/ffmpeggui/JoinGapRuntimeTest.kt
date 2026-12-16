@@ -537,10 +537,10 @@ class JoinGapRuntimeTest {
 
     private companion object {
         /**
-         * The logcat filter the emulator job pulls (verify-runtime.yml: `add logcat -d -s CI-A11V
+         * The logcat filter the emulator job pulls (verify-runtime.yml: `adb logcat -d -s CI-A11Y
          * CI-CLOCK`), so the JOIN-GAP lines land in the artifact the same way the other tests' do.
          */
-        const val TAG = "CI-A11V"
+        const val TAG = "CI-A11Y"
 
         /** Five runs per case, as asked. */
         const val RUNS = 5
