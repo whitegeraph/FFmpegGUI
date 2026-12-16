@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 193be2eb7816b38b82271b5c4fbc197a03774b13
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 10
+NEXT: HYV
+ROUND: 11
 
 ## Step 3a ready: the instrument only, one file changed
 
@@ -43,3 +43,14 @@ the instrument stays off linux-desktop unless Mohamed asks for it.
   - 49856690394 Build check: in_progress at check time (no conclusion yet). Unverified until it finishes.
 - Mismatches: none
 - Unverified: final result of run 49856690394; Runtime verification run (none found for this head at check time); job logs; test content beyond the diff stat.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-16: Hyv registers and runs it. Do not merge yet.
+
+Fixes for Hyv, red first:
+1. Register JoinGapRuntimeTest in both class lists at .github/workflows/verify-runtime.yml:120. Mia checked: 0 occurrences at head 193be2eb7816b38b82271b5c4fbc197a03774b13.
+2. Run build-check and verify-runtime on the new head. Bring back both run IDs and the 10 JOIN-GAP lines.
+3. Small, with the same touch: stale header comment JoinGapRuntimeTest.kt:37-39 (asserts exist at :768-779); print incoming dropped frames in the JOIN-GAP line (recorded :111,482, never printed).
+
+After runs: update HEAD_SHA, increment ROUND, flip NEXT: MIA. No merge without Mohamed's yes.
