@@ -76,6 +76,10 @@ internal fun WatermarkPanel(
     watermark: Watermark?,
     onChange: WatermarkChange,
     enabled: Boolean,
+    aiReadyFast: Boolean = true,
+    aiReadyPrecise: Boolean = true,
+    onAdjust: (() -> Unit)? = null,
+    onOpenSmartFeatures: (() -> Unit)? = null,
 ) {
     val motion = MaterialTheme.motionScheme
     val haptic = LocalHapticFeedback.current
@@ -105,7 +109,8 @@ internal fun WatermarkPanel(
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onChange(null) { Watermark() }
+                        // A box is shown to place, as a draft: nothing is written until the tick.
+                        onAdjust?.invoke()
                     },
                     enabled = enabled,
                     shapes = ButtonDefaults.shapes(),
@@ -130,16 +135,20 @@ internal fun WatermarkPanel(
             val ai = watermark.method == WatermarkMethod.AI_STILL ||
                 watermark.method == WatermarkMethod.AI_FAST ||
                 watermark.method == WatermarkMethod.AI_BEST
+            val aiAnyReady = aiReadyFast || aiReadyPrecise
             OptionTileRow(
                 options = listOf(
                     TileOption(WatermarkMethod.FILL, stringResource(R.string.watermark_fill), Icons.Rounded.FormatColorFill),
                     TileOption(WatermarkMethod.BLUR, stringResource(R.string.watermark_blur), Icons.Rounded.BlurOn),
-                    TileOption(WatermarkMethod.AI_STILL, stringResource(R.string.watermark_ai_still), Icons.Rounded.AutoFixHigh),
+                    TileOption(WatermarkMethod.AI_STILL, stringResource(R.string.watermark_ai_still), Icons.Rounded.AutoFixHigh, enabled = aiAnyReady),
                 ),
                 selected = if (ai) WatermarkMethod.AI_STILL else watermark.method,
                 onSelect = { method ->
                     // Tapping AI fill when an AI fill is already chosen keeps the model he picked.
-                    val chosen = if (method == WatermarkMethod.AI_STILL && ai) watermark.method else method
+                    // With only the precise model the tile lands on it, not on a disabled model.
+                    val chosen = if (method == WatermarkMethod.AI_STILL && ai) watermark.method
+                        else if (method == WatermarkMethod.AI_STILL && !aiReadyFast && aiReadyPrecise) WatermarkMethod.AI_BEST
+                        else method
                     val stillAi = chosen == WatermarkMethod.AI_STILL ||
                         chosen == WatermarkMethod.AI_FAST ||
                         chosen == WatermarkMethod.AI_BEST
@@ -154,6 +163,23 @@ internal fun WatermarkPanel(
                 },
                 enabled = enabled,
             )
+            val chosenVariantReady = when (watermark.method) {
+                WatermarkMethod.AI_BEST -> aiReadyPrecise
+                WatermarkMethod.AI_STILL, WatermarkMethod.AI_FAST -> aiReadyFast
+                else -> true
+            }
+            if (!aiAnyReady || (ai && !chosenVariantReady)) {
+                PanelHint(stringResource(R.string.erase_needs_model))
+                if (onOpenSmartFeatures != null) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { onOpenSmartFeatures() },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Text(stringResource(R.string.erase_get_model), style = MaterialTheme.typography.labelLargeEmphasized)
+                    }
+                }
+            }
             // What inside the box goes. The box is the default because it cannot guess wrong;
             // the letters keep the background that did not need touching, and are only used
             // when the fill finds them clearly in the frames, otherwise the box is filled and
@@ -200,9 +226,9 @@ internal fun WatermarkPanel(
                     )
                     OptionTileRow(
                         options = listOf(
-                            TileOption(WatermarkMethod.AI_STILL, stringResource(R.string.watermark_ai_auto), Icons.Rounded.AutoFixHigh),
-                            TileOption(WatermarkMethod.AI_FAST, stringResource(R.string.watermark_ai_fast), Icons.Rounded.Bolt),
-                            TileOption(WatermarkMethod.AI_BEST, stringResource(R.string.watermark_ai_best), Icons.Rounded.AutoAwesome),
+                            TileOption(WatermarkMethod.AI_STILL, stringResource(R.string.watermark_ai_auto), Icons.Rounded.AutoFixHigh, enabled = aiReadyFast),
+                            TileOption(WatermarkMethod.AI_FAST, stringResource(R.string.watermark_ai_fast), Icons.Rounded.Bolt, enabled = aiReadyFast),
+                            TileOption(WatermarkMethod.AI_BEST, stringResource(R.string.watermark_ai_best), Icons.Rounded.AutoAwesome, enabled = aiReadyPrecise),
                         ),
                         selected = watermark.method,
                         onSelect = { method -> onChange(null) { it?.copy(method = method) } },
@@ -239,6 +265,19 @@ internal fun WatermarkPanel(
                     },
                 ),
             )
+            if (onAdjust != null) {
+                Button(
+                    onClick = { onAdjust() },
+                    enabled = enabled,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Rounded.CropSquare, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.watermark_adjust_box), style = MaterialTheme.typography.labelLargeEmphasized)
+                }
+            }
             Button(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)

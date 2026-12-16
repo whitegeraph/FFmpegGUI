@@ -3558,4 +3558,7 @@
     <string name="sound_cues_hint">Synthesized original cues, not recordings from another app. Adds a track at the playhead; use its volume, trim and fades to adjust it. Keep the generated local sound files with the project.</string>
     <string name="audio_normalize_clip_hint">Only this clip, before the join. Splitting it normalizes each new clip separately and can change their levels. Heard on export, not live preview.</string>
     <string name="effect_photosensitive_warning">Flashing and strobe effects may affect photosensitive viewers. Android previews can approximate or omit effects on older devices; check an exported copy.</string>
+    <string name="watermark_place_instruction">Drag the box over the watermark. Pinch with two fingers to zoom, and use its corners and sides to fit it.</string>
+    <string name="watermark_adjust_box">Adjust the box</string>
+    <string name="watermark_tick_commits">Done: %1$s. Tap to change.</string>
 </resources>

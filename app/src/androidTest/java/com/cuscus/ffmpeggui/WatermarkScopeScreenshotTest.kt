@@ -107,8 +107,9 @@ class WatermarkScopeScreenshotTest {
                 assertTrue("scope control missing", Ui.waitFor("Whole video", 20_000))
                 assertTrue("the clip's own chip is missing", Ui.waitFor("Clip 1", 20_000))
                 shot("watermark-scope-clip-selected")
-                // A box has to exist before either scope means anything.
-                assertTrue("could not put a box on the video", Ui.click("Put a box over the logo"))
+                // The tick already committed the box that was shown, so the panel now
+                // shows it (Adjust the box) rather than the Put a box button.
+                assertTrue("the box did not stay after the tick", Ui.waitFor("Adjust the box", 10_000))
                 Thread.sleep(1_200)
                 assertTrue("could not switch to the whole video", Ui.click("Whole video"))
                 Thread.sleep(1_200)

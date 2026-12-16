@@ -1,6 +1,11 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package com.cuscus.ffmpeggui
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.text.font.FontSynthesis
@@ -714,12 +719,12 @@ fun PreviewContainer(
             var cropHeld by remember { mutableStateOf(false) }
             val focusMotion = MaterialTheme.motionScheme
             val focusMargin = with(LocalDensity.current) { CROP_FOCUS_MARGIN.toPx() }
-            LaunchedEffect(cropOverlayShown, cropHeld, shownCrop, frameWidth, frameHeight) {
-                if (!cropOverlayShown) {
+            LaunchedEffect(cropOverlayShown, cropHeld, shownCrop, frameWidth, frameHeight, watermarkPlacement) {
+                if (!cropOverlayShown && !watermarkPlacement) {
                     if (cropZoom.scale != 1f || cropZoom.x != 0f || cropZoom.y != 0f) cropZoom.reset(focusMotion)
                     return@LaunchedEffect
                 }
-                if (cropHeld) return@LaunchedEffect
+                if (cropHeld || watermarkPlacement) return@LaunchedEffect
                 val view = com.cuscus.ffmpeggui.core.image.CropFocus.frame(
                     crop = shownCrop ?: CropRect(),
                     pictureLeft = 0f,
@@ -828,6 +833,7 @@ fun PreviewContainer(
                         .fittedOnCanvas(wholeRatio, shownFit)
                         // While cropping, framed on the crop frame (see cropZoom); the frame clips it.
                         .zoomedBy(cropZoom)
+                        .then(if (watermarkPlacement) Modifier.watermarkZoomGestures(cropZoom) else Modifier)
                         .graphicsLayer {
                             val placed = placementNow ?: return@graphicsLayer
                             translationX = (placed.centerX - 0.5f) * frameWidth
@@ -987,6 +993,8 @@ fun PreviewContainer(
                             // hold is a box that cannot be dragged. The filter takes it from
                             // there (see Watermark.MIN_SIDE for the frame side).
                             minShare = 0.008f,
+                            scale = cropZoom.scale,
+                            pinchToResize = false,
                             onHeldChange = onWatermarkHeld,
                         )
                     }
@@ -3111,3 +3119,24 @@ private const val CROP_FOCUS_MAX_SCALE = 6f
 
 /** How long a draw of the preview's grain lasts: a frame of a 30 fps video (noise draws anew every frame). */
 private const val GRAIN_FRAME_MS = 33L
+
+
+/** Two fingers on the picture zoom it while the watermark box is placed: the box shares the transform. */
+private fun Modifier.watermarkZoomGestures(zoom: StageZoom): Modifier = pointerInput(zoom) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        while (true) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.isEmpty()) break
+            if (pressed.size < 2) continue
+            val factor = event.calculateZoom()
+            val pan = event.calculatePan()
+            val centroid = event.calculateCentroid(useCurrent = true)
+            if (centroid != Offset.Unspecified) {
+                zoom.transform(factor, centroid, pan, size.width.toFloat(), size.height.toFloat(), size.width.toFloat(), size.height.toFloat())
+            }
+            event.changes.forEach { it.consume() }
+        }
+    }
+}

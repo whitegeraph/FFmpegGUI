@@ -178,6 +178,7 @@ internal fun EditorScreenContent(
     toolsPane: @androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit,
     panelArea: @androidx.compose.runtime.Composable (EditorTool, Boolean) -> Unit,
     timelineArea: @androidx.compose.runtime.Composable () -> Unit,
+    placementBar: @androidx.compose.runtime.Composable () -> Unit,
     playback: PreviewPlayback,
     onSeekFullscreen: (Long) -> Unit,
     haptic: androidx.compose.ui.hapticfeedback.HapticFeedback,
@@ -220,6 +221,7 @@ BoxWithConstraints(
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     movablePreview(Modifier.weight(1f).fillMaxWidth())
                     if (!full && !placingWatermark) controls()
+                    if (!full && placingWatermark) placementBar()
                 }
                 if (!full) AnimatedContent(
                     targetState = selectedTool,
@@ -251,6 +253,7 @@ BoxWithConstraints(
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (!full && !placingWatermark) topBar(playerSide, usualLayout)
                     movablePreview(Modifier.weight(1f).fillMaxWidth())
+                    if (!full && placingWatermark) placementBar()
                 }
             },
             tools = {
@@ -284,25 +287,10 @@ BoxWithConstraints(
             if (!full && !placingWatermark) controls()
             if (!full) {
                 if (placingWatermark) {
-                    // Placing owns the screen: the panel and the tool row are away and
-                    // the tick is the only control, so the picture is as big as the
-                    // phone allows while a finger is putting the box on it.
-                    androidx.compose.foundation.layout.Row(
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        androidx.compose.material3.FilledIconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                // The tick gives the screen back and keeps the box: the
-                                // tool stays open, with its options, on the box just drawn.
-                                onLeavePlacement()
-                            },
-                            shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.panel_done))
-                        }
-                    }
+                    // Placing owns the screen: the bar with the tick and the method name is
+                    // the only control, so the picture is as big as the phone allows while
+                    // a finger is putting the box on it.
+                    placementBar()
                 } else {
                     toolsPane(Modifier.fillMaxWidth().height(toolsHeight))
                 }

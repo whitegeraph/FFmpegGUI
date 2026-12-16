@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package com.cuscus.ffmpeggui
+import com.cuscus.ffmpeggui.core.model.WatermarkMethod
 
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.Layout
@@ -358,6 +359,15 @@ fun ConfigScreen(
     // allows while the box goes on it. Nothing here follows the finger - the editor would then
     // resize under the gesture. The tick gives it all back, tool still open.
     var placingWatermark by remember { mutableStateOf(false) }
+    // While placing, the box is a draft: nothing is written to the effect until the tick, the
+    // end of a drag, or a choice of method. Leaving drops it.
+    var watermarkDraft by remember { mutableStateOf<CropRect?>(null) }
+    var watermarkDraftMethod by remember { mutableStateOf(WatermarkMethod.FILL) }
+    var watermarkDraftScopeId by remember { mutableStateOf<String?>(null) }
+    var watermarkMoved by remember { mutableStateOf(false) }
+    // The draft as it was when the finger landed: a release commits only what moved.
+    var watermarkDragBase by remember { mutableStateOf<CropRect?>(null) }
+    LaunchedEffect(placingWatermark) { if (!placingWatermark) watermarkDraft = null }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
     // A GIF: pictures only, so no sound tools at all (the preview plays without sound too).
@@ -542,6 +552,55 @@ fun ConfigScreen(
         // Only the watermark tool: the eraser paints in its own panel and has no box on
         // the picture, so it keeps its panel.
         placingWatermark = selectedTool == EditorTool.WATERMARK && scopeEffects.watermark == null
+        // No box yet: one is shown to move, as a draft, and nothing is written.
+        if (placingWatermark && watermarkDraft == null) {
+            watermarkDraftScopeId = scopeClipId
+            watermarkDraftMethod = WatermarkMethod.FILL
+            watermarkMoved = false
+            watermarkDraft = CropRect(Watermark.DEFAULT_LEFT, Watermark.DEFAULT_TOP, Watermark.DEFAULT_WIDTH, Watermark.DEFAULT_HEIGHT)
+        }
+    }
+    // The draft belongs to the scope it was started on: switching clip drops it.
+    LaunchedEffect(scopeClipId) {
+        if (placingWatermark && watermarkDraftScopeId != scopeClipId) {
+            watermarkDraft = null
+            placingWatermark = false
+        }
+    }
+    val eraseUi = com.cuscus.ffmpeggui.erase.LocalMagicErase.current
+    val eraseFastReady = eraseUi?.ready?.get(com.cuscus.ffmpeggui.erase.EraseVariant.FAST) == true
+    val erasePreciseReady = eraseUi?.ready?.get(com.cuscus.ffmpeggui.erase.EraseVariant.PRECISE) == true
+    // Adjust the box: back to placement with the saved box and method (or the default when there is none).
+    val adjustWatermarkBox: () -> Unit = {
+        val saved = scopeEffects.watermark
+        watermarkDraftScopeId = scopeClipId
+        watermarkMoved = true
+        if (saved != null) {
+            watermarkDraftMethod = saved.method
+            watermarkDraft = CropRect(saved.left, saved.top, saved.width, saved.height)
+        } else {
+            watermarkDraftMethod = WatermarkMethod.FILL
+            watermarkDraft = CropRect(Watermark.DEFAULT_LEFT, Watermark.DEFAULT_TOP, Watermark.DEFAULT_WIDTH, Watermark.DEFAULT_HEIGHT)
+        }
+        placingWatermark = true
+    }
+    val commitWatermarkDraft: (WatermarkMethod) -> Unit = { chosen ->
+        val box = watermarkDraft
+        if (box != null) {
+            onUpdateEffects(watermarkDraftScopeId) { effects ->
+                effects.copy(
+                    watermark = (effects.watermark ?: Watermark()).copy(
+                        left = box.left,
+                        top = box.top,
+                        width = box.width,
+                        height = box.height,
+                        method = chosen,
+                    ),
+                )
+            }
+        }
+        watermarkDraft = null
+        placingWatermark = false
     }
     // Changes go through the keyframes: what something with keyframes animates is put in the
     // keyframe at the playhead (see Keyframing.kt).
@@ -1505,19 +1564,46 @@ fun ConfigScreen(
                 cropAspect = cropAspect,
                 onCropChange = { crop -> updateScope { it.copy(crop = crop) } },
                 // The watermark box, drawn on the exported frame while its tool is open.
-                watermarkBox = scopeEffects.watermark
-                    ?.takeIf { selectedTool == EditorTool.WATERMARK && !previewFullscreen }
-                    ?.let { CropRect(left = it.left, top = it.top, width = it.width, height = it.height) },
-                // With no box yet, the picture keeps the screen and the finger's drag draws
-                // the box: press, drag, lift. A tap makes nothing.
+                watermarkBox = (if (placingWatermark) watermarkDraft else scopeEffects.watermark
+                    ?.let { CropRect(left = it.left, top = it.top, width = it.width, height = it.height) })
+                    ?.takeIf { selectedTool == EditorTool.WATERMARK && !previewFullscreen },
+                // While placing, the picture keeps the screen and the box shown is the draft:
+                // one finger moves it and two fingers zoom the picture under it.
                 watermarkPlacement = placingWatermark && !previewFullscreen,
                 // The box is placed with the screen to itself, from the moment the tool opens -
                 // not from the moment a finger lands on it. Changing the layout on touch-down
                 // resized the preview under the finger, so the box grew as it was grabbed, moved
-                // when it was not asked to, and shrank again on release.
-                onWatermarkHeld = { },
+                // when it was not asked to, and shrank again on release. A release that moved the
+                // box commits it to the scope it was started on; a tap or a pinch that leaves it
+                // where it was commits nothing.
+                onWatermarkHeld = { held ->
+                    // A tap inside the box, or the start of a pinch, ends a gesture with the box
+                    // where it was: only a release that moved it commits the draft.
+                    if (held) {
+                        watermarkDragBase = watermarkDraft
+                    } else if (placingWatermark) {
+                        val box = watermarkDraft
+                        if (box != null && box != watermarkDragBase) {
+                            onUpdateEffects(watermarkDraftScopeId) { effects ->
+                                effects.copy(
+                                    watermark = (effects.watermark ?: Watermark()).copy(
+                                        left = box.left,
+                                        top = box.top,
+                                        width = box.width,
+                                        height = box.height,
+                                        method = watermarkDraftMethod,
+                                    ),
+                                )
+                            }
+                        }
+                        watermarkDragBase = null
+                    }
+                },
                 onWatermarkChange = { box ->
-                    onUpdateEffects(scopeClipId) { effects ->
+                    if (placingWatermark) {
+                        watermarkMoved = true
+                        watermarkDraft = box
+                    } else onUpdateEffects(scopeClipId) { effects ->
                         // The first box comes from the drag that drew it; after that the same
                         // call moves and resizes it. A box drawn by hand keeps the defaults
                         // for everything else (fill, and everything inside it).
@@ -2196,6 +2282,10 @@ fun ConfigScreen(
                             onUpdateEffects(scopeClipId) { it.copy(watermark = change(it.watermark)) }
                         },
                         enabled = !isManualMode,
+                        aiReadyFast = eraseFastReady,
+                        aiReadyPrecise = erasePreciseReady,
+                        onAdjust = adjustWatermarkBox,
+                        onOpenSmartFeatures = eraseUi?.onOpenSmartFeatures,
                     )
                 }
                 EditorTool.HDR -> HdrVideoPanel(
@@ -2645,6 +2735,19 @@ fun ConfigScreen(
             timelineArea = timelineArea,
             playback = playback,
             onSeekFullscreen = { outputMs -> seekTimeline(Math.round(clock.timelineMs(outputMs))) },
+            placementBar = {
+                WatermarkPlacementBar(
+                    method = watermarkDraftMethod,
+                    aiReadyFast = eraseFastReady,
+                    aiReadyPrecise = erasePreciseReady,
+                    moved = watermarkMoved,
+                    onChoose = { chosen ->
+                        watermarkDraftMethod = chosen
+                        commitWatermarkDraft(chosen)
+                    },
+                    onDone = { commitWatermarkDraft(watermarkDraftMethod) },
+                )
+            },
             haptic = haptic,
         )
 
@@ -3576,4 +3679,63 @@ private fun EditorScopeChips(clips: List<Clip>, selected: String?, onSelect: (St
                 label = { Text(stringResource(R.string.scope_clip, i + 1), maxLines = 1) })
         }
     }
+}
+
+
+/** While the box is being placed: the method the tick commits, named before it is tapped, and the tick. */
+@Composable
+private fun WatermarkPlacementBar(
+    method: WatermarkMethod,
+    aiReadyFast: Boolean,
+    aiReadyPrecise: Boolean,
+    moved: Boolean,
+    onChoose: (WatermarkMethod) -> Unit,
+    onDone: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    var chooseOpen by remember { mutableStateOf(false) }
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        if (!moved) {
+            Text(
+                text = stringResource(R.string.watermark_place_instruction),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (chooseOpen) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { chooseOpen = false; onChoose(WatermarkMethod.FILL) }) { Text(stringResource(R.string.watermark_fill)) }
+                FilledTonalButton(onClick = { chooseOpen = false; onChoose(WatermarkMethod.BLUR) }) { Text(stringResource(R.string.watermark_blur)) }
+                FilledTonalButton(onClick = { chooseOpen = false; onChoose(if (aiReadyFast) WatermarkMethod.AI_STILL else WatermarkMethod.AI_BEST) }, enabled = aiReadyFast || aiReadyPrecise) { Text(stringResource(R.string.watermark_ai_still)) }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { chooseOpen = !chooseOpen }) {
+                Text(stringResource(R.string.watermark_tick_commits, stringResource(watermarkMethodLabel(method))))
+            }
+            FilledIconButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onDone()
+                },
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.panel_done))
+            }
+        }
+    }
+}
+
+/** The name of a watermark method, as the panel and the placement bar call it. */
+@StringRes
+private fun watermarkMethodLabel(method: WatermarkMethod): Int = when (method) {
+    WatermarkMethod.FILL -> R.string.watermark_fill
+    WatermarkMethod.BLUR -> R.string.watermark_blur
+    WatermarkMethod.AI_STILL -> R.string.watermark_ai_still
+    WatermarkMethod.AI_FAST -> R.string.watermark_ai_fast
+    WatermarkMethod.AI_BEST -> R.string.watermark_ai_best
 }
