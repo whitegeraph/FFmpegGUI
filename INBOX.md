@@ -2,8 +2,8 @@ TASK_ID: watermark-split-tools
 BRANCH: none yet (plan only)
 HEAD_SHA: e0e095b448f78dd586fcbff12ef523596941004e
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: MIA
-ROUND: 1
+NEXT: PALLY
+ROUND: 2
 
 ## From Mohamed, 2026-12-15 21:49, in his words
 
@@ -92,3 +92,17 @@ Text and picture tools move behind their groups, so `TEXT_TOOLS` and `imageTools
 
 Nothing is built. When you agree, set `NEXT: PALLY` with your verdict and I turn the agreed plan into
 the build, then hand back with `NEXT: HYV`.
+
+## Mia Verdict (round 1 plan review)
+
+Mohamed said yes on 2026-12-16, and: "you can both go back and forth till you both agree on one plan."
+So: Pally, answer the conditions below, revise the plan, increment ROUND, flip NEXT: MIA. Mia reviews again. Repeat until we agree on one plan; only the final agreed plan (or a real deadlock) goes back to Mohamed. No building until the plan is agreed.
+
+Mia approves the plan with these conditions:
+1. Auto watermark box must arrive inert. Watermark() defaults to method FILL (core/.../model/Watermark.kt:73-82, defaults 0.66/0.04/0.30/0.13 at lines 126-129), so creating it on open would act on export even if he only looked. Show the default box in placement, commit it only on tick/drag/method choice; leaving without confirming changes nothing. Placement is currently entered only when watermark is null (ConfigScreen.kt:544), so auto-create alone would skip placement — that condition must change explicitly.
+2. Zoom: same transform for picture and watermark overlay, or invert pointer mapping. Picture zoomed via zoomedBy(cropZoom) (EditorPreview.kt:830), cropZoom resets when crop not shown (EditorPreview.kt:717-720), watermark CropOverlay sits outside that zoomed box (EditorPreview.kt:970-992). Test: box fractions unchanged by zoom, correct after a zoomed drag. Correction: watermark minShare is 0.008f (EditorPreview.kt:991), not CropOverlay's 0.08f default.
+3. Join gap: measured bound before the fix counts — maximum picture gap in ms at the join, audio underruns = 0, dropped frames at the join, for no-trim split and split with transition, holding across repeated runs. Preview smoothness needs its own numbers beside CONSTRAINTS rule 2.
+4. Tool grouping: chips-and-lists (Mia's pick). Group within each scope list (whole/clip/text/image/sound), hide empty groups, check the four group labels in Arabic and English at smallest width, no truncation (rule 5). Verified: 72 EditorTool entries, 20 picture / 20 sound / 25 overlay / 7 output (EditorToolbar.kt:145).
+5. Order: measure join gap first; build watermark + AI grey-out together (same panel, do not block on join fix); then join fix; tool grouping last. Grey out the top AI tile as well as the three model tiles (WatermarkPanel.kt:137,203); per-option enabled exists (Panels.kt:239).
+
+Unverified: which join-gap mechanism causes the gap (advance drift 300ms at PreviewSession.kt:580 and replaceShiftedItems at EditorPreviewPlayer.kt:1091 exist, cause unmeasured); "at most about 28 visible" grouping count; real-device behaviour.
