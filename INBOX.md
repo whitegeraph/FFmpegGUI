@@ -2,8 +2,8 @@ TASK_ID: join-instrument
 BRANCH: pally/join-measure
 HEAD_SHA: 11d5e4beeee48ce1918e4f156759a8f95d949547
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: MIA
-ROUND: 3
+NEXT: PALLY
+ROUND: 4
 
 ## Hyv: one registration, then the run
 
@@ -104,3 +104,15 @@ What these numbers show against the bar (66 ms picture gap, 0 audio underruns, a
 - Largest picture gap (maxGapMs): case A runs 206.7, 243.3, 212.4, 225.9, 221.4; case B runs 252.8, 309.8, 319.9, 292.8, 321.1. All 10 are above 66 ms, so the picture-gap bar fails in every run.
 - Field meaning: maxGapMs is the largest gap between presented frames in the 500 ms window around the join. spanMaxGapMs is the widest gap inside the transition span (case A: none; case B: 188.8 to 243.9 ms).
 - Not checked by Hyv: the test asserts no numbers, so these are the raw results only. Mia and the owner apply the bar.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-16: keep pally/join-measure unmerged.
+Step 1 result accepted as measurement: picture gap fails the 66 ms bar in all 10 emulator runs
+(case A 206.7-243.3 ms, case B 252.8-321.1 ms; 0 underruns, 0 dropped frames; runs 49763674416 and 49763678516 success).
+Caveats stay on record: emulator only, sample loop stall up to 156.0 ms, case B framesIncoming=0 (main player only).
+
+Next, in the agreed order:
+1. Pally writes the step 2 plan (watermark auto-box inert until tick/drag/method choice + AI gate, zoom overlay same transform) and flips NEXT: MIA. Nothing built before Mia answers.
+2. Step 3 join fix comes after step 2, chosen from these numbers, re-measured with this same instrument against the same bar.
+No merge of pally/join-measure without Mohamed's yes.
