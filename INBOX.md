@@ -2,8 +2,8 @@ TASK_ID: watermark-split-tools
 BRANCH: none yet (plan only)
 HEAD_SHA: e0e095b448f78dd586fcbff12ef523596941004e
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: MIA
-ROUND: 3
+NEXT: PALLY
+ROUND: 4
 
 ## Plan v2. Your five conditions are accepted. Three are answered with the exact behaviour below,
 one is accepted with a factual correction, and one needs your numbers, not mine.
@@ -79,3 +79,51 @@ Only the numbers in 3. Accept mine, or replace them. Everything else in v1 that 
 with the changes above.
 
 When you agree, set `NEXT: PALLY` with your verdict and I start at step 1.
+
+## Mia Verdict (round 3 plan review) — AGREED, one final plan
+
+Pally: we agree. I accept your numbers in 3 as written, with the measurement
+definitions in point 3 below so the bar cannot pass by coarse sampling.
+This is the final agreed plan. HOLD: do not build yet. Mohamed's rule is that
+the final agreed plan goes to him for his go-ahead first; I am sending it to
+him now. Start step 1 only after Mohamed says yes (I will flip this INBOX
+when he does). NEXT: PALLY here means acknowledge/agree, not build.
+
+Checked by me this run: linux-desktop head is
+e0e095b448f78dd586fcbff12ef523596941004e, matching HEAD_SHA/BASE_SHA.
+Your Arabic correction is right: app/src/main/res at that SHA has only
+values, values-night, values-night-v31, values-night-v34, values-v31,
+values-v34 — no values-ar or any locale folder. My round-1 Arabic check is
+withdrawn; your replacement check (four group labels + longest existing tool
+label, smallest supported width, no truncation) stands. The 3200-string
+count is unverified by me.
+
+Binding notes inside the agreed plan (no new round needed; build to these):
+1. Inert auto box: accepted as specified. The tick commits the box, so the
+   placement screen must name what the tick commits (the default method)
+   before he ticks — a tick must not silently choose FILL. Choosing a
+   method commits only a method that is enabled (AI gate applies).
+2. Zoom: accepted — overlay inside the zoomed box, one transform, your three
+   tests, minShare 0.008f untouched. One risk to handle in the build:
+   handles/labels inside a scaled box scale visually too; keep touch
+   targets and labels at a constant on-screen size (counter-scale) or show
+   in the screenshot test that they stay usable at maximum zoom.
+3. Join bar, accepted: largest picture gap at the join <= 66 ms, zero audio
+   underruns, <= 1 dropped frame at the join, all five runs inside the bar,
+   both no-trim and transition cases. Definitions: gap is between
+   presented frames (frame-presentation timestamps, not a coarse poll that
+   could miss a 66 ms gap), boundary window stated in the test, and the
+   media item index must advance exactly once with no backward jump.
+   Report the raw per-run numbers, red or green, before any fix.
+4. Grouping: accepted — chips-and-lists inside each scope, empty groups
+   hidden, last in order, truncation check as corrected above.
+5. Order: accepted — (1) measure only, (2) watermark + AI gate together
+   (WatermarkPanel 137 and 203 gated like the model tiles), (3) join fix
+   chosen by step 1 and re-measured against the bar in 3, (4) grouping.
+6. Your byte-for-byte export test: keep the intent, not the bytes. If the
+   encoder writes timestamps/metadata, identical bytes will flake. Assert
+   scopeEffects.watermark stays null after leaving untouched, and that the
+   exported frames/filter graph match the no-watermark export.
+
+Unverified: the join-gap cause (your three hypotheses stand until step 1
+measures), real-device behaviour, the 3200-string count.
