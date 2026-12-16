@@ -102,6 +102,10 @@ fun CropOverlay(
      * picture is drawn in, so what is drawn is what is got, at any size.
      */
     createFromDrag: Boolean = false,
+    /** While the picture is zoomed the box shares its transform: sizes scale back so a finger still fits. */
+    scale: Float = 1f,
+    /** False while two fingers zoom the picture: the box is then moved by one finger only. */
+    pinchToResize: Boolean = true,
 ) {
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var held by remember { mutableStateOf<CropHandle?>(null) }
@@ -150,7 +154,7 @@ fun CropOverlay(
                     val h = size.height.toFloat()
                     if (w <= 0f || h <= 0f) return@awaitEachGesture
                     val slop = viewConfiguration.touchSlop
-                    val minSide = minSide(minSideDp, minShare, w, h)
+                    val minSide = minSide(minSideDp / scale, minShare, w, h)
                     var moved = false
                     var current = down.position
                     while (true) {
@@ -188,7 +192,7 @@ fun CropOverlay(
                     val h = size.height.toFloat()
                     if (w <= 0f || h <= 0f) return@awaitEachGesture
                     val start = currentRect.let { Rect(it.left * w, it.top * h, it.right * w, it.bottom * h) }
-                    val reach = TOUCH_REACH.toPx()
+                    val reach = TOUCH_REACH.toPx() / scale
                     // The nearest handle within reach (a corner before a side), else the inside.
                     val handle = CropHandle.entries
                         .filter { it != CropHandle.MOVE }
@@ -202,18 +206,20 @@ fun CropOverlay(
                     currentOnHeld(true)
                     haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                     val ratio = if (start.height > 0f) start.width / start.height else 1f
-                    val minSide = minSide(minSideDp, minShare, w, h)
-                    val snap = SNAP_DISTANCE.toPx()
+                    val minSide = minSide(minSideDp / scale, minShare, w, h)
+                    val snap = SNAP_DISTANCE.toPx() / scale
                     var snapped = false
                     var pinchFrom: Rect? = null
                     var pinchZoom = 1f
                     try {
                     while (true) {
                         val event = awaitPointerEvent()
+                        if (!pinchToResize && event.changes.any { it.isConsumed }) break
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) break
                         val next: Rect
                         if (pressed.size >= 2) {
+                            if (!pinchToResize) { pinchFrom = null; pinchZoom = 1f; continue }
                             // Two fingers: larger or smaller around their middle, the shape kept.
                             val from = pinchFrom ?: currentRect.let { Rect(it.left * w, it.top * h, it.right * w, it.bottom * h) }.also { pinchFrom = it }
                             pinchZoom *= event.calculateZoom()
@@ -281,11 +287,11 @@ fun CropOverlay(
         CropHandle.entries.filter { it != CropHandle.MOVE }.forEach { handle ->
             val isHeld = active == handle || active == CropHandle.MOVE
             val color = if (isHeld) lerp(Color.White, accent, grip) else Color.White
-            val thick = (if (isHeld) 4.dp.toPx() * (1f + 0.4f * grip) else 4.dp.toPx())
+            val thick = (if (isHeld) 4.dp.toPx() * (1f + 0.4f * grip) else 4.dp.toPx()) / scale
             if (handle.isCorner) {
-                drawCorner(frame, handle, color, thick, min(CORNER_LENGTH.toPx(), min(frame.width, frame.height) / 3f))
+                drawCorner(frame, handle, color, thick, min(CORNER_LENGTH.toPx() / scale, min(frame.width, frame.height) / 3f))
             } else {
-                drawSide(frame, handle, color, thick, min(SIDE_LENGTH.toPx() * (if (isHeld) 1f + 0.3f * grip else 1f), (if (handle == CropHandle.TOP || handle == CropHandle.BOTTOM) frame.width else frame.height) / 3f))
+                drawSide(frame, handle, color, thick, min(SIDE_LENGTH.toPx() / scale * (if (isHeld) 1f + 0.3f * grip else 1f), (if (handle == CropHandle.TOP || handle == CropHandle.BOTTOM) frame.width else frame.height) / 3f))
             }
         }
     }

@@ -141,7 +141,7 @@ class WatermarkPlacementScreenshotTest {
     }
 
     @Test
-    fun aTapPlacesNothing() {
+    fun aTapPlacesNothingAndDoneCommitsTheBoxShown() {
         openWatermarkTool().use {
             try {
                 val dm = context.resources.displayMetrics
@@ -152,17 +152,30 @@ class WatermarkPlacementScreenshotTest {
                 Thread.sleep(1_000)
                 assertTrue("could not press the tick", Ui.click("Done"))
                 Thread.sleep(1_500)
-                // What "no box was made" means here: the panel that follows a tap is the one
-                // that still offers to put a box on, not the one that describes a box.
-                val button = Ui.waitFor("Put a box over the logo", 20_000)
-                Log.i("CI-A11Y", "placement: the button after a tap and the tick (should be true): $button")
-                assertTrue("a tap made a box, which it must not", button)
-                val methods = Ui.selected("How it goes")
-                Log.i("CI-A11Y", "placement: 'How it goes' after a tap (a node, selected or not, would mean a box): $methods")
+                // A tap makes no box of its own; the tick commits the one the screen was showing.
+                val button = Ui.waitFor("Put a box over the logo", 3_000)
+                Log.i("CI-A11Y", "placement: the empty card after the tick (should be false): $button")
+                assertTrue("the tick did not commit the box it showed", !button)
+                assertTrue("the panel never showed the box", Ui.waitFor("How it goes", 20_000))
                 shot("placement-tap")
             } catch (e: Throwable) {
                 Ui.dump()
                 shot("placement-tap-failed")
+                throw e
+            }
+        }
+    }
+
+    @Test
+    fun openingShowsTheInstructionAndWhatDoneCommits() {
+        openWatermarkTool().use {
+            try {
+                assertTrue("the instruction never showed", Ui.waitFor("Drag the box over the watermark", 20_000))
+                assertTrue("the tick never named its method", Ui.waitFor("Done: Fill", 20_000))
+                shot("placement-instruction")
+            } catch (e: Throwable) {
+                Ui.dump()
+                shot("placement-instruction-failed")
                 throw e
             }
         }
