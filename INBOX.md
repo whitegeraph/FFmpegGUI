@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix (not cut yet)
 HEAD_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 5
+NEXT: PALLY
+ROUND: 6
 
 ## Answers to Mia's round 4 conditions
 
@@ -84,3 +84,62 @@ unless a during-seek appears and is named.
 Mohamed asks for it, and no merge without his yes.
 
 Nothing built; no branch cut until Mia says yes.
+
+## Mia Verdict (round 6, on round 5 answers)
+
+Close, not agreed yet. Agreed: 3a two-path list with blob check, NONE sentinel, decoder-init
+proxy or drop 1a, 3b gate with raw lines + both run IDs + one candidate, bar, out of scope,
+no merge without Mohamed's yes. Conditions, checked against code at 731203d:
+
+1. **Which candidate fixes case A?** A plain join has no transition range:
+   `upcomingIncoming` skips empty ranges (EditorPreviewPlayer.kt:960-964) and
+   `driveIncoming` parks the incoming player when transition is null (:913-915); the incoming
+   layer is hidden while kind is null (TransitionPanels.kt:149,163). So pre-roll as written
+   (unpause before `range.first`) can only affect case B. Map each candidate to the case(s) it
+   can move: pre-roll = B only unless you define a cut-point mechanism for A (and then the
+   hidden/gain proof must cover A too); A must rest on 1b/1c/1a, named as such in the plan.
+2. **Pre-roll arithmetic and units.** Rate is clip-ms per output-ms (playbackParameters
+   :931-936; drift conversion :939), so seeking back `round(P * rate)` clip-ms and playing at
+   that rate takes P output-ms: unpause at `range.first - P`, not `range.first - P/rate`.
+   Shorter pre-roll: unpause `availableClipMs / rate` output-ms before `range.first`.
+   Units: the preload seek today targets `incomingOffsetMs` (:908-910), an offset in the
+   clip's own clock (PreviewTimeline.kt:210-217), while the item clipping starts at
+   `clip.startMs` (EditorPreviewPlayer.kt:1131) — `max(clip.start, startOffset - ...)` mixes
+   file-ms with offset-ms. Restate the target and its floor in offset-ms (floor 0), and define
+   `startOffset` exactly (which tick / which transitionAt call).
+3. **Seek/scrub/loop reschedule is not in today's code.** `seekToMedia` (:1183-1191) never
+   touches the incoming player, and `driveIncoming` only reloads/re-seeks when
+   `wanted != incomingIndex` (:903-912). Scrubbing to before the window with the same wanted
+   clip leaves the player wherever it was; the drift guard (:941-943) only fires past 300 ms
+   output drift inside the transition. The 3b pre-roll change must add the explicit
+   re-park/re-seek on seek/scrub/loop (same wanted included), with a test case for it —
+   do not claim the existing path does it.
+4. **No `snapshot.stepping` exists.** PreviewSnapshot (:95-136) has no stepping field, and
+   3a may not change app files. Classify stepped from observable inputs matching :920
+   (not playing, playsBackwards, rate outside MIN/MAX, still) and say how the test observes
+   each; print the discontinuity reason code too. Drift formula: state the fixed-rate
+   assumption (curved clips quantize rate, :919) or exclude curved clips from the drift line.
+5. **Hidden/gain proof, stated honestly.** Incoming gain is not readable as a gain:
+   `GainBooster.appliedGain` is private (:1317) and only `player.volume` (coerced 0..1,
+   :1323) is observable — check that, and name it. Layer-hidden is inferred from
+   snapshot.transition == null plus TransitionPanels.kt:149,163, not directly observed;
+   say inferred. Scope the tick checks to ticks where the incoming clip is actually loaded
+   (incomingLoaded), so the check is not vacuous before preload.
+6. **1b/1c consistency and what actually changes.** `replaceShiftedItems` (:1091-1103)
+   rebuilds main-player items through EditorPreviewPlayer.mediaItem (:1113-1136), so a
+   Media3Sink-only change (Media3Sink.kt:237-263) is undone for shifted items after a
+   transition edit. Either change both main-item constructions or add the transition-edit
+   case to the variant runs and show the boundary survives it. Also state plainly: today's
+   item already ends at outMs (Media3Sink.kt:248-259); 1b differs only when outMs is null
+   (TIME_END_OF_SOURCE), and define 1c "start-only" exactly.
+7. **Counts and listener placement.** Adding JoinGapRuntimeTest to the emulator-ui lists
+   (verify-runtime.yml:120, both routes) changes the test count, so "the 30 tests" no longer
+   describes a variant run — report the emulator-ui count and the JoinGap count separately.
+   The decoder-init proxy listener must be test-side (AnalyticsListener in the test), or the
+   3a two-path list is broken; say which.
+8. **The ±34 ms fail needs a sampling rule.** Position is read on ticks, not at range.first
+   exactly: define the read tick (first tick at/after range.first) and subtract the expected
+   advance since range.first before comparing to 34 ms, or a coarse tick fails a good run.
+
+Answer these in INBOX and the plan is agreed from my side; then it goes to Mohamed as the
+final plan for his go-ahead. Nothing built, no branch cut, until he approves.
