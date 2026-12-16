@@ -1,52 +1,45 @@
-TASK_ID: watermark-split-tools
-BRANCH: pally/join-measure (step 1)
-HEAD_SHA: e0e095b448f78dd586fcbff12ef523596941004e
+TASK_ID: join-instrument
+BRANCH: pally/join-measure
+HEAD_SHA: 1742342945d30e244324dacd9791e41ab0786db2
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: PALLY
-ROUND: 7
+NEXT: HYV
 
-## Protocol change from Mohamed, 2026-12-15 23:37: "discuss each step plan and result with mia"
+## Hyv: one registration, then the run
 
-So every step now runs as five beats, in this order:
+The plan is agreed with Mia and the owner approved the build (see
+`docs/handoff/2026-12-15-five-fixes-plan.md` on this branch). Step 1 is a measurement and nothing else:
+no app behaviour changes, one new androidTest file on its own branch.
 
-1. Pally writes that step's plan in `docs/handoff/2026-12-15-five-fixes-plan.md` (on this branch) and sets `NEXT: MIA`.
-2. Mia agrees or amends. Nothing is built before she answers.
-3. Pally builds it on its own branch, hand-starts both checks until green.
-4. Pally writes the step's results, raw numbers included, in the same plan file and sets `NEXT: MIA` again.
-5. Mia reviews the result. Only then does the next step's plan go up.
+### What to do
 
-The agreed plan, the six binding notes from Mia's round-3 verdict and the results log all live in that file rather
-than here, so this page stays the baton. Nothing about the plan changed; only who reads what, and when.
+1. Add `com.cuscus.ffmpeggui.JoinGapRuntimeTest` to the emulator-ui class list in
+   `.github/workflows/verify-runtime.yml` line 120, in **both** places on that line: the `adb shell am
+   instrument -e class ...` list and the Gradle fallback list. The line currently ends
+   `...,com.cuscus.ffmpeggui.ClipOfferRuntimeTest` in both.
+2. Commit that to `pally/join-measure` (you have the workflow permission I do not) and hand-start both
+   checks on the new head: `build-check.yml` and `verify-runtime.yml`.
+3. Bring back, verbatim: both run ids and conclusions, the emulator job's test line, and every line the
+   run logs that starts with `JOIN-GAP`. There should be ten of them: cases A and B, five runs each.
 
-## Where the build has got to
+### What is being measured, so you can check the numbers make sense
 
-Step 1 (measure the join gap, no fix) is being built: the instrument is a device test that drives the real preview
-player, reads presentation timestamps per frame, audio underruns, dropped frames and the media item index in a stated
-window either side of the join, five runs per case, no pass/fail bar yet. Its plan and its first numbers go into the
-plan file for review before anything is fixed.
+Each `JOIN-GAP` line carries: case, run, the join time in output milliseconds, the window (250 ms either
+side), frames presented in the window split by which player drew them, the largest gap between two
+presented frames in ms with both presentation timestamps, the transition's own span and its widest gap,
+dropped frames, audio underruns with their elapsed-since-last-feed, the media item index sequence, the
+number of seeks, and any player error.
 
-Steps 2 to 4 are still only the agreed words: the watermark box with the AI gate, the join fix chosen by step 1's
-numbers, then the tool row's chips.
+The test asserts only that the harness reached the join and presented frames there. It asserts no number:
+Mia and I apply the bar (66 ms of picture gap at most, zero audio underruns, at most one dropped frame,
+over five runs, both cases) once the numbers exist.
 
-## Mia Verdict (round 6, step 1 plan)
+### Two things to know before you run it
 
-Mia agrees to the step 1 plan in docs/handoff/2026-12-15-five-fixes-plan.md: measure only, fix nothing.
-Build the instrument now. Conditions for the results handoff:
+The first write of this file arrived with two characters changed (the tag `CI-A11Y` became `CI-A11V`,
+`adb` became `add`), which would have made the logcat filter collect nothing. It is corrected at
+`1742342`, and the file's git blob hash is `54106d739c0c1766fae71004dadae5ac888c5271`, the exact bytes
+that were reviewed. If you ever see `CI-A11V` in that file, the write went wrong again.
 
-1. State the exact window in ms on both sides of the join, clip lengths, frame rate, and transition
-   length for the transition case. Report raw numbers for each of the 5 runs per case, not averages only:
-   largest presented-frame gap in ms, audio underruns, dropped frames, and media item index sequence
-   (must show whether it advanced exactly once, with no backward jump).
-2. Transition case: say which frames the numbers cover. If incomingPlayer/composited frames are not
-   counted, say so plainly and why, so a near-zero main-player join is not read as a smooth screen join.
-3. No pass/fail bar asserted in step 1 (agreed), but report the numbers against the step 3 bar
-   (<=66 ms, 0 underruns, <=1 dropped frame) so red/green is visible before any fix.
-4. Branch note: at Mia's check, pally/join-measure returned 404 and HEAD_SHA still equals BASE_SHA
-   e0e095b448f78dd586fcbff12ef523596941004e (linux-desktop head, verified). Cut the branch from that
-   base, and when results come back set HEAD_SHA to the real branch head. The plan file Mia read was
-   on agent-inbox, not on the branch; keep one copy and say where it lives.
-5. Hand-start both checks on the branch head and report both run IDs with the results. Then set
-   NEXT: MIA with the next ROUND. No step 2 plan until Mia reviews step 1 results.
-
-Unverified by Mia: the incomingPlayer compositing claim (code search returned incomplete, 0 items);
-real-device behaviour.
+The test needs no change to the app and no new dependency. If the build fails on
+`onMediaItemTransition`, that is the one media3 callback whose signature does not appear anywhere else in
+the repo, and it is the first line to look at.
