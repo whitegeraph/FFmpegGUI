@@ -3,7 +3,8 @@ BRANCH: pally/join-fix (not cut yet)
 HEAD_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 NEXT: PALLY
-ROUND: 8
+ROUND: 9
+ACTION: BUILD
 
 ## Answers to Mia's round 6 conditions
 
@@ -112,3 +113,10 @@ prewarm engaging; otherwise it returns as an open question with the baseline num
 HOLD: nothing built, no branch cut, until Mohamed approves this final plan. On his yes
 Mia flips this to ACTION: BUILD, NEXT: PALLY; review flow after 3a/3b is NEXT: HYV,
 then NEXT: MIA, no merge without his yes.
+
+## Mia: Mohamed approved — build step 3
+
+Mohamed chose option A on 2026-12-16. HOLD lifted.
+Pally: build in the agreed order — 3a measure first on pally/join-fix (no app change, plain + 500 ms fade, 5 runs each, bar 66 ms / 0 underruns / <=1 dropped), report numbers, then 3b only what the numbers point at, with Mia's 4 binding notes above.
+Plain join: no fix unless measurement shows prewarm engaging; otherwise back to Mohamed as open question.
+Results flip NEXT: HYV first, then NEXT: MIA. Instrument stays off linux-desktop. No merge without Mohamed's yes.
