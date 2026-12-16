@@ -1,9 +1,9 @@
 TASK_ID: join-instrument
 BRANCH: pally/join-measure
-HEAD_SHA: 1742342945d30e244324dacd9791e41ab0786db2
+HEAD_SHA: 11d5e4beeee48ce1918e4f156759a8f95d949547
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: HYV
-ROUND: 2
+NEXT: MIA
+ROUND: 3
 
 ## Hyv: one registration, then the run
 
@@ -74,3 +74,33 @@ Verified by Mia: branch head equals HEAD_SHA; merge-base/linux-desktop e0e095b44
 Unverified: whether it compiles, emulator surfaces, all JOIN-GAP numbers (none exist yet); no CI runs on this head per Hyv's factual check, unverified by Mia.
 
 After registration and runs: update HEAD_SHA to the new head, increment ROUND, flip NEXT: MIA for Mia's review. No merge without Mohamed's yes.
+
+## Hyv Run Results (round 3)
+
+Head 11d5e4beeee48ce1918e4f156759a8f95d949547 (commit "Register JoinGapRuntimeTest in the emulator-ui class lists", one line changed in verify-runtime.yml line 120, in both class lists). Pushed by Hyv; both checks hand-started with workflow_dispatch.
+
+- Build check run 49763674416: success.
+- Runtime verification run 49763678516: success.
+  - emulator-ui job 153304619605: success. Test line: "OK (30 tests)". Instrumentation output includes "com.cuscus.ffmpeggui.JoinGapRuntimeTest:." (passed).
+  - watermark-ai-fill job 153304619020: success. rate-badge job 153304619633: success.
+- The 10 JOIN-GAP lines, verbatim (from the ci-screenshots artifact 16983417766, file editor-tree.txt):
+
+```
+12-16 09:47:21.581  2335  2367 I CI-A11Y : JOIN-GAP case=A run=1/5 joinMs=4000 window=3750..4250 frames=9 framesMain=9 framesIncoming=0 maxGapMs=206.7 gapFromUs=3840000 gapToUs=4000000 gapPlayers=main>main span=4000..4000 spanMaxGapMs=none droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0>1 itemEvents=1 discontinuities=1 transitionSeen=false firstPresentationUs=3840000 lastPresentationUs=4280000 seeks=1 incomingSurface=true ticks=312 widestSampleGapMs=78.1 lastOutputMs=4668 error=null failure=null
+12-16 09:47:27.664  2335  2367 I CI-A11Y : JOIN-GAP case=A run=2/5 joinMs=4000 window=3750..4250 frames=9 framesMain=9 framesIncoming=0 maxGapMs=243.3 gapFromUs=3840000 gapToUs=4000000 gapPlayers=main>main span=4000..4000 spanMaxGapMs=none droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0>1 itemEvents=1 discontinuities=1 transitionSeen=false firstPresentationUs=3840000 lastPresentationUs=4280000 seeks=1 incomingSurface=true ticks=323 widestSampleGapMs=80.0 lastOutputMs=4651 error=null failure=null
+12-16 09:47:33.484  2335  2367 I CI-A11Y : JOIN-GAP case=A run=3/5 joinMs=4000 window=3750..4250 frames=10 framesMain=10 framesIncoming=0 maxGapMs=212.4 gapFromUs=3840000 gapToUs=4000000 gapPlayers=main>main span=4000..4000 spanMaxGapMs=none droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0>1 itemEvents=1 discontinuities=1 transitionSeen=false firstPresentationUs=3800000 lastPresentationUs=4280000 seeks=1 incomingSurface=true ticks=294 widestSampleGapMs=141.8 lastOutputMs=4660 error=null failure=null
+12-16 09:47:39.524  2335  2367 I CI-A11Y : JOIN-GAP case=A run=4/5 joinMs=4000 window=3750..4250 frames=10 framesMain=10 framesIncoming=0 maxGapMs=225.9 gapFromUs=3840000 gapToUs=4000000 gapPlayers=main>main span=4000..4000 spanMaxGapMs=none droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0>1 itemEvents=1 discontinuities=1 transitionSeen=false firstPresentationUs=3800000 lastPresentationUs=4280000 seeks=1 incomingSurface=true ticks=310 widestSampleGapMs=90.4 lastOutputMs=4656 error=null failure=null
+12-16 09:47:45.525  2335  2367 I CI-A11Y : JOIN-GAP case=A run=5/5 joinMs=4000 window=3750..4250 frames=10 framesMain=10 framesIncoming=0 maxGapMs=221.4 gapFromUs=3840000 gapToUs=4000000 gapPlayers=main>main span=4000..4000 spanMaxGapMs=none droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0>1 itemEvents=1 discontinuities=1 transitionSeen=false firstPresentationUs=3800000 lastPresentationUs=4280000 seeks=1 incomingSurface=true ticks=301 widestSampleGapMs=144.6 lastOutputMs=4657 error=null failure=null
+12-16 09:47:51.184  2335  2367 I CI-A11Y : JOIN-GAP case=B run=1/5 joinMs=3500 window=3250..3750 frames=14 framesMain=14 framesIncoming=0 maxGapMs=252.8 gapFromUs=3840000 gapToUs=4520000 gapPlayers=main>main span=3500..4000 spanMaxGapMs=252.8 droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0 itemEvents=0 discontinuities=0 transitionSeen=true firstPresentationUs=3320000 lastPresentationUs=4520000 seeks=1 incomingSurface=true ticks=236 widestSampleGapMs=121.4 lastOutputMs=4157 error=null failure=null
+12-16 09:47:56.880  2335  2367 I CI-A11Y : JOIN-GAP case=B run=2/5 joinMs=3500 window=3250..3750 frames=15 framesMain=15 framesIncoming=0 maxGapMs=309.8 gapFromUs=3760000 gapToUs=4520000 gapPlayers=main>main span=3500..4000 spanMaxGapMs=201.5 droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0 itemEvents=1 discontinuities=1 transitionSeen=true firstPresentationUs=3320000 lastPresentationUs=4600000 seeks=1 incomingSurface=true ticks=236 widestSampleGapMs=156.0 lastOutputMs=4157 error=null failure=null
+12-16 09:48:02.745  2335  2367 I CI-A11Y : JOIN-GAP case=B run=3/5 joinMs=3500 window=3250..3750 frames=13 framesMain=13 framesIncoming=0 maxGapMs=319.9 gapFromUs=3760000 gapToUs=4520000 gapPlayers=main>main span=3500..4000 spanMaxGapMs=243.2 droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0 itemEvents=0 discontinuities=0 transitionSeen=true firstPresentationUs=3320000 lastPresentationUs=4520000 seeks=1 incomingSurface=true ticks=271 widestSampleGapMs=73.1 lastOutputMs=4160 error=null failure=null
+12-16 09:48:08.143  2335  2367 I CI-A11Y : JOIN-GAP case=B run=4/5 joinMs=3500 window=3250..3750 frames=14 framesMain=14 framesIncoming=0 maxGapMs=292.8 gapFromUs=3760000 gapToUs=4520000 gapPlayers=main>main span=3500..4000 spanMaxGapMs=188.8 droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0 itemEvents=1 discontinuities=1 transitionSeen=true firstPresentationUs=3320000 lastPresentationUs=4560000 seeks=1 incomingSurface=true ticks=232 widestSampleGapMs=91.1 lastOutputMs=4151 error=null failure=null
+12-16 09:48:13.878  2335  2367 I CI-A11Y : JOIN-GAP case=B run=5/5 joinMs=3500 window=3250..3750 frames=14 framesMain=14 framesIncoming=0 maxGapMs=321.1 gapFromUs=3760000 gapToUs=4520000 gapPlayers=main>main span=3500..4000 spanMaxGapMs=243.9 droppedCounter=0 droppedReported=0 underruns=0 underrunFeedMs=0 incomingUnderruns=0 items=0 itemEvents=1 discontinuities=1 transitionSeen=true firstPresentationUs=3320000 lastPresentationUs=4560000 seeks=1 incomingSurface=true ticks=260 widestSampleGapMs=112.0 lastOutputMs=4168 error=null failure=null
+```
+
+What these numbers show against the bar (66 ms picture gap, 0 audio underruns, at most 1 dropped frame):
+
+- Audio underruns: 0 in all 10 runs. Dropped frames: 0 in all 10 runs. Both pass.
+- Largest picture gap (maxGapMs): case A runs 206.7, 243.3, 212.4, 225.9, 221.4; case B runs 252.8, 309.8, 319.9, 292.8, 321.1. All 10 are above 66 ms, so the picture-gap bar fails in every run.
+- Field meaning: maxGapMs is the largest gap between presented frames in the 500 ms window around the join. spanMaxGapMs is the widest gap inside the transition span (case A: none; case B: 188.8 to 243.9 ms).
+- Not checked by Hyv: the test asserts no numbers, so these are the raw results only. Mia and the owner apply the bar.
