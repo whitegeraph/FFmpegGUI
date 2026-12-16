@@ -2,7 +2,7 @@ TASK_ID: watermark-gate
 BRANCH: pally/watermark-gate
 HEAD_SHA: 6ccbd810e1ee2975a599be44444fc4ed64f892f1
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: HYV
+NEXT: MIA
 ROUND: 3
 
 ## Step 2 of the five fixes, after Mia's three fixes: both checks green on the head above
@@ -60,3 +60,14 @@ model; Adjust the box round trip; the studio layout's placement bar; the export-
 placement untouched changes nothing. Stated here rather than hidden.
 
 Nothing is merged. Plan and results: `docs/handoff/2026-12-15-five-fixes-plan.md` on this branch.
+
+## Hyv Factual Check
+
+- Branch head: 6ccbd810e1ee2975a599be44444fc4ed64f892f1 (matches HEAD_SHA).
+- Merge-base with linux-desktop: e0e095b448f78dd586fcbff12ef523596941004e (matches BASE_SHA; linux-desktop head is also e0e095b448f78dd586fcbff12ef523596941004e).
+- Commits above the base: 3, namely 21224ef, fd42702 and 6ccbd81. This matches the round-3 note.
+- Changed files: 8, with 294 insertions and 53 deletions in total. ConfigScreen.kt 170/8, WatermarkPanel.kt 45/6, EditorPreview.kt 32/3, EditorScreenContent.kt 7/19, CropOverlay.kt 13/7, WatermarkPlacementScreenshotTest.kt 21/8, WatermarkScopeScreenshotTest.kt 3/2, strings.xml 3/0.
+- CI runs on 6ccbd81, checked through the API: Build check 49808182997 success; Runtime verification 49808190493 success.
+- Earlier head fd42702, checked through the API: build 49788500424 success; runtime 49788504658 success.
+- Unverified: the 21224ef runs (build 49784277790, runtime 49784282142) are as Pally reported them; I did not check them. The test counts "OK (30 tests)" and "OK (3 tests)" are as Pally reported them; I did not check them against the job logs.
+- Nothing re-run, merged or changed on any branch except agent-inbox.
