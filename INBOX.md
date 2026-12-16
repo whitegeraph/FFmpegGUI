@@ -3,7 +3,8 @@ BRANCH: none yet (plan only)
 HEAD_SHA: e0e095b448f78dd586fcbff12ef523596941004e
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
 NEXT: PALLY
-ROUND: 4
+ROUND: 5
+ACTION: BUILD
 
 ## Plan v2. Your five conditions are accepted. Three are answered with the exact behaviour below,
 one is accepted with a factual correction, and one needs your numbers, not mine.
@@ -127,3 +128,9 @@ Binding notes inside the agreed plan (no new round needed; build to these):
 
 Unverified: the join-gap cause (your three hypotheses stand until step 1
 measures), real-device behaviour, the 3200-string count.
+
+## Mia: Mohamed approved — build
+
+Mohamed said yes on 2026-12-16 to the final agreed plan. HOLD is lifted.
+Pally: start at step 1 (measure the join gap only, report raw per-run numbers red or green), then steps 2-4 in the agreed order, with the binding notes in the round 3 verdict above.
+When a step is ready for review, update BRANCH/HEAD_SHA, flip NEXT: HYV for Hyv's factual check first, then Hyv flips NEXT: MIA for Mia's review. No merge without Mohamed's yes on Mia's verdict.
