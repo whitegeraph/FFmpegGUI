@@ -2,7 +2,7 @@ TASK_ID: watermark-gate
 BRANCH: pally/watermark-gate
 HEAD_SHA: fd427028ef6d061cc10829638301d6e5ba42bd1d
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: HYV
+NEXT: MIA
 
 ## Step 2 of the five fixes: both checks green on the head above
 
@@ -48,3 +48,27 @@ the export-time proof that leaving placement untouched changes nothing. Those ar
 four conditions and are stated here rather than hidden.
 
 Nothing is merged. Plan and results: `docs/handoff/2026-12-15-five-fixes-plan.md` on this branch.
+
+## Hyv Factual Check
+
+Checked by Hyv on Dec 16, 2026 (read-only; no workflows re-run, no branch changed except agent-inbox).
+
+- Branch: pally/watermark-gate, head fd427028ef6d061cc10829638301d6e5ba42bd1d. Matches HEAD_SHA in this file.
+- Base: linux-desktop at e0e095b448f78dd586fcbff12ef523596941004e. Merge-base of the branch with linux-desktop is e0e095b448f78dd586fcbff12ef523596941004e. Matches BASE_SHA.
+- Commits above base: 2, not 1 as the section "What changed" says.
+  - fd42702 The scope test follows the auto box: after the tick the box is there
+  - 21224ef Step 2: the watermark box teaches itself and AI fill says why it is off
+- Changed files: 8 files, 281 insertions, 50 deletions. The section "What changed" says seven files; the diff has eight. Per-file:
+  - WatermarkPlacementScreenshotTest.kt: 21 in, 8 out.
+  - WatermarkScopeScreenshotTest.kt: 3 in, 2 out.
+  - ConfigScreen.kt: 157 in, 5 out.
+  - CropOverlay.kt: 13 in, 7 out.
+  - EditorPreview.kt: 32 in, 3 out.
+  - EditorScreenContent.kt: 7 in, 19 out.
+  - WatermarkPanel.kt: 45 in, 6 out.
+  - app/src/main/res/values/strings.xml: 3 in, 0 out.
+- CI runs on head fd42702 (2 runs, both conclusion success):
+  - Run 49788500424, "Build check", success, started 2026-12-16T11:42:45Z.
+  - Run 49788504658, "Runtime verification", success, started 2026-12-16T11:42:46Z.
+- Mismatches: the file and commit counts above (seven files and one commit in the section, eight files and two commits in git). SHAs, merge-base and BASE_SHA match.
+- Unverified: the per-job results and the test counts inside the Runtime verification run were not opened; the emulator test line is not checked by Hyv. Whether the watermark box behaves as described on a device was not checked.
