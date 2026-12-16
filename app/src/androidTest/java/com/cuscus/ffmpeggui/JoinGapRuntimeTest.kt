@@ -37,13 +37,18 @@ import org.junit.Test
  *
  * The owner reports a visible and audible gap at the join of two clips. The bar for "smooth" is
  * agreed elsewhere (66 ms of picture gap at most, zero audio underruns, one dropped frame at most,
- * over five runs) and is deliberately NOT in this file: nothing here asserts a number. A run only
- * fails when the measurement itself broke, that is when:
+ * over five runs) and is deliberately NOT in this file: no number here is judged against that bar.
+ * The test does assert, but only on measurement faults: a run fails only when the measurement broke,
+ * that is when:
  *
  *  - the run never played through the whole window (so nothing was measured there), or
  *  - not one frame was presented inside the window (so the harness, not the join, is what we would
  *    be reading), or
  *  - the join time this test predicts disagrees with the player's own PreviewSnapshot (see below), or
+ *  - the incoming player's volume was not zero before the overlap opened (so the layer meant to be
+ *    hidden would not be hidden), or
+ *  - the incoming player's position at the overlap open was more than 34 ms from where the timeline
+ *    says it should be (so the window would be reading another moment), or
  *  - anything threw.
  *
  * HOW THE JOIN TIME IS KNOWN RATHER THAN GUESSED
@@ -569,6 +574,11 @@ class JoinGapRuntimeTest {
 
         fun droppedAt(outputMs: Long): Int = tickList.lastOrNull { it.outputMs <= outputMs }?.dropped ?: 0
         val droppedInWindow = (droppedAt(windowTo) - droppedAt(windowFrom)).coerceAtLeast(0)
+        // The incoming player's dropped frames over the window, the same way: its counter is
+        // cumulative on that player too, so the window's count is its value at the end minus its
+        // value at the start.
+        fun incomingDroppedAt(outputMs: Long): Int = tickList.lastOrNull { it.outputMs <= outputMs }?.incomingDropped ?: 0
+        val incomingDroppedInWindow = (incomingDroppedAt(windowTo) - incomingDroppedAt(windowFrom)).coerceAtLeast(0)
         val droppedReportedInWindow = droppedList
             .filter { outputAt(it.wallNs)?.let { ms -> ms in windowFrom..windowTo } == true }
             .fold(0) { total, event -> total + event.dropped }
@@ -710,6 +720,7 @@ class JoinGapRuntimeTest {
             " gapToUs=${widest.to?.presentationUs ?: -1L} gapPlayers=$widestPlayers" +
             " span=${plan.spanFrom}..${plan.spanTo} spanMaxGapMs=${oneDecimal(spanWidest.ms)}" +
             " droppedCounter=$droppedInWindow droppedReported=$droppedReportedInWindow" +
+            " incomingDroppedWindow=$incomingDroppedInWindow" +
             " underruns=${underrunsInWindow.size} underrunFeedMs=$underrunFeedMs incomingUnderruns=${incomingUnderrunsInWindow.size}" +
             " items=${if (items.isEmpty()) "none" else items.joinToString(">")} itemEvents=$itemEvents" +
             " discontinuities=$discontinuities transitionSeen=$transitionSeen" +
