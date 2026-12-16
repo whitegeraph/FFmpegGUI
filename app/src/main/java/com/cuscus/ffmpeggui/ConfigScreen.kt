@@ -365,6 +365,8 @@ fun ConfigScreen(
     var watermarkDraftMethod by remember { mutableStateOf(WatermarkMethod.FILL) }
     var watermarkDraftScopeId by remember { mutableStateOf<String?>(null) }
     var watermarkMoved by remember { mutableStateOf(false) }
+    // The draft as it was when the finger landed: a release commits only what moved.
+    var watermarkDragBase by remember { mutableStateOf<CropRect?>(null) }
     LaunchedEffect(placingWatermark) { if (!placingWatermark) watermarkDraft = null }
     // An audio file: the editor works on the sound alone (no picture, texts or overlays).
     val audioMode = format.isAudioOnly
@@ -1565,18 +1567,23 @@ fun ConfigScreen(
                 watermarkBox = (if (placingWatermark) watermarkDraft else scopeEffects.watermark
                     ?.let { CropRect(left = it.left, top = it.top, width = it.width, height = it.height) })
                     ?.takeIf { selectedTool == EditorTool.WATERMARK && !previewFullscreen },
-                // With no box yet, the picture keeps the screen and the finger's drag draws
-                // the box: press, drag, lift. A tap makes nothing.
+                // While placing, the picture keeps the screen and the box shown is the draft:
+                // one finger moves it and two fingers zoom the picture under it.
                 watermarkPlacement = placingWatermark && !previewFullscreen,
                 // The box is placed with the screen to itself, from the moment the tool opens -
                 // not from the moment a finger lands on it. Changing the layout on touch-down
                 // resized the preview under the finger, so the box grew as it was grabbed, moved
-                // when it was not asked to, and shrank again on release.
+                // when it was not asked to, and shrank again on release. A release that moved the
+                // box commits it to the scope it was started on; a tap or a pinch that leaves it
+                // where it was commits nothing.
                 onWatermarkHeld = { held ->
-                    // A drag has ended while placing: the box it leaves is the one to keep.
-                    if (!held && placingWatermark) {
+                    // A tap inside the box, or the start of a pinch, ends a gesture with the box
+                    // where it was: only a release that moved it commits the draft.
+                    if (held) {
+                        watermarkDragBase = watermarkDraft
+                    } else if (placingWatermark) {
                         val box = watermarkDraft
-                        if (box != null) {
+                        if (box != null && box != watermarkDragBase) {
                             onUpdateEffects(watermarkDraftScopeId) { effects ->
                                 effects.copy(
                                     watermark = (effects.watermark ?: Watermark()).copy(
@@ -1589,6 +1596,7 @@ fun ConfigScreen(
                                 )
                             }
                         }
+                        watermarkDragBase = null
                     }
                 },
                 onWatermarkChange = { box ->
@@ -2731,6 +2739,7 @@ fun ConfigScreen(
                 WatermarkPlacementBar(
                     method = watermarkDraftMethod,
                     aiReadyFast = eraseFastReady,
+                    aiReadyPrecise = erasePreciseReady,
                     moved = watermarkMoved,
                     onChoose = { chosen ->
                         watermarkDraftMethod = chosen
@@ -3678,6 +3687,7 @@ private fun EditorScopeChips(clips: List<Clip>, selected: String?, onSelect: (St
 private fun WatermarkPlacementBar(
     method: WatermarkMethod,
     aiReadyFast: Boolean,
+    aiReadyPrecise: Boolean,
     moved: Boolean,
     onChoose: (WatermarkMethod) -> Unit,
     onDone: () -> Unit,
@@ -3700,7 +3710,7 @@ private fun WatermarkPlacementBar(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { chooseOpen = false; onChoose(WatermarkMethod.FILL) }) { Text(stringResource(R.string.watermark_fill)) }
                 FilledTonalButton(onClick = { chooseOpen = false; onChoose(WatermarkMethod.BLUR) }) { Text(stringResource(R.string.watermark_blur)) }
-                FilledTonalButton(onClick = { chooseOpen = false; onChoose(WatermarkMethod.AI_STILL) }, enabled = aiReadyFast) { Text(stringResource(R.string.watermark_ai_still)) }
+                FilledTonalButton(onClick = { chooseOpen = false; onChoose(if (aiReadyFast) WatermarkMethod.AI_STILL else WatermarkMethod.AI_BEST) }, enabled = aiReadyFast || aiReadyPrecise) { Text(stringResource(R.string.watermark_ai_still)) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
