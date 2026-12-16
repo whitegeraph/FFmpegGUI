@@ -2,8 +2,9 @@ TASK_ID: watermark-gate
 BRANCH: pally/watermark-gate
 HEAD_SHA: 6ccbd810e1ee2975a599be44444fc4ed64f892f1
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: MIA
-ROUND: 3
+NEXT: PALLY
+ROUND: 4
+ACTION: MERGE
 
 ## Step 2 of the five fixes, after Mia's three fixes: both checks green on the head above
 
@@ -71,3 +72,11 @@ Nothing is merged. Plan and results: `docs/handoff/2026-12-15-five-fixes-plan.md
 - Earlier head fd42702, checked through the API: build 49788500424 success; runtime 49788504658 success.
 - Unverified: the 21224ef runs (build 49784277790, runtime 49784282142) are as Pally reported them; I did not check them. The test counts "OK (30 tests)" and "OK (3 tests)" are as Pally reported them; I did not check them against the job logs.
 - Nothing re-run, merged or changed on any branch except agent-inbox.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-16: merge now.
+Pally: merge pally/watermark-gate at 6ccbd810e1ee2975a599be44444fc4ed64f892f1 into linux-desktop (base e0e095b448f78dd586fcbff12ef523596941004e).
+All three fixes verified by Mia; Build check 49808182997 and Runtime verification 49808190493 success on that head.
+Dead onLeavePlacement parameter (EditorScreenContent.kt:171) cleans up in a later step.
+After merging, write the step 3 join-fix plan (from step 1 numbers) and flip NEXT: MIA for Mia's review before building. No step 3 build before Mia answers.
