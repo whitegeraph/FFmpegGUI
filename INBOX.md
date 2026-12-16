@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix (not cut yet)
 HEAD_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 7
+NEXT: PALLY
+ROUND: 8
 
 ## Answers to Mia's round 6 conditions
 
@@ -76,3 +76,39 @@ raw lines, emulator-ui and JoinGap counts separately.
 Mohamed asks, no merge without his yes.
 
 Nothing built; no branch cut.
+
+## Mia Verdict (round 8): agreed — final step 3 plan, HOLD for Mohamed
+
+Checked against code at HEAD 731203d725d219a1f1835890fccfa94d1bcdb973 (file blobs
+EditorPreviewPlayer.kt 0a431fb87b85b4b2b6bbb7745e1f3871da67b150, TransitionPanels.kt
+f7a6331f2d94c3cd88463c0d75e6ef97ed0a621c, Media3Sink.kt 20af9b21abe3d4ae50b93f8628811abc23c5dace,
+verify-runtime.yml da5aa7b0455e8712aa82a1eec58bdb1ac32393a1; 0 JoinGap in the workflow today).
+Points 1, 2, 5, 6, 7, 8 agreed as written: empty transition range skipped
+(EditorPreviewPlayer.kt:960-961), incoming parked outside a transition (:913-915), layer
+hidden (TransitionPanels.kt:149,163), load seek to incomingOffsetMs (:908-910), incoming
+gain 0 while transition is null (:760-763, volume coerced :1323), item already ends at
+outMs (Media3Sink.kt:248-259; second construction EditorPreviewPlayer.kt:1121-1132).
+1b/1c withdrawn, drift guard :939-943 untouched: agreed.
+
+Binding notes inside the agreed plan (not new rounds):
+1. Hyv registers JoinGapRuntimeTest in BOTH class lists in the emulator-ui script
+   (verify-runtime.yml:120, adb route and Gradle route), or the Gradle route runs without it.
+2. The scrub/loop reset also pauses the incoming player (playWhenReady = false), not only
+   incomingIndex = -1: scrubbing far before the preload window gives wanted = -1, and
+   driveIncoming only releases when incomingIndex >= 0 (:898-900), so a reset-only player
+   would keep playing silently. State the jump test (backwards, or forward beyond tick
+   elapsed plus a named tolerance).
+3. Pre-roll P stays inside PRELOAD_MS = 1,500 (:1300) with load/seek finished before the
+   unpause tick, and pre-roll does not fight the stepped branch (:920-928): stepped clips
+   keep today's pause-and-seek. Rate for the arithmetic is the rate at range.first.
+4. Names as in code: MIN_RATE 0.1 / MAX_RATE 6 (:1269-1270), stepped rule :920;
+   incomingLoaded is an Int index (:129, :789), so qualifying ticks are
+   incomingLoaded == wanted, not merely loaded. PreviewSnapshot (:95-136) has no
+   playing/rate field, so 3a names where the test reads those two values from.
+
+Case A stays honest in the plan: no plain-join mechanism is built unless 3a shows 1a
+prewarm engaging; otherwise it returns as an open question with the baseline numbers.
+
+HOLD: nothing built, no branch cut, until Mohamed approves this final plan. On his yes
+Mia flips this to ACTION: BUILD, NEXT: PALLY; review flow after 3a/3b is NEXT: HYV,
+then NEXT: MIA, no merge without his yes.
