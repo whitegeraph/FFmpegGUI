@@ -3545,4 +3545,17 @@
     <string name="transition_angular_sweep">Angular sweep</string>
     <string name="transition_bars_random">Stepped bars</string>
     <string name="transition_cross_reveal">Cross reveal</string>
+    <string name="audio_voice_presets_title">Voice presets</string>
+    <string name="audio_blocked_effect_hint">This scope retains a blocked effect. Use Off, turn off lo-fi, or choose Clean / reset. Saving keeps your settings.</string>
+    <string name="audio_render_blocked_suffix">\u0020(render blocked)</string>
+    <string name="render_blocked_banner">FFmpeg render/export blocked: %1$s. Turn off lo-fi bitcrushing or choose Clean. Android generated vibrato is available; desktop and manual native vibrato stay restricted. Saved settings unchanged.</string>
+    <string name="audio_clip_scope_export_note">This clip only, before the join. Export includes these changes. Live preview does not yet include this clip\'s audio effects.</string>
+    <string name="subtitle_clip_scope_note">Transcript cuts and Keep affect this clip only. A line outside this clip makes no change.</string>
+    <string name="color_recipes_title">Colour recipes</string>
+    <string name="color_recipes_hint">Replaces colour settings in this scope. Undo restores them. Render to check blur, grain and finishing touches.</string>
+    <string name="sound_cues_hide">Hide original sound cues</string>
+    <string name="sound_cues_show">Original sound cues</string>
+    <string name="sound_cues_hint">Synthesized original cues, not recordings from another app. Adds a track at the playhead; use its volume, trim and fades to adjust it. Keep the generated local sound files with the project.</string>
+    <string name="audio_normalize_clip_hint">Only this clip, before the join. Splitting it normalizes each new clip separately and can change their levels. Heard on export, not live preview.</string>
+    <string name="effect_photosensitive_warning">Flashing and strobe effects may affect photosensitive viewers. Android previews can approximate or omit effects on older devices; check an exported copy.</string>
 </resources>

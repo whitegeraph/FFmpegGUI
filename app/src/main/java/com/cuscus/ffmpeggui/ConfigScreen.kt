@@ -1587,7 +1587,7 @@ fun ConfigScreen(
             }
             if(blockedScopes.isNotEmpty()) {
                 Surface(color=MaterialTheme.colorScheme.errorContainer,modifier=Modifier.align(Alignment.TopCenter).padding(8.dp)) {
-                    Text("FFmpeg render/export blocked: ${blockedScopes.joinToString()}. Turn off lo-fi bitcrushing or choose Clean. Android generated vibrato is available; desktop and manual native vibrato stay restricted. Saved settings unchanged.",modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.render_blocked_banner, blockedScopes.joinToString()),modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall)
                 }
             }
             // The selected clip's (or sound's) own actions float over the bottom of the
@@ -1804,8 +1804,8 @@ fun ConfigScreen(
             modifier = if (tool != selectedTool) Modifier.ignoringTouches() else Modifier,
             rounded = side,
         ) {
-            if(scopeClipId!=null && tool in listOf(EditorTool.AUDIO_EQ,EditorTool.AUDIO_CLEAN,EditorTool.AUDIO_DYNAMICS,EditorTool.AUDIO_SPACE,EditorTool.AUDIO_FX,EditorTool.AUDIO_STEREO,EditorTool.AUDIO_PITCH)) Text("This clip only, before the join. Export includes these changes. Live preview does not yet include this clip's audio effects.",style=MaterialTheme.typography.bodySmall)
-            if(tool==EditorTool.SUBTITLE && scopeClipId!=null) Text("Transcript cuts and Keep affect this clip only. A line outside this clip makes no change.",style=MaterialTheme.typography.bodySmall)
+            if(scopeClipId!=null && tool in listOf(EditorTool.AUDIO_EQ,EditorTool.AUDIO_CLEAN,EditorTool.AUDIO_DYNAMICS,EditorTool.AUDIO_SPACE,EditorTool.AUDIO_FX,EditorTool.AUDIO_STEREO,EditorTool.AUDIO_PITCH)) Text(stringResource(R.string.audio_clip_scope_export_note),style=MaterialTheme.typography.bodySmall)
+            if(tool==EditorTool.SUBTITLE && scopeClipId!=null) Text(stringResource(R.string.subtitle_clip_scope_note),style=MaterialTheme.typography.bodySmall)
             when (tool) {
                 EditorTool.TRIM_ALL -> WholeTrimPanel(
                     timeline = timeline,

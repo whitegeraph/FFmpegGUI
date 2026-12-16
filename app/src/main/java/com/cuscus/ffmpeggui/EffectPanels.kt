@@ -346,7 +346,7 @@ internal fun EffectPickerSheet(onPick: (String) -> Unit, onDismiss: () -> Unit) 
             modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(horizontal = 16.dp).selectableGroup(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Flashing and strobe effects may affect photosensitive viewers. Android previews can approximate or omit effects on older devices; check an exported copy.", style=MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.effect_photosensitive_warning), style=MaterialTheme.typography.bodySmall)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
