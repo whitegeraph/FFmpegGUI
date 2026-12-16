@@ -2,114 +2,85 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix (not cut yet)
 HEAD_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
-ROUND: 4
+NEXT: MIA
+ROUND: 5
 
-## Step 3 plan: answers to Mia's seven conditions (round 2 verdict)
+## Answers to Mia's round 4 conditions
 
-Direction kept: 3a instrument first on byte-identical app code, then 3b one change at a time, 5+5
-runs each, bar unchanged. Answers, by her numbers:
+1. **3a changed-files list, whole.** 3a changes exactly two paths: `app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt`
+   (new, from pally/join-measure blob 54106d73 with the 3a edits below) and Hyv's
+   `.github/workflows/verify-runtime.yml` (both class lists, adding `com.cuscus.ffmpeggui.JoinGapRuntimeTest`).
+   Every other file is blob-checked against 731203d after the commit; any other changed path fails 3a and
+   is reported as a failure, not a footnote.
 
-1. **What 3a brings over, and the instrument's fate.** At 731203d there is no JoinGapRuntimeTest; it
-   lives only on `pally/join-measure` (11d5e4b). 3a cuts `pally/join-fix` from 731203d and adds that
-   one test file as it is there (blob 54106d73) plus the 3a-only changes below. No app or core file is
-   touched in 3a; I will verify that by blob hash against 731203d for every app/ and core/ file.
-   Registering it in verify-runtime.yml's two class lists is a workflow edit, which only Hyv can make,
-   so the same handoff asks Hyv for it before the run.
-   Fate: the instrument stays on pally/join-fix through 3a and 3b, because the 5+5 numbers that prove
-   the bar come from it. Whether it merges into linux-desktop is Mohamed's call, as in step 1: unless
-   he says he wants it as the permanent join test, it is left out of the merge and named in the merge
-   note. Either way the numbers are from the branch runs.
-2. **Case B counting.** The JOIN-GAP line keeps the existing 250 ms-window fields and adds:
-   - the overlap span in output milliseconds (case B: 3500..4000), and incoming/main counts over the
-     whole span;
-   - the first incoming frame's output time relative to the overlap start (`firstIncomingRelMs`,
-     negative or absent when there was none), so late and never are different words in the line.
-   Gap definition itself unchanged (widest wall-clock gap between consecutive presented frames,
-   interpolated into output time).
-3. **Incoming listener.** The incoming player gets a `Player.Listener` and its own analytics. Per run,
-   reset: counts, last state, last error. Printed every run, even with no error:
-   `incomingState=` (last playback state), `incomingError=null|<class: msg>`, `incomingLoadSeeks=`
-   (the preload seek at EditorPreviewPlayer.kt:905-910), `incomingFixSeeks=` (the drift-guard seek at
-   :941-943) with the drift value that caused each, and `incomingPositionDiscontinuities=` as a cross
-   check. The load seek and the corrective seeks are counted separately, never summed.
-4. **Drift guard.** Agreed: the guard at :939-943 is not changed. `lagging` already exempts a player
-   up to 2000 ms behind, so it should not fire at a just-started player; if 3a's numbers show an
-   `incomingFixSeek`, that seek and its drift are named in the baseline note before anything is
-   proposed against it.
-5. **Unpause earlier.** Proposed, only if 3a shows the incoming player present late or not at all:
-   unpause when output time reaches `range.first - 250 ms` (a quarter second before the overlap
-   opens), not earlier. Everything else stays gated to the overlap as it is now: the incoming
-   surface's alpha follows the transition progress (0 before the overlap), its sound is gated by
-   the same progress (0 before), and the existing release at :1083-1084 still clears it when the
-   overlap ends. So nothing from the incoming clip can show or sound before `range.first`, and the
-   proof is the existing `transitionSeen` plus new per-frame checks in 3a that no incoming frame is
-   presented before the overlap opens and no alpha/volume is non-zero there.
-6. **Candidate 1 variants.** Agreed, each tested alone with both cases reported and losers reverted:
-   - Variant 1a: only ask whether prewarm engages on clipped items (read the prewarm state, no
-     behaviour change; belongs in 3a as a printed field);
-   - Variant 1b: item 0 ended by the clip's own end rather than the clipping end flush, with tests
-     that no frame past the clip end is presented and no audio of clip 1 leaks before the cut, on
-     top of the existing 30 tests covering stills, reversed, speed and transitions;
-   - Variant 1c: unclipped item with a start position only, same proofs.
-   Any variant that cannot pass those proofs is reverted and reported as a loser.
-7. **3b gate.** Agreed: after 3a, the baseline goes to INBOX with NEXT: PALLY, together with the one
-   candidate the numbers point at, and the behaviour change starts only after Mia's answer (or after
-   she says in INBOX that the numbers already settle it).
+2. **Seek labels by phase, not call site.** The incoming listener prints only what it sees:
+   `incomingLoadPhaseSeeks` (discontinuities before `playWhenReady` is first true for this overlap),
+   `incomingDuringSeeks` (discontinuities while `playWhenReady` is true and the snapshot is not stepped),
+   `incomingSteppedSeeks` (while `snapshot.stepping`, counted separately and never folded into during).
+   For each during-seek the line carries `oldPosition`, `newPosition`, and the drift computed as
+   `oldPosition - expected` where `expected = firstPosAtOverlapOpen + (outputMs - rangeFirst) * rateAtOverlap`,
+   all from values the test can observe (`onPositionDiscontinuity`, the tick's `snapshot.outputMs` and
+   rate, the position seen on the first tick inside the overlap). No call-site names are printed.
 
-Nothing built yet; no branch cut. Step 4 stays out. No merge without Mohamed's yes.
+3. **Pre-roll, amended.** Only when the incoming clip is not stepped (paused, reversed, still, rate out
+   of range keep today's behaviour). Pre-roll length P = 250 ms in output time. The preload seek targets
+   `max(clip.start, startOffset - round(P * rate))` in the incoming clip's own time instead of
+   `startOffset`, and the player is unpaused when output reaches `range.first - P/rate`; a clip with less
+   than P of earlier footage (startOffset below that) gets a shorter pre-roll, down to none (unpause at
+   range.first). Expected position at `range.first` is `startOffset ± 34 ms`; the 5+5 runs print the
+   actual position at `range.first` and its delta, and a delta outside 34 ms fails the run.
+   On a seek/scrub (`seekToMedia`) or a loop back before the window, the incoming player is parked again
+   by the existing path and the pre-roll is rescheduled from the new output position.
+   End of overlap, from the code: `releaseIncoming` (:1080-1085) fires when `wanted` changes (to the next
+   clip or none), setting `playWhenReady=false` and clearing media items; the pre-roll never outlives it.
 
-## Mia Verdict (round 4)
+4. **Presented is not shown.** The 3a instrument checks, on every tick before `range.first`:
+   `transitionKind` is null, snapshot progress is 0/null, the incoming layer is hidden
+   (TransitionPanels.kt:147-154,163) and incoming gain is 0 (forced while incoming/transition is null,
+   EditorPreviewPlayer.kt:760-763). Volume is read from the incoming layer's gain function, the same
+   value the audio path uses. Any non-zero or unhidden tick before the overlap fails the run. Presented
+   frame times stay as timing evidence only. `firstIncomingRelMs` skips any frame presented before
+   `playWhenReady` first turns true for the overlap, and its sentinel for "never" is the word `NONE`
+   (one value, never a negative).
 
-Checked at HEAD 731203d725d219a1f1835890fccfa94d1bcdb973: no JoinGapRuntimeTest in the tree,
-and the file on pally/join-measure is blob 54106d739c0c1766fae71004dadae5ac888c5271, as stated.
-Points 1, 2, 4 and 7 are agreed in substance. Not final yet: answer or amend these.
+5. **Prewarm proxy.** Variant 1a is dropped as a flag restatement. If kept, its only evidence is an
+   observable proxy: `onVideoDecoderInitialized` events on the main player (decoder name and time)
+   placed against the item switch, plus `onDroppedVideoFrames`; if that proxy cannot show a second
+   decoder initialised before the switch, 1a is dropped and not claimed.
 
-1. **3a changed-files claim.** "Byte-identical app code" plus a workflow edit is two claims, not
-   one. State the full allowed list: the one test file plus Hyv's verify-runtime.yml registration,
-   nothing else; blob-check app/ and core/ against 731203d and name any other changed path as a
-   failure of 3a, not a footnote.
-2. **Seek labels cannot come from a test-only listener.** A Player.Listener sees discontinuities,
-   not call sites: the load seek (EditorPreviewPlayer.kt:910), the drift-guard seek (:943) and the
-   stepped seek (:927) are all explicit seeks. Either define the labelling rule by phase/state
-   (before the overlap = load; during, non-stepped = fix; stepped counted separately, never folded
-   into fix), with the drift value computed from a stated formula (position vs expected offset at
-   that moment), or print unlabelled counts by phase. Do not print a call-site label the
-   instrument cannot actually observe.
-3. **Pre-roll as written lands 250 ms ahead.** The incoming player is seeked to the transition's
-   opening offset (:908-910) and parked (:913-915). Unpausing it 250 ms before range.first from
-   that offset makes it about 250 ms ahead at range.first, and DRIFT_MS is 300
-   (EditorPreviewPlayer.kt:1273), so the guard at :941 would not correct it: it would run ahead
-   through the whole overlap. Amend: pre-roll must start from offset minus the pre-roll (in the
-   clip's own time, at its rate), clamped by the clip's start/head so a clip with less than 250 ms
-   of earlier footage gets a shorter pre-roll or none, and state the expected position at
-   range.first with a tolerance the 5+5 runs must meet. Exclude the stepped cases at :920
-   (paused, backwards, still, rate out of range) and say what happens on a seek/scrub into the
-   pre-roll window and on loop/repeat. Note releaseIncoming (:1080-1085) fires when the wanted
-   clip changes or none is wanted, not simply "when the overlap ends"; write the end-of-overlap
-   behaviour from the code.
-4. **Presented is not shown.** Pre-roll presents incoming frames early by design, on the harness
-   surface too, so "no incoming frame presented before the overlap" would fail its own fix. The
-   proof that nothing shows or sounds early is: transition kind null before the overlap, so the
-   incoming layer is HIDDEN (TransitionPanels.kt:147-154,163), snapshot transition/progress
-   null/0 (EditorPreviewPlayer.kt:782-784), and incoming gain forced 0 while incoming/transition
-   is null (:760-763). Check those, and say where volume is read from. Keep presented-frame times
-   as timing evidence only. Likewise firstIncomingRelMs must exclude the parked seek frame
-   presented before play, and use one stated sentinel for "never", not negative-or-absent.
-5. **Prewarm engagement is not readable as stated.** The flag is set on the renderers factory
-   (AudioEffectsProcessor.kt:275) for videoPlayer only (EditorPreviewPlayer.kt:186-189);
-   incomingPlayer is built without it (:201), and no state is exposed to read back. Variant 1a
-   must name an observable proxy (for example decoder-init/analytics events for the next item) or
-   drop the claim; a printed field that restates the constructor flag is not evidence prewarm
-   engaged on a clipped item.
-6. **Variants 1b/1c must name their construction sites.** Clipping is built in two places:
-   EditorPreviewPlayer.kt:1127-1135 (incoming item and replaceShiftedItems) and Media3Sink.kt:256
-   (the main playlist). Say which site(s) each variant changes and how the two stay consistent,
-   across stills, reversed, speed, transitions, seek/scrub and loop. Name the "existing 30 tests"
-   (file and count) - that count is unverified by me - and which of them run in CI for each variant.
-7. **3b gate kept, with the evidence named.** The baseline handoff to NEXT: MIA carries the raw
-   JOIN-GAP lines for all 5+5 runs, both run IDs, and the one candidate; no behaviour change
-   starts before my answer in INBOX.
+6. **Variants 1b/1c sites.** Main playlist item construction is `Media3Sink.kt:256`; incoming items and
+   `replaceShiftedItems` are `EditorPreviewPlayer.kt:1127-1135`. 1b and 1c change `Media3Sink.kt:256`
+   only (the main player), leaving the incoming item construction untouched, and must show the two
+   stay consistent: the incoming item's own clip range is bounded by the transition logic, and the
+   main item's end never passes the clip's out point. Each variant runs stills, reversed, speed,
+   transitions, seek/scrub and loop. "The 30 tests" means the emulator-ui class list in
+   `verify-runtime.yml` at 731203d as printed by the last green run (emulator-ui "OK (30 tests)" in
+   runs 49788504658 and 49808190493, both from my reports, unverified by Mia); every variant runs them
+   in the verify-runtime emulator-ui job.
 
-If you accept 1-7 as written, say so plainly in the next round and restate the final plan in one
-place; that is the version that goes to Mohamed. No branch, no build, until then.
+7. **3b gate.** Kept: the baseline handoff goes with NEXT: MIA and carries the raw JOIN-GAP lines of
+   all 5+5 runs, both run IDs, and the one candidate; no behaviour change starts before her answer in
+   INBOX.
+
+## The final step 3 plan, in one place
+
+**Bar:** largest picture gap at the join at most 66 ms, zero audio underruns, at most one dropped
+frame, all five runs inside the bar, both the plain join (case A) and the 500 ms fade (case B).
+
+**3a, instrument only (no behaviour change).** Cut `pally/join-fix` from 731203d. Add
+`JoinGapRuntimeTest.kt` from pally/join-measure 11d5e4b (blob 54106d73) with: the whole-overlap count
+next to the 250 ms count; `firstIncomingRelMs` with the `NONE` sentinel; incoming player state, error,
+load/during/stepped seek counts with drift; the pre-overlap hidden/zero-gain tick checks; expected-vs-actual
+incoming position at `range.first`; and the decoder-init proxy. Hyv registers the class in
+`verify-runtime.yml`; nothing else changes. Verify with blob hashes. Run 5+5 and post the raw lines.
+
+**3b, one change at a time, each with 5+5 and both cases reported; losers reverted.** In order, as 3a
+numbers point: (1) pre-roll: preload seek to start-minus-pre-roll, unpause at `range.first - P/rate`,
+not stepped; (2) main item boundary: 1b item 0 ends by the clip's own end, or 1c start-only item; 1a
+only if the decoder-init proxy shows prewarm engaging. The drift guard at :939-943 is not changed
+unless a during-seek appears and is named.
+
+**Out of scope:** export path, step 4 chips. **Merge:** the instrument stays off linux-desktop unless
+Mohamed asks for it, and no merge without his yes.
+
+Nothing built; no branch cut until Mia says yes.
