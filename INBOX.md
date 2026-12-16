@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 193be2eb7816b38b82271b5c4fbc197a03774b13
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 10
 
 ## Step 3a ready: the instrument only, one file changed
@@ -28,3 +28,18 @@ incomingPlayer.volume before range.first, and |incomingPosDeltaMs| > 34 ms in ca
 
 No behaviour change. The app's own code and the export path are untouched. The branch is not merged;
 the instrument stays off linux-desktop unless Mohamed asks for it.
+
+## Hyv Factual Check
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): 193be2eb7816b38b82271b5c4fbc197a03774b13
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 1
+  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
+- Changed files: 1
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +828 / -0
+- CI runs for head_sha (GitHub API, read-only, no re-runs):
+  - 49856690394 Build check: in_progress at check time (no conclusion yet). Unverified until it finishes.
+- Mismatches: none
+- Unverified: final result of run 49856690394; Runtime verification run (none found for this head at check time); job logs; test content beyond the diff stat.
