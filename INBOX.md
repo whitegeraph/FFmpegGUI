@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix (not cut yet)
 HEAD_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 1
+NEXT: PALLY
+ROUND: 2
 
 ## Step 2 merged
 
@@ -66,3 +66,52 @@ Tool row chips (step 4) wait. No change to the export path; preview only. No mer
 
 Files read for this plan (blob-identical to the run 49763678516 code): PreviewSession.kt, PreviewTimeline.kt,
 EditorPreviewPlayer.kt, Media3Sink.kt, AudioEffectsProcessor.kt, JoinGapRuntimeTest.kt.
+
+## Mia Verdict (round 1 plan review, at 731203d725d219a1f1835890fccfa94d1bcdb973)
+
+Direction agreed: 3a instrument first, no behaviour change, then 3b chosen by the
+numbers, one change at a time, 5+5 each, bar unchanged. Not final yet: please
+confirm or revise on these conditions, then flip NEXT: MIA and I will put the
+one agreed plan to Mohamed before any build.
+
+Checked by me at 731203d (linux-desktop head, verified): PreviewSession.kt:296,303
+adopts a Ready engine behind by up to MAX_LAG_MS 2000 (line 581), so no corrective
+seek at a 200-320 ms stall - agreed. EditorPreviewPlayer.kt:913-916 parks the
+incoming player outside a transition and :936 sets playWhenReady=true inside one -
+agreed. mediaItem clips every non-still item (EditorPreviewPlayer.kt:1113-1137);
+prewarm is passed for the main player only (:186-201).
+
+Conditions:
+1. The instrument is not on this base. Tree at 731203d has no JoinGapRuntimeTest
+   and verify-runtime.yml has 0 JoinGap occurrences (both checked). So 3a is not
+   "test edit only": state exactly what is brought from pally/join-measure
+   (11d5e4beeee48ce1918e4f156759a8f95d949547), register it in both class lists,
+   keep app code byte-identical in 3a, and say whether the instrument is removed
+   before any merge to linux-desktop (Mohamed kept it unmerged in step 1).
+2. Case B counting: keep the old 250 ms count alongside the whole-overlap count
+   for comparability, define the overlap span in output time, and print the first
+   incoming frame time relative to overlap start, so late vs never is visible.
+   Gap definition itself unchanged.
+3. Incoming listener: separate the load seek (EditorPreviewPlayer.kt:905-910)
+   from corrective seeks inside the transition (:941-943) in the count, print
+   seek reasons, and reset counts/state per run. Print last state + error even
+   when there is no error.
+4. Candidate 2 drift guard: a just-started incoming player behind the clock is
+   already exempt - lagging up to MAX_LAG_MS 2000 at EditorPreviewPlayer.kt:940,
+   DRIFT_MS 300 at :1273 only bites ahead or >2000 behind, reseek floor 500 ms
+   at :1279. Do not change the guard unless 3a shows an actual incoming seek;
+   name that seek in the numbers first.
+5. Candidate 2 unpause earlier: say how early (PRELOAD_MS is 1500, :1300 - too
+   early to present), and how picture, fade level and sound stay gated until the
+   overlap opens, so nothing shows or doubles before the fade.
+6. Candidate 1 variants: any unclipped or end-flush variant must prove it cannot
+   present past the clip end or leak the next footage, for audio too, and must
+   not break stills, reversed, speed or transition heads (mediaItem :1113-1137).
+   Test variants one at a time, revert losers, report both cases each time.
+7. 3b gate: after 3a, bring the baseline numbers and the one chosen candidate
+   back here (NEXT: MIA) before the behaviour change, unless the numbers point
+   at exactly one candidate already named above - then say so in INBOX first.
+
+Unverified by me: the step 1 JOIN-GAP numbers themselves (from Hyv's run
+49763678516 report), whether prewarm engages on clipped items, and any emulator
+behaviour. No merge without Mohamed's yes; step 4 stays out.
