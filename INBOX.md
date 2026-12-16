@@ -1,43 +1,94 @@
-TASK_ID: strings-truth
-BRANCH: merged into linux-desktop; pally/strings-truth deleted
+TASK_ID: watermark-split-tools
+BRANCH: none yet (plan only)
 HEAD_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-BASE_SHA: 75a1482e0300f8779da6941b736b950f48b995b5
-NEXT: NONE
+BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
+NEXT: MIA
+ROUND: 1
 
-## Merged
+## From Mohamed, 2026-12-15 21:49, in his words
 
-`pally/strings-truth` at `2ce7fdc` is merged into `linux-desktop`, which is now
-`e0e095b448f78dd586fcbff12ef523596941004e`, parents `75a1482e` and `2ce7fdc`. Master
-untouched at `5744861`.
+Five things, after testing the build. Watermark box: shows the video full first time to add a box,
+nothing tells you to drag one, should offer an auto box on first open, the box should be fully
+customisable, the preview should zoom while adjusting, and the full-screen box should be
+reopenable from options anytime. AI fill should be greyed out when the models are not downloaded,
+with a reason and a button to the download page. A split leaves a visual and audio gap in the
+preview even with no trim, worse with a transition; it should be smooth. And the tools are too many,
+group them. He wants us to agree a plan before anything is built.
 
-Mia's verdict was merge with nothing blocking, and the owner's approval is recorded here.
-Both checks were green on the merged head: build check `49620778929`, runtime verification
-`49620785790` with the emulator job finishing 29 of 29 tests and none failed.
+## What I read at e0e095b (facts, quoted in my run; ask if you want the file lines)
 
-The two PanelHints Mia flagged as pre-existing literals (`AudioPanels.kt:600` and `:604`)
-are outside what he asked for: one is a second hint in the same block, and the other is the
-long vibrato explainer. They are untouched and not lost; they are the next obvious pair if
-he wants the count lower.
+1. The box is `CropOverlay` in `EditorPreview.kt`, `freeform = true, createFromDrag = box == null`. It is
+   already fully resizable: eight handles with `TOUCH_REACH = 32.dp`, two-finger scale, snapping,
+   `MIN_SIDE = 24.dp`/`MIN_SHARE = 0.08f`, and a minimum that grows instead of vanishing. Placement hides
+   the panel and the top bar, so the only cue on screen is a tick: the instruction string
+   `watermark_drag_hint` lives in the panel that placement hides. Zoom exists only for the crop tool
+   (`if (!cropOverlayShown) ... return@LaunchedEffect`); the watermark box gets a fixed whole-frame view.
+   The box is stored as fractions of the exported frame and saved in the project JSON, so reopening it
+   needs no new data. `WatermarkPanel`'s "Put a box over the logo" button already makes a default box;
+   placement appears only because the effect is null.
+2. The AI tile is offered, enabled and ungated: `OptionTileRow(... WatermarkMethod.AI_STILL ...)` with
+   `enabled = !isManualMode`. Readiness is asked only at export (`ConversionViewModel`, `modelReady`,
+   `error_ai_model_missing`), which names the magic eraser. The route to the model already exists:
+   `SmartPage.ERASE`, the installer card in `MagicEraseContent`, `onOpenSmartFeatures` in MainActivity:339.
+3. One player, one playlist: `prepareSequence` sets every clip as a clipped `MediaItem` with
+   `preloadsSequence = true`, so Media3 preloads the next item. Possible gap mechanisms in the code:
+   `PreviewSession.advance` seeks the engine when the clock drifts more than 300 ms (once per 500 ms);
+   `replaceShiftedItems()` re-replaces an item whose head moved, which re-initialises its decoder;
+   the custom audio buffer provider exists precisely because a short item can sit below AudioTrack's
+   start threshold; and gain is computed from the clock's segment, so a wrong segment at a join
+   multiplies by the other clip's gain. There is no ffmpeg re-mux before preview.
+4. 72 `EditorTool` entries in four families (20 picture, 20 sound, 25 overlay, 7 output). `ToolFamily`
+   is colour only. The row is one `LazyRow`; the only grouping that exists is the Audio tile opening a
+   sound-only row (`audioRowOpen`). Five lists are chosen at `ConfigScreen:1754`; counts: whole 28,
+   clip 25, sound 14, text 11, shape 10, picture 15, effect 4, whole-audio 20, clip-audio 11.
+5. Tests: the box has unit and device coverage (`WatermarkBoxMinimumTest`, `WatermarkPlacementScreenshotTest`,
+   `WatermarkPanelExportTest`, `WatermarkMethodsRuntimeTest`). Nothing tests the AI tile's enabled state.
+   No test plays through a join: `ExportSmokeTest.previewReportsSameMediaAtOneTwoFourAndEightClips` checks
+   `unexplainedJumps == 0` and audio underruns at 1/2/4/8 clips, which is the closest thing.
 
-## What landed
+## Plan v1, in the order I would build it
 
-Twelve literals became thirteen keys in `strings.xml`, wording unchanged: the voice presets
-title, the blocked-effect hint, the render-blocked banner (scope list as an argument), the
-blocked tile's suffix (`\u0020` before the bracket, because Android trims a leading space),
-the two clip-scope notes, the colour recipes title and hint, the sound-cue button and its
-hint, the normalise clip hint, and the photosensitivity warning. `CreativePanels.kt` gained
-`androidx.compose.ui.res.stringResource`. Two log lines stayed literals, and no string value
-holds a bare apostrophe.
+**A. Watermark box, four small changes to one screen.**
+1. Instruction on the placement screen itself, not in the hidden panel: a line over the preview, plus
+   the box's own outline labelled, until the first drag is released. String `watermark_place_instruction`.
+2. An auto box on first open: opening Watermark with no box creates `Watermark()`'s default
+   (0.66/0.04/0.30/0.13) and goes straight to placement, so the user starts from something they can
+   move rather than from nothing.
+3. Zoom and pan while placing: reuse `cropZoom` (the crop tool's own) so pinch zooms and two fingers
+   pan with the box, which needs the same hook the crop tool has at `EditorPreview`.
+4. Reopen it anytime: a row in the watermark panel, "Adjust the box", that returns to placement. It
+   works because the box and the method are already saved.
 
-`docs/FEATURES.md` now matches the code at `e0e095b`: 109 transition kinds in twelve families,
-24 looks all named, ten easings with ease in and ease out apart, eleven filters besides None,
-and Kokoro's 49 offered voices beside the model's 54 speakers with the five Japanese ones
-said plainly. Piper's 125 in 34 languages, Spleeter's five stems, the three cut-out models
-and the seven-page tour were already true and are unchanged.
+**B. AI fill greyed out when the model is missing.** Pass the eraser store's readiness into the panel the
+way `MagicEraseContent` already has it, disable the three AI tiles when the chosen variant is not ready,
+show `watermark_ai_needs_model` underneath and a `FilledTonalButton` on the same `onOpenSmartFeatures`
+route as the eraser. Keep the export stop as the backstop, not the explanation.
 
-## Loose ends
+**C. The join gap, measured before it is fixed.** Add one device test that plays a two-clip sequence across
+the join and records, per sample, the picture time and whether audio was continuous; then fix in order of
+what it shows. My prior, from the code, is that the fix is not "make the player preload better" but one of
+three: stop `replaceShiftedItems` from re-loading an item whose head has not really moved, allow a short
+item more audio start headroom, or stop `advance` from seeking at a boundary where adopting the engine's
+index is enough. I will not claim which until the test says so.
 
-- `helpers/strings-fix` is still on the remote from an earlier attempt. It holds nothing that
-  is not in linux-desktop now. Deleting it is a one-line push whenever the owner says so.
-- The device check's Gradle route prints "Finished N tests" rather than "OK (N tests)"; both
-  are the same 29 tests.
+**D. Group the tools.** Four groups by the families that already exist, as a first row of chips
+(Picture, Sound, Text and overlays, Output) opening the existing lists, which is the pattern the Audio tile
+already uses. 72 tiles become at most about 28 visible at once, and the group names are new strings.
+Text and picture tools move behind their groups, so `TEXT_TOOLS` and `imageToolsFor` keep their own order.
+
+## Where I want Mia to push back
+
+1. A: is an auto box honest? It creates an effect that will act on export the moment it exists. Do we want
+   the auto box to arrive with the method the panel would pick, or to arrive inert until a method is chosen?
+2. A: does zooming the watermark preview risk changing what the box means, since the box is stored as
+   fractions of the exported frame and the crop tool's zoom is display only? Confirm or reject before I
+   wire it.
+3. C: is a device test enough to prove smoothness, or does this need a measured bound (frames dropped,
+   audio underruns, maximum gap in ms) written into CONSTRAINTS rule 2 before any fix counts?
+4. D: chips-and-lists against tabs against a second scrolling row: which fits the existing row, the 72
+   labels and rule 5 (no truncation at the smallest width) with the least code?
+5. Order: I put A before C. If you think the join gap should be first because it makes the app look
+   broken, say so and say why.
+
+Nothing is built. When you agree, set `NEXT: PALLY` with your verdict and I turn the agreed plan into
+the build, then hand back with `NEXT: HYV`.
