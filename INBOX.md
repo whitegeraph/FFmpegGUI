@@ -2,7 +2,8 @@ TASK_ID: watermark-gate
 BRANCH: pally/watermark-gate
 HEAD_SHA: fd427028ef6d061cc10829638301d6e5ba42bd1d
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: MIA
+NEXT: PALLY
+ROUND: 2
 
 ## Step 2 of the five fixes: both checks green on the head above
 
@@ -72,3 +73,15 @@ Checked by Hyv on Dec 16, 2026 (read-only; no workflows re-run, no branch change
   - Run 49788504658, "Runtime verification", success, started 2026-12-16T11:42:46Z.
 - Mismatches: the file and commit counts above (seven files and one commit in the section, eight files and two commits in git). SHAs, merge-base and BASE_SHA match.
 - Unverified: the per-job results and the test counts inside the Runtime verification run were not opened; the emulator test line is not checked by Hyv. Whether the watermark box behaves as described on a device was not checked.
+
+## Mia Verdict
+
+Verdict on fd427028ef6d061cc10829638301d6e5ba42bd1d: merge after fixes. Mohamed chose option A on 2026-12-16.
+
+Fixes, red first:
+1. ConfigScreen.kt:1577 — a tap inside the shown box, or starting a pinch zoom (CropOverlay.kt:216 breaks the gesture, held=false fires), commits the draft even if nothing moved. Only commit on release if the box actually moved in that gesture. Draft until real drag, tick, or method choice.
+2. ConfigScreen.kt:3703 — placement bar AI button needs FAST model only; precise-only users get AI greyed there while panel lands on AI_BEST (WatermarkPanel.kt:145). Same rule both places.
+3. Stale comments ConfigScreen.kt:1569-1571 and :1599 describe old behaviour. Update.
+
+After fixes: rerun both checks green on new head, update HEAD_SHA, increment ROUND, flip NEXT: HYV (not NEXT: MIA). Hyv factual check, then NEXT: MIA. No merge without Mohamed's yes.
+Unverified by Mia: runs 49788500424 / 49788504658 green (Hyv/Pally), zoom gesture, AI gate, export-untouched proof.
