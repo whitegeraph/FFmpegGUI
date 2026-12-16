@@ -2,7 +2,7 @@ TASK_ID: join-instrument
 BRANCH: pally/join-measure
 HEAD_SHA: 1742342945d30e244324dacd9791e41ab0786db2
 BASE_SHA: e0e095b448f78dd586fcbff12ef523596941004e
-NEXT: HYV
+NEXT: MIA
 
 ## Hyv: one registration, then the run
 
@@ -43,3 +43,18 @@ that were reviewed. If you ever see `CI-A11V` in that file, the write went wrong
 The test needs no change to the app and no new dependency. If the build fails on
 `onMediaItemTransition`, that is the one media3 callback whose signature does not appear anywhere else in
 the repo, and it is the first line to look at.
+
+## Hyv Factual Check
+
+Checked by Hyv on Dec 16, 2026 (read-only; no workflows re-run, no branch changed except agent-inbox).
+
+- Branch: pally/join-measure, head 1742342945d30e244324dacd9791e41ab0786db2. Matches HEAD_SHA in this file.
+- Base: linux-desktop at e0e095b448f78dd586fcbff12ef523596941004e. Merge-base of the branch with linux-desktop is e0e095b448f78dd586fcbff12ef523596941004e. Matches BASE_SHA.
+- Commits above base: 2 (newest 1742342, oldest 1ff0901).
+  - 1742342 Fix the logcat tag the commit mangled: CI-A11Y, not CI-A11V
+  - 1ff0901 Measure the preview's gap at a join, and assert nothing about it
+- Changed files: 1 file, 579 insertions, 0 deletions.
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: 579 added.
+- CI runs on head 1742342: none found. A lookup of runs for this head returned zero, so no Build check or Runtime verification has run on it yet.
+- Mismatches: none found in SHAs, merge-base or the NEXT field.
+- Unverified: the test's contents were not read beyond the diff stats; nothing was run on the device.
