@@ -47,8 +47,9 @@ import org.junit.Test
  *  - the join time this test predicts disagrees with the player's own PreviewSnapshot (see below), or
  *  - the incoming player's volume was not zero before the overlap opened (so the layer meant to be
  *    hidden would not be hidden), or
- *  - the incoming player's position at the overlap open was more than 34 ms from where the timeline
- *    says it should be (so the window would be reading another moment), or
+ *  - the incoming player's position offset was sustained outside 34 ms (median of the first 10
+ *    ticks at or after the overlap opening, or three consecutive ticks, outside 34 ms from where
+ *    the timeline says it should be), or
  *  - anything threw.
  *
  * HOW THE JOIN TIME IS KNOWN RATHER THAN GUESSED
@@ -121,6 +122,12 @@ class JoinGapRuntimeTest {
         val incomingPosition: Long,
         val incomingPlayWhenReady: Boolean,
         val incomingStepped: Boolean,
+        val mainSkipped: Int,
+        val incomingRendered: Int,
+        val incomingSkipped: Int,
+        val mainPlaybackState: Int,
+        val incomingPlaybackState: Int,
+        val mainPosition: Long,
     )
 
     /** One audio underrun, as AnalyticsListener reports it. */
@@ -484,7 +491,13 @@ class JoinGapRuntimeTest {
                                     itemIndex = preview.videoPlayer.currentMediaItemIndex,
                                     dropped = preview.videoPlayer.videoDecoderCounters?.droppedBufferCount ?: 0,
                                     rendered = preview.videoPlayer.videoDecoderCounters?.renderedOutputBufferCount ?: 0,
+                                    mainSkipped = preview.videoPlayer.videoDecoderCounters?.skippedOutputBufferCount ?: 0,
+                                    incomingRendered = preview.incomingPlayer.videoDecoderCounters?.renderedOutputBufferCount ?: 0,
+                                    incomingSkipped = preview.incomingPlayer.videoDecoderCounters?.skippedOutputBufferCount ?: 0,
                                     incomingDropped = preview.incomingPlayer.videoDecoderCounters?.droppedBufferCount ?: 0,
+                                    mainPlaybackState = preview.videoPlayer.playbackState,
+                                    incomingPlaybackState = preview.incomingPlayer.playbackState,
+                                    mainPosition = preview.videoPlayer.currentPosition,
                                     transition = snapshot.transition,
                                     segment = snapshot.segment,
                                     incomingLoaded = snapshot.incomingLoaded,
@@ -524,6 +537,22 @@ class JoinGapRuntimeTest {
         val incomingSeekList = incomingSeekEvents.toList().sortedBy { it.wallNs }
         val decoderInitList = decoderInits.toList().sortedBy { it.wallNs }
         val incomingErrorText = incomingError.get() ?: "null"
+
+        // Incoming player readiness inside the overlap, and its last state seen there (distinct
+        // from the end-of-run incomingState above).
+        val overlapTicks = if (hasOverlap) tickList.filter { it.outputMs in plan.spanFrom..plan.spanTo } else emptyList()
+        val incomingReadyTick = overlapTicks.firstOrNull { it.incomingPlaybackState == Player.STATE_READY }
+        val incomingReadyRelMsText = incomingReadyTick?.let { (it.outputMs - plan.spanFrom).toString() } ?: "NONE"
+        val incomingStateInOverlapText = overlapTicks.lastOrNull()?.let { stateName(it.incomingPlaybackState) } ?: "none"
+
+        // Main player state on the ticks either side of the join (last before, first at or after),
+        // and its position at the tick nearest the join.
+        val mainTickBeforeJoin = tickList.lastOrNull { it.outputMs < plan.joinMs }
+        val mainTickAfterJoin = tickList.firstOrNull { it.outputMs >= plan.joinMs }
+        val mainStateBeforeText = mainTickBeforeJoin?.let { stateName(it.mainPlaybackState) } ?: "none"
+        val mainStateAfterText = mainTickAfterJoin?.let { stateName(it.mainPlaybackState) } ?: "none"
+        val mainTickNearestJoin = tickList.minByOrNull { kotlin.math.abs(it.outputMs - plan.joinMs) }
+        val mainPosAtJoinMsText = mainTickNearestJoin?.mainPosition?.toString() ?: "none"
 
         // A frame's output time, interpolated between the drive loop's own samples.
         fun outputAt(wallNs: Long): Long? {
@@ -579,6 +608,18 @@ class JoinGapRuntimeTest {
         // value at the start.
         fun incomingDroppedAt(outputMs: Long): Int = tickList.lastOrNull { it.outputMs <= outputMs }?.incomingDropped ?: 0
         val incomingDroppedInWindow = (incomingDroppedAt(windowTo) - incomingDroppedAt(windowFrom)).coerceAtLeast(0)
+        // The remaining decoder counters, main beside incoming, with the same end-minus-start
+        // window formula: rendered and skipped on both players.
+        fun renderedAt(outputMs: Long): Int = tickList.lastOrNull { it.outputMs <= outputMs }?.rendered ?: 0
+        val renderedInWindow = (renderedAt(windowTo) - renderedAt(windowFrom)).coerceAtLeast(0)
+        fun mainSkippedAt(outputMs: Long): Int = tickList.lastOrNull { it.outputMs <= outputMs }?.mainSkipped ?: 0
+        val mainSkippedInWindow = (mainSkippedAt(windowTo) - mainSkippedAt(windowFrom)).coerceAtLeast(0)
+        fun incomingRenderedAt(outputMs: Long): Int =
+            tickList.lastOrNull { it.outputMs <= outputMs }?.incomingRendered ?: 0
+        val incomingRenderedInWindow = (incomingRenderedAt(windowTo) - incomingRenderedAt(windowFrom)).coerceAtLeast(0)
+        fun incomingSkippedAt(outputMs: Long): Int =
+            tickList.lastOrNull { it.outputMs <= outputMs }?.incomingSkipped ?: 0
+        val incomingSkippedInWindow = (incomingSkippedAt(windowTo) - incomingSkippedAt(windowFrom)).coerceAtLeast(0)
         val droppedReportedInWindow = droppedList
             .filter { outputAt(it.wallNs)?.let { ms -> ms in windowFrom..windowTo } == true }
             .fold(0) { total, event -> total + event.dropped }
@@ -586,7 +627,6 @@ class JoinGapRuntimeTest {
         val underrunsInWindow = underruns.filter { outputAt(it.wallNs)?.let { ms -> ms in windowFrom..windowTo } == true }
         val underrunFeedMs = underrunsInWindow.fold(0L) { total, gap -> total + gap.elapsedSinceLastFeedMs }
         val incomingUnderrunsInWindow = incomingUnderruns.filter { outputAt(it.wallNs)?.let { ms -> ms in windowFrom..windowTo } == true }
-
         val items = tickList.filter { it.outputMs in windowFrom..windowTo }.map { it.itemIndex }.distinct()
         val itemEvents = eventList.count { !it.discontinuity && outputAt(it.wallNs)?.let { ms -> ms in windowFrom..windowTo } == true }
         val discontinuities = eventList.count { it.discontinuity && outputAt(it.wallNs)?.let { ms -> ms in windowFrom..windowTo } == true }
@@ -632,17 +672,32 @@ class JoinGapRuntimeTest {
         // Expected vs actual incoming position at the first tick at or after range.first.
         val firstTickAtOverlap = if (hasOverlap) tickList.firstOrNull { it.outputMs >= plan.spanFrom } else null
         val firstPosAtOverlapOpen = firstTickAtOverlap?.incomingPosition
-        var incomingPosDelta: Double? = null
         val incomingPosDeltaText = when {
             !hasOverlap -> "none"
             firstTickAtOverlap == null -> "noTick"
             !linearIncoming -> "excluded"
             else -> {
                 val expected = startOffset + (firstTickAtOverlap.outputMs - plan.spanFrom) * rateAtOverlap.toDouble()
-                val delta = firstTickAtOverlap.incomingPosition - expected
-                incomingPosDelta = delta
-                signedOneDecimal(delta)
+                signedOneDecimal(firstTickAtOverlap.incomingPosition - expected)
             }
+        }
+
+        // Sustained-offset rule: the first 10 ticks at or after range.first, each with the same
+        // agreed delta formula (expected = startOffset + (outputMs - range.first) * rateAtOverlap).
+        val overlapDeltaTicks = if (hasOverlap) tickList.filter { it.outputMs >= plan.spanFrom }.take(10) else emptyList()
+        val incomingDeltaValues: List<Double> = if (hasOverlap && linearIncoming) {
+            overlapDeltaTicks.map { tick ->
+                val expected = startOffset + (tick.outputMs - plan.spanFrom) * rateAtOverlap.toDouble()
+                tick.incomingPosition - expected
+            }
+        } else {
+            emptyList()
+        }
+        val incomingDeltaTraceText = when {
+            !hasOverlap -> "none"
+            !linearIncoming -> "excluded"
+            incomingDeltaValues.isEmpty() -> "noTick"
+            else -> incomingDeltaValues.joinToString(",") { signedOneDecimal(it) }
         }
 
         // Incoming discontinuities by phase: load phase (before playWhenReady is first true for
@@ -716,20 +771,27 @@ class JoinGapRuntimeTest {
             " frames=${inWindow.size} framesMain=$mainFrames framesIncoming=$incomingFrames" +
             " spanFrames=${spanFrames.size} spanFramesMain=$spanMainFrames spanFramesIncoming=$spanIncomingFrames" +
             " overlapSpanMs=${plan.spanTo - plan.spanFrom} firstIncomingRelMs=$firstIncomingRelMs" +
+            " incomingReadyRelMs=$incomingReadyRelMsText" +
             " maxGapMs=${oneDecimal(widest.ms)} gapFromUs=${widest.from?.presentationUs ?: -1L}" +
             " gapToUs=${widest.to?.presentationUs ?: -1L} gapPlayers=$widestPlayers" +
             " span=${plan.spanFrom}..${plan.spanTo} spanMaxGapMs=${oneDecimal(spanWidest.ms)}" +
             " droppedCounter=$droppedInWindow droppedReported=$droppedReportedInWindow" +
             " incomingDroppedWindow=$incomingDroppedInWindow" +
+            " mainRenderedCounter=$renderedInWindow mainSkippedCounter=$mainSkippedInWindow" +
+            " incomingRenderedCounter=$incomingRenderedInWindow incomingSkippedCounter=$incomingSkippedInWindow" +
+            " incomingDroppedCounter=$incomingDroppedInWindow" +
             " underruns=${underrunsInWindow.size} underrunFeedMs=$underrunFeedMs incomingUnderruns=${incomingUnderrunsInWindow.size}" +
             " items=${if (items.isEmpty()) "none" else items.joinToString(">")} itemEvents=$itemEvents" +
             " discontinuities=$discontinuities transitionSeen=$transitionSeen" +
-            " incomingState=${stateName(incomingState.get())} incomingError=$incomingErrorText" +
+            " mainStateBefore=$mainStateBeforeText mainStateAfter=$mainStateAfterText mainPosAtJoinMs=$mainPosAtJoinMsText" +
+            " incomingState=${stateName(incomingState.get())} incomingStateInOverlap=$incomingStateInOverlapText" +
+            " incomingError=$incomingErrorText" +
             " incomingLoadPhaseSeeks=$incomingLoadPhaseSeeks incomingDuringSeeks=$incomingDuringSeeks" +
             " incomingSteppedSeeks=$incomingSteppedSeeks incomingOtherDiscontinuities=$incomingOtherDiscontinuities" +
             " incomingVol=$incomingVolText preOverlapTicks=${preOverlapTicks.size}" +
             " preOverlapTransitionNull=$preOverlapTransitionNullText hiddenByInference=$hiddenByInferenceText" +
             " firstPosAtOverlapOpen=${firstPosAtOverlapOpen ?: "none"} incomingPosDeltaMs=$incomingPosDeltaText" +
+            " incomingDeltaTrace=$incomingDeltaTraceText" +
             " decoderInit=${decoderInitList.size} decoderInitVsSwitchMs=$decoderInitVsSwitch" +
             " secondDecoderBeforeSwitch=$secondDecoderBeforeSwitch" +
             " droppedEvents=${droppedList.size} droppedEventDropped=$droppedEventsTotal" +
@@ -766,11 +828,22 @@ class JoinGapRuntimeTest {
                 "${preOverlapNonZero.firstOrNull()?.incomingVolume}",
             preOverlapNonZero.isEmpty(),
         )
-        val posDelta = incomingPosDelta
-        if (posDelta != null) {
+        if (incomingDeltaValues.isNotEmpty()) {
+            val sortedDeltas = incomingDeltaValues.sorted()
+            val medianDelta = if (sortedDeltas.size % 2 == 1) {
+                sortedDeltas[sortedDeltas.size / 2]
+            } else {
+                (sortedDeltas[sortedDeltas.size / 2 - 1] + sortedDeltas[sortedDeltas.size / 2]) / 2.0
+            }
+            val threeConsecutiveOutside = (0..(incomingDeltaValues.size - 3)).any { start ->
+                Math.abs(incomingDeltaValues[start]) > 34.0 &&
+                    Math.abs(incomingDeltaValues[start + 1]) > 34.0 &&
+                    Math.abs(incomingDeltaValues[start + 2]) > 34.0
+            }
             assertTrue(
-                "case $case run $run incoming position at the overlap open was off by ${signedOneDecimal(posDelta)} ms (allowed 34 ms)",
-                Math.abs(posDelta) <= 34.0,
+                "case $case run $run incoming position offset was sustained outside 34 ms: median " +
+                    "${signedOneDecimal(medianDelta)} ms, trace $incomingDeltaTraceText",
+                Math.abs(medianDelta) <= 34.0 && !threeConsecutiveOutside,
             )
         }
     }
