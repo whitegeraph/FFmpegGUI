@@ -306,6 +306,7 @@ class JoinGapRuntimeTest {
         val incomingSeekEvents = ConcurrentLinkedQueue<IncomingSeekEvent>()
         val decoderInits = ConcurrentLinkedQueue<DecoderInit>()
         val incomingError = AtomicReference<String?>()
+        val preRollDecision = AtomicReference<EditorPreviewPlayer.PreRollDecision?>(null)
         val incomingState = AtomicInteger(Player.STATE_IDLE)
         val incomingPlayWhenReadyFirstNs = AtomicReference<Long?>()
         val windowFrom = plan.joinMs - LEAD_MS
@@ -436,6 +437,7 @@ class JoinGapRuntimeTest {
 
                 fun finish() {
                     if (!closing.compareAndSet(false, true)) return
+                    preRollDecision.set(preview.lastPreRoll)
                     try {
                         incomingState.set(preview.incomingPlayer.playbackState)
                     } catch (ignored: Throwable) {
@@ -481,7 +483,7 @@ class JoinGapRuntimeTest {
                                 incomingRateNow < 0.1f || incomingRateNow > 6f ||
                                 plan.timeline.playsBackwards(wantedIncoming) ||
                                 wantedClip?.isStill == true
-                            if (hasOverlap && snapshot.outputMs in plan.spanFrom..plan.spanTo && preview.incomingPlayer.playWhenReady) {
+                            if (hasOverlap && preview.incomingPlayer.playWhenReady) {
                                 incomingPlayWhenReadyFirstNs.compareAndSet(null, afterTickNs)
                             }
                             ticks.add(
@@ -537,6 +539,11 @@ class JoinGapRuntimeTest {
         val incomingSeekList = incomingSeekEvents.toList().sortedBy { it.wallNs }
         val decoderInitList = decoderInits.toList().sortedBy { it.wallNs }
         val incomingErrorText = incomingError.get() ?: "null"
+        val preRoll = preRollDecision.get()
+        val preRollShiftMs = preRoll?.shiftMs ?: 0L
+        val pEffUsedMsText = preRoll?.pEffUsedMs?.toString() ?: "0"
+        val preRollUnpauseOutputText = preRoll?.unpauseOutputMs?.takeIf { it >= 0L }?.toString() ?: "none"
+        val preRollUnpauseRelText = preRoll?.unpauseOutputMs?.takeIf { it >= 0L }?.minus(plan.spanFrom)?.toString() ?: "none"
 
         // Incoming player readiness over the whole run, relative to the overlap opening (negative
         // when it became ready before the overlap), and its last state seen inside the overlap
@@ -676,14 +683,14 @@ class JoinGapRuntimeTest {
 
         // Expected vs actual incoming position at the first tick at or after range.first.
         val firstTickAtOverlap = if (hasOverlap) tickList.firstOrNull { it.outputMs >= plan.spanFrom } else null
-        val firstPosAtOverlapOpen = firstTickAtOverlap?.incomingPosition
+        val firstPosAtOverlapOpen = firstTickAtOverlap?.let { it.incomingPosition - preRollShiftMs }
         val incomingPosDeltaText = when {
             !hasOverlap -> "none"
             firstTickAtOverlap == null -> "noTick"
             !linearIncoming -> "excluded"
             else -> {
                 val expected = startOffset + (firstTickAtOverlap.outputMs - plan.spanFrom) * rateAtOverlap.toDouble()
-                signedOneDecimal(firstTickAtOverlap.incomingPosition - expected)
+                signedOneDecimal(firstTickAtOverlap.incomingPosition - preRollShiftMs - expected)
             }
         }
 
@@ -699,7 +706,7 @@ class JoinGapRuntimeTest {
         val incomingDeltaValues: List<Double> = if (hasOverlap && linearIncoming) {
             overlapDeltaTicks.map { tick ->
                 val expected = startOffset + (tick.outputMs - plan.spanFrom) * rateAtOverlap.toDouble()
-                tick.incomingPosition - expected
+                tick.incomingPosition - preRollShiftMs - expected
             }
         } else {
             emptyList()
@@ -735,7 +742,7 @@ class JoinGapRuntimeTest {
                     val driftText = if (linearIncoming) {
                         val base = firstPosAtOverlapOpen ?: startOffset
                         val expected = base + (outputMs - plan.spanFrom) * rateAtOverlap.toDouble()
-                        " driftMs=${signedOneDecimal(seek.oldPositionMs - expected)} expectedPosMs=${signedOneDecimal(expected)}"
+                        " driftMs=${signedOneDecimal(seek.oldPositionMs - preRollShiftMs - expected)} expectedPosMs=${signedOneDecimal(expected)}"
                     } else {
                         " driftCurve=excluded"
                     }
@@ -803,6 +810,8 @@ class JoinGapRuntimeTest {
             " preOverlapTransitionNull=$preOverlapTransitionNullText hiddenByInference=$hiddenByInferenceText" +
             " firstPosAtOverlapOpen=${firstPosAtOverlapOpen ?: "none"} incomingPosDeltaMs=$incomingPosDeltaText" +
             " incomingDeltaTrace=$incomingDeltaTraceText" +
+            " pEffUsedMs=$pEffUsedMsText preRollShiftMs=$preRollShiftMs" +
+            " preRollUnpauseOutputMs=$preRollUnpauseOutputText preRollUnpauseRelMs=$preRollUnpauseRelText" +
             " decoderInit=${decoderInitList.size} decoderInitVsSwitchMs=$decoderInitVsSwitch" +
             " secondDecoderBeforeSwitch=$secondDecoderBeforeSwitch" +
             " droppedEvents=${droppedList.size} droppedEventDropped=$droppedEventsTotal" +
