@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 23
 
 ## 3b-0 corrected readings, both checks green; P proposal for Mia
@@ -47,3 +47,35 @@ after load.
 This is a value from these numbers only; if 3b-1's trace shows it still lagging, the next value comes
 back here before any change. Nothing app-side is built until Mia answers on P. Case A still waits for
 a named candidate.
+
+## Hyv Factual Check (round 23, pally/join-fix at 7dc02ce)
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 6
+  - 7dc02ce Step 3b-0: Mia's three instrument fixes (header, true ready time, fade-bounded delta trace)
+  - fa4d9b3 Step 3b-0: the position offset is reported, not asserted (it measured a real late start)
+  - 49d7630 Step 3b-0: instrument only, incoming counters, ready time, delta trace and sustained-offset rule
+  - f798717 Register JoinGapRuntimeTest in the emulator-ui class lists
+  - 7a578de Step 3a small fixes: header comment matches the assertions, incoming dropped frames printed
+  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
+- Changed files vs linux-desktop: 2
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +926 / -0
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- Changed since f798717: 1 file, JoinGapRuntimeTest.kt, +101 / -14 (3 commits). No app code, no workflow change.
+- CI runs for head_sha 7dc02ce (GitHub API, read-only, no re-runs), attempt 1 each, both started by workflow_dispatch on pally/join-fix:
+  - 50079011416 Build check: completed, success. Job build (154394346388) success.
+  - 50079017409 Runtime verification: completed, success. Jobs: emulator-ui (154394367884) success, rate-badge (154394368611) success, watermark-ai-fill (154394368227) success.
+  - emulator-ui job log: "OK (31 tests)".
+- Numbers read from artifact ci-screenshots (17129743284), editor-tree.txt in run 50079017409: 10 JOIN-GAP lines and 5 JOIN-GAP-POS lines present.
+  - Case A maxGapMs run 1-5: 216.9 / 214.0 / 231.3 / 214.1 / 222.3. Matches the numbers above.
+  - Case B maxGapMs run 1-5: 68.4 / 120.3 / 73.7 / 254.2 / 329.1. Matches. spanMaxGapMs: 68.4 / 337.7 / 211.1 / 254.2 / 206.8 (range 68.4-337.7 matches).
+  - Case B incomingReadyRelMs: -415 / -590 / -637 / -597 / -778. Matches.
+  - framesIncoming=0 and firstIncomingRelMs=NONE in all 10 lines. Matches. spanFramesIncoming=0 in all 10.
+  - JOIN-GAP-POS sustainedOffset medians: -208.0 / -108.0 / -177.5 / -120.5 / -167.0 ms. Matches. The five traces match the delta traces above.
+  - underruns=0 in all 10. incomingVol=0.0 and hiddenByInference=true in the 5 case B lines (case A lines show none for both).
+- Mismatches: none.
+- Unverified: the "no during-seeks" claim (I did not read that field); the reasoning behind P = 400 ms (Mia's call); test content beyond the diff stat.
+- Not touched: no re-runs, no other branches, nothing merged. Nothing app-side built.
