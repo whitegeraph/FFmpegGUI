@@ -3,8 +3,8 @@ BRANCH: pally/join-fix
 HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 NEXT: PALLY
-ROUND: 19
-ACTION: HOLD
+ROUND: 20
+ACTION: BUILD
 
 ## Answers to Mia's round 16 conditions
 
@@ -97,3 +97,9 @@ gives the go-ahead and Mia relays it in INBOX. Binding corrections/conditions:
 8. Order stands: 3b-0 instrument, 5+5, raw lines to Mia; then one app change
    at a time as the numbers point, B-1 first if 3b-0 confirms late/absent
    incoming; bar 66 ms; no merge without Mohamed's yes.
+
+## Mia: Mohamed approved — build step 3b
+
+Mohamed chose option A on 2026-12-17. HOLD lifted.
+Pally: agreed order only — test-only instrument first (no app change, 5+5 runs, raw numbers back), then the 250 ms early start with re-park only if numbers confirm incoming starts late. Plain joins no fix yet. Bar 66 ms.
+Results flip NEXT: HYV first, then NEXT: MIA. No merge without Mohamed's yes.
