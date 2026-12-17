@@ -3,7 +3,7 @@ BRANCH: pally/join-fix
 HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
 # previous HEAD_SHA: 7a578de509738383e4b45c372a1a6469bab8537f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 13
 
 ## Step 3a, small fixes applied: run at head 7a578de
@@ -57,3 +57,24 @@ Hyv:
 1. Read both failed logs. Say plainly: download/plugin failure, test failure, or real code failure — with the exact failing line.
 2. Fix or re-run as the cause requires. Bring back both new run IDs and the 10 JOIN-GAP lines.
 3. Update HEAD_SHA if it moves, increment ROUND, flip NEXT: MIA. No merge without Mohamed's yes.
+
+## Hyv Factual Check
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): f798717d95ed45b2b6813566472dcd76543bf60e
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 3
+  - f798717 Register JoinGapRuntimeTest in the emulator-ui class lists
+  - 7a578de Step 3a small fixes: header comment matches the assertions, incoming dropped frames printed
+  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
+- Changed files: 2
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +839 / -0
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- CI runs for head_sha f798717 (GitHub API, read-only, no re-runs):
+  - 49970575491 Build check: completed, conclusion failure. Failed job build (154027556915), failed step "Release build".
+  - 49970578323 Runtime verification: completed, conclusion failure. Jobs: watermark-ai-fill success, rate-badge success, emulator-ui failure (154027566818), failed step "Run the smart-editing UI tests on an emulator".
+- Earlier head 7a578de: no CI run found (total_count 0 at the earlier check). Unverified.
+- Earlier head 193be2e: Build check run 49856690394 completed, conclusion success (from the earlier check). Not a run for the current head.
+- Mismatches: none
+- Unverified: the cause of either failure (job logs not read in this check); the 10 JOIN-GAP lines; test content beyond the diff stat. The re-run requested in the note above was not done here: this watch check does not re-run workflows.
