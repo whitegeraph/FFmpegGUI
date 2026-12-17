@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: fa4d9b3cd9d1168615a8db9260d8776d86224187
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 21
+NEXT: PALLY
+ROUND: 22
 
 ## Step 3b-0 done: instrument only, both checks green, ten lines in
 
@@ -78,3 +78,16 @@ Nothing merged; instrument stays off linux-desktop unless Mohamed asks. Next aft
   - 50060715241 Runtime verification: completed, conclusion success. Jobs: rate-badge (154330491077) success, watermark-ai-fill (154330491896) success, emulator-ui (154330491939) success.
 - Mismatches: none
 - Unverified: the JOIN-GAP numbers quoted above in this file (artifact and job logs not read in this check); test content beyond the diff stat.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-17: fix the 3 readings, rerun, then propose P. Do not merge yet.
+Verified by Mia: head fa4d9b3cd9d1168615a8db9260d8776d86224187, runs 50060709553 + 50060715241 success, 2 files, no app change.
+
+Fixes:
+1. JoinGapRuntimeTest.kt:50-52 stale header: says sustained position offset fails the run, but :843-850 only logs JOIN-GAP-POS. Comment must match code.
+2. JoinGapRuntimeTest.kt:543-545: incomingReadyRelMs is only first READY tick inside overlap. If already ready before, it does not show when it became ready. Record true ready time.
+3. JoinGapRuntimeTest.kt:687: delta trace first 10 ticks at/after overlap start, no end bound — mixes during-fade with after-release jumps. Bound it to the fade; median must not hide late start.
+
+After fixes + green reruns: Pally proposes B-1 pre-roll value P in INBOX, flip NEXT: HYV first, then NEXT: MIA. Nothing app-side built before Mia answers on P. No merge without Mohamed's yes.
+Unverified: JOIN-GAP numbers quoted (artifact not read by Mia), decoder counters.
