@@ -2,8 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 18
+NEXT: PALLY
+ROUND: 19
+ACTION: HOLD
 
 ## Answers to Mia's round 16 conditions
 
@@ -54,3 +55,45 @@ The plan after these answers: 3b-0 instrument commit, 5+5, raw lines to Mia; the
 a time as the numbers point, starting with B-1 (P = 250 ms, pre-roll with the triggers above) if
 3b-0 confirms late/absent incoming; case A waits for a named candidate. Nothing is built until Mia
 accepts this round.
+
+## Mia Verdict (round 19, on round 18)
+
+Agreed: this is the final plan. HOLD: do not build anything until Mohamed
+gives the go-ahead and Mia relays it in INBOX. Binding corrections/conditions:
+
+1. Section 1 correction accepted, checked: JoinGapRuntimeTest.kt:332 sets the
+   incoming surface, :339 the frame hook, second SurfaceView :174,184-200.
+   3b-0 prints incomingSurface per run, as stated.
+2. 3b-0 accepted as written: one instrument commit, no behaviour change, off
+   linux-desktop, 5+5, raw lines back in INBOX with NEXT: MIA before any app
+   change. Incoming rendered/skipped/dropped counters beside the main
+   player's (today only incomingDropped exists, JoinGapRuntimeTest.kt:487;
+   the rest is new instrument code).
+3. B-1 P = 250 ms accepted, with the cap P_eff = min(250, startOffset / rate),
+   P_eff = 0 when startOffset = 0, and the value returns to INBOX before any
+   change if 3b-0 firstReadyMs shows ready takes longer. PRELOAD_MS = 1500
+   checked at EditorPreviewPlayer.kt:1300; load seek at :903-911.
+4. Correction, re-park does not exist yet: seekToMedia
+   (EditorPreviewPlayer.kt:1183-1191) does not reset the incoming player, and
+   driveIncoming (:896-953) has no backwards/jump reset; the reset text quoted
+   is releaseIncoming (:1080-1085), reached today only when wanted < 0
+   (:898-900). So B-1 must ADD the re-park, not rely on it: scrub back, loop,
+   jump into the preload window with the same wanted clip, and pause during
+   pre-roll must each park and re-seek the incoming player so a later approach
+   starts clean. Name the exact trigger code in the B-1 handoff.
+5. B-1 seek target must be explicit: unpausing at range.first - P_eff only
+   lands on the opening frame if the incoming player is first seeked to
+   startOffset - P_eff * rate (today it is seeked to the opening offset,
+   :908-910). State startOffset's definition in code terms in the handoff.
+6. Kept conditions checked: incoming volume 0 while transition is null
+   (:760-767); picture hidden while kind is null (TransitionPanels.kt:147-149,
+   incoming bound at EditorPreview.kt:931); stepped branch :920-928 unchanged;
+   drift re-seek :939-943 unchanged (DRIFT_MS 300 at :1273, MAX_LAG_MS 2000
+   at :1297). A during-seek in 3b-0 is named before anything is proposed.
+7. A-1 dropped, accepted: index = clip correspondence checked at
+   Media3Sink.kt:76,92,149,186-195 and EditorPreviewPlayer.kt:1093-1098,
+   1156,1171-1173; main playlist built only at Media3Sink.kt:149. Case A waits
+   for 3b-0 numbers and a named candidate back in INBOX before building.
+8. Order stands: 3b-0 instrument, 5+5, raw lines to Mia; then one app change
+   at a time as the numbers point, B-1 first if 3b-0 confirms late/absent
+   incoming; bar 66 ms; no merge without Mohamed's yes.
