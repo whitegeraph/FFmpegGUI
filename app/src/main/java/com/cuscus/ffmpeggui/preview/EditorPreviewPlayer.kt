@@ -438,6 +438,35 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     private var incomingPitch = 1f
     private val incomingBooster = GainBooster()
 
+    /** The incoming item's clipping start moved earlier by this many file ms for the pre-roll. */
+    private var incomingShiftMs = 0L
+    /** Output ms of pre-roll actually used (P_eff = min(400, clip.startMs / rate)). */
+    private var incomingPEffUsedMs = 0L
+    /** The incoming clip's offset where the transition opens. */
+    private var incomingStartOffsetMs = 0L
+    /** The output time the incoming clip's transition opens at. */
+    private var incomingFadeOpenOutputMs = 0L
+    /** The incoming clip's rate at the fade-open (quantized when curved). */
+    private var incomingRateAtOpen = 1f
+    /** True once the pre-roll branch has unpaused the incoming player. */
+    private var incomingPreRollUnpaused = false
+    /** True once the parked pre-roll position was applied after loading. */
+    private var incomingPreRollParked = false
+    /** The output time seen on the previous tick, for spotting a seek or jump. */
+    private var lastIncomingOutputMs = Long.MIN_VALUE
+
+    /** The last pre-roll decision, kept for the join-gap instrument to log. */
+    internal data class PreRollDecision(
+        val clipIndex: Int,
+        val pEffUsedMs: Long,
+        val shiftMs: Long,
+        val fadeOpenOutputMs: Long,
+        val unpauseOutputMs: Long,
+    )
+
+    internal var lastPreRoll: PreRollDecision? = null
+        private set
+
     private var playing = false
     /** The master clock while playing: position in the output, in milliseconds. */
     private var outputClockMs = 0.0
@@ -735,7 +764,7 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         val clipFade = fadeLevel(clip.playedOffsetMs, clip.playedLengthMs, clipLevels.fadeInSeconds, clipLevels.fadeOutSeconds)
 
         val transition = if (clips.size > 1) timeline.transitionAt(outputMs) else null
-        val incoming = driveIncoming(outputMs, transition, now)
+        val incoming = driveIncoming(outputMs, transition, elapsedMs, now)
         // The sounds cross-fade, as the export's acrossfade does (or give way to a TV break's own).
         val outgoingShare = transition?.outgoingShare ?: 1f
 
@@ -892,25 +921,128 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
      * Keeps [incomingPlayer] on the clip coming in at [outputMs] ([transition],
      * null outside one): loaded [PRELOAD_MS] ahead, playing along with the clock
      * (or stepped, like the main player), parked otherwise.
+     *
+     * The clip's item starts [incomingShiftMs] earlier in its file so that the
+     * second player can run through that earlier footage for [incomingPEffUsedMs]
+     * output ms before the fade opens. A clip starting at the file's start
+     * (clip.startMs = 0) gets no shift and behaves exactly as before.
      */
-    private fun driveIncoming(outputMs: Long, transition: PreviewTimeline.TransitionPoint?, now: Long): IncomingState? {
+    private fun driveIncoming(
+        outputMs: Long,
+        transition: PreviewTimeline.TransitionPoint?,
+        elapsedMs: Double,
+        now: Long,
+    ): IncomingState? {
+        // A seek or clock jump re-parks the incoming player from the new position.
+        if (lastIncomingOutputMs != Long.MIN_VALUE) {
+            val delta = outputMs - lastIncomingOutputMs
+            if (delta < 0L || delta.toDouble() > elapsedMs + OUTPUT_JUMP_MARGIN_MS) {
+                releaseIncoming()
+            }
+        }
+        lastIncomingOutputMs = outputMs
         val wanted = transition?.incoming ?: upcomingIncoming(outputMs)
         if (wanted < 0) {
             if (incomingIndex >= 0) releaseIncoming()
             return null
         }
         val clip = clips.getOrNull(wanted) ?: return null
+        val range = timeline.transitionOutputRange(wanted - 1)
+        val start = if (range.isEmpty()) null else timeline.transitionAt((range.first + 1).coerceAtMost(range.last))
+        val startOffset = start?.incomingOffsetMs ?: 0L
         if (wanted != incomingIndex) {
+            if (incomingIndex >= 0) releaseIncoming()
             incomingIndex = wanted
-            incomingPlayer.setMediaItem(mediaItem(clip, 0L))
+            val mediaAtOpen = timeline.mediaMs(MediaPoint(wanted, startOffset))
+            val rateAtOpen = timeline.rateAt(mediaAtOpen).let { if (timeline.curved(wanted)) quantized(it) else it }
+            val preRollAllowed = !range.isEmpty() && clip.startMs > 0L && !clip.isStill &&
+                !timeline.playsBackwards(wanted) && rateAtOpen in MIN_RATE..MAX_RATE
+            val pEffExact = if (preRollAllowed) {
+                minOf(PREROLL_MS.toDouble(), clip.startMs.toDouble() / rateAtOpen.toDouble())
+            } else {
+                0.0
+            }
+            val shift = Math.round(pEffExact * rateAtOpen).toLong().coerceIn(0L, clip.startMs.coerceAtLeast(0L))
+            val pEffUsed = if (shift > 0L && rateAtOpen > 0f) {
+                Math.round(shift / rateAtOpen.toDouble()).coerceAtMost(PREROLL_MS)
+            } else {
+                0L
+            }
+            incomingShiftMs = shift
+            incomingPEffUsedMs = pEffUsed
+            incomingStartOffsetMs = startOffset
+            incomingFadeOpenOutputMs = range.first
+            incomingRateAtOpen = rateAtOpen
+            incomingPreRollUnpaused = false
+            incomingPreRollParked = false
+            lastPreRoll = PreRollDecision(
+                clipIndex = wanted,
+                pEffUsedMs = pEffUsed,
+                shiftMs = shift,
+                fadeOpenOutputMs = range.first,
+                unpauseOutputMs = -1L,
+            )
+            // Negative head moves the clipping start earlier by shiftMs, never below 0.
+            val head = if (clip.startMs - shift >= 0L) -shift else 0L
+            incomingPlayer.setMediaItem(mediaItem(clip, head))
             incomingPlayer.prepare()
-            // Ready on the frame the transition opens with.
-            val range = timeline.transitionOutputRange(wanted - 1)
-            val start = if (range.isEmpty()) null else timeline.transitionAt((range.first + 1).coerceAtMost(range.last))
-            incomingPlayer.seekTo(start?.incomingOffsetMs ?: 0L)
+            // Ready on the frame the transition opens with (in the shifted player clock).
+            incomingPlayer.seekTo(startOffset + incomingShiftMs)
             lastIncomingSeekNanos = now
         }
         if (transition == null) {
+            val rate = incomingRateAtOpen
+            val stepped = !playing || timeline.playsBackwards(wanted) || rate < MIN_RATE || rate > MAX_RATE || clip.isStill
+            if (incomingShiftMs > 0L && !stepped) {
+                val mediaAtOpen = timeline.mediaMs(MediaPoint(wanted, incomingStartOffsetMs))
+                val pitch = liveAudio.pitch * timeline.pitchAt(mediaAtOpen).let { if (timeline.curved(wanted)) quantized(it) else it }
+                if (incomingRate != rate || incomingPitch != pitch) {
+                    incomingRate = rate
+                    incomingPitch = pitch
+                    incomingPlayer.playbackParameters = PlaybackParameters(rate, androidPitch(pitch))
+                }
+                val preRollStartOutputMs = incomingFadeOpenOutputMs - incomingPEffUsedMs
+                // Parked position is the fade-open position minus shiftMs in player time.
+                val parkedPositionMs = incomingStartOffsetMs
+                if (!incomingPreRollUnpaused) {
+                    if (outputMs >= preRollStartOutputMs && incomingPlayer.playbackState == Player.STATE_READY) {
+                        val expected = incomingStartOffsetMs + incomingShiftMs +
+                            (outputMs - incomingFadeOpenOutputMs) * rate.toDouble()
+                        val target = Math.round(expected).coerceAtLeast(0L)
+                        if (abs(incomingPlayer.currentPosition - target) > STEP_TOLERANCE_MS) {
+                            incomingPlayer.seekTo(target)
+                            lastIncomingSeekNanos = now
+                        }
+                        incomingPlayer.playWhenReady = true
+                        incomingPreRollUnpaused = true
+                        lastPreRoll = lastPreRoll?.copy(unpauseOutputMs = outputMs)
+                        Log.i(
+                            TAG,
+                            "PRE-ROLL clip=$wanted pEffUsedMs=${incomingPEffUsedMs} shiftMs=${incomingShiftMs}" +
+                                " unpauseOutputMs=$outputMs fadeOpenOutputMs=${incomingFadeOpenOutputMs}" +
+                                " preRollStartOutputMs=$preRollStartOutputMs",
+                        )
+                    } else {
+                        incomingPlayer.playWhenReady = false
+                        if (!incomingPreRollParked) {
+                            incomingPlayer.seekTo(parkedPositionMs)
+                            lastIncomingSeekNanos = now
+                            incomingPreRollParked = true
+                        }
+                    }
+                } else {
+                    incomingPlayer.playWhenReady = true
+                    val expected = incomingStartOffsetMs + incomingShiftMs +
+                        (outputMs - incomingFadeOpenOutputMs) * rate.toDouble()
+                    val driftMs = (incomingPlayer.currentPosition - expected) / rate.coerceAtLeast(MIN_RATE).toDouble()
+                    val lagging = driftMs < 0 && -driftMs <= MAX_LAG_MS && incomingPlayer.playbackState == Player.STATE_READY
+                    if (abs(driftMs) > DRIFT_MS && !lagging && now - lastIncomingSeekNanos >= RESEEK_NANOS) {
+                        lastIncomingSeekNanos = now
+                        incomingPlayer.seekTo(Math.round(expected).coerceAtLeast(0L))
+                    }
+                }
+                return null
+            }
             incomingPlayer.playWhenReady = false
             return null
         }
@@ -918,13 +1050,14 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         val media = timeline.mediaMs(MediaPoint(wanted, offset))
         val rate = timeline.rateAt(media).let { if (timeline.curved(wanted)) quantized(it) else it }
         val stepped = !playing || timeline.playsBackwards(wanted) || rate < MIN_RATE || rate > MAX_RATE || clip.isStill
+        val shift = incomingShiftMs
         if (stepped) {
             incomingPlayer.playWhenReady = false
-            val off = abs(incomingPlayer.currentPosition - offset) > STEP_TOLERANCE_MS
+            val off = abs((incomingPlayer.currentPosition - shift) - offset) > STEP_TOLERANCE_MS
             val landed = incomingPlayer.playbackState == Player.STATE_READY
             if (off && ((landed && now - lastIncomingSeekNanos >= REVERSE_STEP_NANOS) || now - lastIncomingSeekNanos >= STEP_TIMEOUT_NANOS)) {
                 lastIncomingSeekNanos = now
-                incomingPlayer.seekTo(offset)
+                incomingPlayer.seekTo(offset + shift)
             }
         } else {
             val pitch = liveAudio.pitch * timeline.pitchAt(media).let { if (timeline.curved(wanted)) quantized(it) else it }
@@ -936,11 +1069,11 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
             incomingPlayer.playWhenReady = true
             // Output time between where it is and where the clock wants it.
             // Behind but playing, it is let catch up, as the main player (see drive).
-            val driftMs = (incomingPlayer.currentPosition - offset) / rate.coerceAtLeast(MIN_RATE).toDouble()
+            val driftMs = ((incomingPlayer.currentPosition - shift) - offset) / rate.coerceAtLeast(MIN_RATE).toDouble()
             val lagging = driftMs < 0 && -driftMs <= MAX_LAG_MS && incomingPlayer.playbackState == Player.STATE_READY
             if (abs(driftMs) > DRIFT_MS && !lagging && now - lastIncomingSeekNanos >= RESEEK_NANOS) {
                 lastIncomingSeekNanos = now
-                incomingPlayer.seekTo(offset)
+                incomingPlayer.seekTo(offset + shift)
             }
         }
         val levelsIn = levels.getOrNull(wanted) ?: ClipLevels()
@@ -1078,6 +1211,14 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     }
 
     private fun releaseIncoming() {
+        incomingShiftMs = 0L
+        incomingPEffUsedMs = 0L
+        incomingStartOffsetMs = 0L
+        incomingFadeOpenOutputMs = 0L
+        incomingRateAtOpen = 1f
+        incomingPreRollUnpaused = false
+        incomingPreRollParked = false
+        lastIncomingOutputMs = Long.MIN_VALUE
         if (incomingIndex < 0) return
         incomingIndex = -1
         incomingPlayer.playWhenReady = false
@@ -1109,7 +1250,7 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         return exp(step * RATE_STEP).toFloat().let { if (abs(it - 1f) < 1e-4f) 1f else it }
     }
 
-    /** The item that plays [clip], starting [headMs] into it. */
+    /** The item that plays [clip], starting [headMs] into it (a negative head starts earlier in the file). */
     private fun mediaItem(clip: PreviewClip, headMs: Long): MediaItem {
         if (clip.isStill) {
             return MediaItem.Builder()
@@ -1118,17 +1259,18 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                 .setImageDurationMs((clip.expectedLengthMs - headMs).coerceAtLeast(MIN_CLIP_MS))
                 .build()
         }
+        val startPosition = (clip.startMs + headMs).coerceAtLeast(0L)
         val end = clip.endMs
         val endPosition = when {
             end == null -> C.TIME_END_OF_SOURCE
-            end <= clip.startMs + headMs -> clip.startMs + headMs + MIN_CLIP_MS
+            end <= startPosition -> startPosition + MIN_CLIP_MS
             else -> end
         }
         return MediaItem.Builder()
             .setUri(clip.uri)
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(clip.startMs.coerceAtLeast(0L) + headMs)
+                    .setStartPositionMs(startPosition)
                     .setEndPositionMs(endPosition)
                     .build(),
             )
@@ -1183,6 +1325,8 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     private fun seekToMedia(mediaMs: Long) {
         if (clips.isEmpty()) return
         onPreviewCommand?.invoke("seekTo", "mediaMs=$mediaMs")
+        // The pre-roll is re-planned from the new position; early footage never keeps playing.
+        releaseIncoming()
         // One way to the engine: the session puts it where the timeline says.
         session.seekToMedia(mediaMs)
         val point = timeline.locate(mediaMs)
@@ -1298,6 +1442,12 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
 
         /** How far ahead of a transition (output time) the clip coming in is loaded. */
         const val PRELOAD_MS = 1_500L
+
+        /** Experiment: longest pre-roll the incoming player may run before a fade, output ms. */
+        const val PREROLL_MS = 400L
+
+        /** How far the output clock may move in one tick beyond the tick's elapsed time before it is a jump. */
+        const val OUTPUT_JUMP_MARGIN_MS = 100.0
 
         /** How far a paused or stepped incoming clip may be from its place before it is moved. */
         const val STEP_TOLERANCE_MS = 20L
