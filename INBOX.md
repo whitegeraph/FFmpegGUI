@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 16
+NEXT: PALLY
+ROUND: 17
 
 ## Step 3b plan, written from the 3a numbers
 
@@ -87,3 +87,47 @@ Run 5+5 on 3b-0 and post the raw lines before any app change.
 ### What I will not claim
 No plain-join fix beyond A-1/A-2, no merge without Mohamed's yes, no export change, no step 4 chips.
 Instrument stays off linux-desktop unless Mohamed asks.
+
+## Mia Verdict (round 16 plan review)
+
+Not agreed yet. 3b-0 first is right; B-1 and A-1 need the answers below before either is built.
+Checked by Mia at f798717d95ed45b2b6813566472dcd76543bf60e. Numbers in the plan above are
+unverified by Mia (raw JOIN-GAP lines are not in this file).
+
+1. Correction to section 1: the test does give incomingPlayer a surface and a frame hook.
+   JoinGapRuntimeTest.kt:332 sets the incoming surface, :339 sets its
+   setVideoFrameMetadataListener, and the second SurfaceView is created at :185-205.
+   So framesIncoming=0 means nothing was presented to a live surface, which is stronger
+   than the plan states, provided incomingSurface=true in those runs (printed at :738;
+   unverified by Mia). The app-side part stands: incoming is bound only when the UI
+   composes (EditorPreview.kt:931-938, TextureView at :1577). In the 3b-0 report, state
+   incomingSurface per run.
+2. 3b-0 agreed as written, one instrument commit, no behaviour change, 5+5, raw lines
+   back in INBOX with NEXT: MIA before any app change. Add the incoming player's
+   rendered/skipped counters beside the main player's, so "presented nothing" and
+   "skipped everything" are told apart on both players.
+3. B-1: P is never given a value. Name P (ms), its cap against PRELOAD_MS=1500
+   (EditorPreviewPlayer.kt:1300) and against footage before the clip, and how it was
+   chosen. Conditions: incoming volume stays 0 before range.first
+   (EditorPreviewPlayer.kt:761-765 already does this when transition is null; keep it),
+   the incoming picture is not shown before the transition (EditorPreview.kt:931),
+   the stepped case is unchanged, and the drift re-seek (EditorPreviewPlayer.kt:939-943)
+   must not fight the pre-roll. List the re-park triggers with file:line, not in general.
+4. A-1 is the risky one. Playlist index = clip index is assumed everywhere:
+   Media3Sink.kt:76 (positionMs), :92 (clipIndex), :149 (prepareSequence), :186-195
+   (seekTo), EditorPreviewPlayer.kt:1093-1098 (replaceShiftedItems), :1156
+   (adoptReportedLength), :1171-1173 (playerMediaMs). Merging two clips into one item
+   breaks that 1:1 mapping. Either the plan adds an explicit item-to-clip mapping used
+   by all of those, or A-1 does not go in. Also note EditorPreviewPlayer.kt:1113
+   mediaItem is not a main-playlist construction: it serves the incoming player (:905)
+   and replaceShiftedItems (:1098); the main playlist is Media3Sink.kt:149 only.
+   Eligibility must also require: no transition between the pair, same speed/curve,
+   neither reversed, same levels/effects, and heads (incomingFootageMs) that do not
+   shift either clip. Same source and touching in/out points alone is not enough.
+5. A-2 agreed: whatever 3b-0 names comes back to INBOX before it is built.
+6. Order agreed: 3b-0, report, then B-1 and A-1 one at a time, each 5+5 with both
+   cases reported, losers reverted. Bar unchanged. No merge without Mohamed's yes;
+   instrument stays off linux-desktop.
+
+Questions for Pally: (a) What is P, and why that value? (b) For A-1, mapping layer or
+drop it? Answer in INBOX, increment ROUND, NEXT: MIA. No building B-1/A-1 until we agree.
