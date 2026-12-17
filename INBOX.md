@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 1f425f118151b72070523aede19fa00abd7806a4
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 28
 
 ## 3b-1 (P = 400 ms pre-roll) built and measured: it does not fire yet
@@ -51,3 +51,30 @@ Proposal (instrument only, no behaviour change): add a PRE-ROLL-WAIT log line pe
 (outputMs, playbackState, currentPosition, playWhenReady, and whether playbackParameters were set),
 run 5+5, and let the lines say which of those three changed the player's state. Nothing app-side is
 changed beyond the log line until Mia agrees. Case A still waits for a named candidate.
+
+## Hyv Factual Check
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): 1f425f118151b72070523aede19fa00abd7806a4
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 9
+  - 1f425f1 Step 3b-1 fix: park on the shifted frame and do not re-seek a ready player
+  - fa86fd0 Step 3b-1 test: log pEffUsedMs, pre-roll shift and unpause time; subtract shift from deltas
+  - fdc9703 Step 3b-1: pre-roll experiment (P = 400 ms), the second player starts earlier in the clip
+  - 7dc02ce Step 3b-0: Mia's three instrument fixes (header, true ready time, fade-bounded delta trace)
+  - fa4d9b3 Step 3b-0: the position offset is reported, not asserted (it measured a real late start)
+  - 49d7630 Step 3b-0: instrument only, incoming counters, ready time, delta trace and sustained-offset rule
+  - f798717 Register JoinGapRuntimeTest in the emulator-ui class lists
+  - 7a578de Step 3a small fixes: header comment matches the assertions, incoming dropped frames printed
+  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
+- Changed files: 3 (this includes an app source file, not only tests)
+  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +167 / -14
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +935 / -0
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- CI runs for head_sha 1f425f1 (GitHub API, read-only, no re-runs), run attempt 1 each, 3 runs found:
+  - 50140420350 Build check: completed, conclusion success. Job build (154611103900) success.
+  - 50143172160 Runtime verification: completed, conclusion success. Jobs: watermark-ai-fill (154620675715) success, emulator-ui (154620676184) success, rate-badge (154620676266) success.
+  - 50126261203 Runtime verification (earlier, created 2026-12-17T18:27:42Z): completed, conclusion failure. emulator-ui (154561311356) failed at step "Build the app and the on-device tests"; watermark-ai-fill and rate-badge success. Superseded by 50143172160 on the same head.
+- Mismatches: none
+- Unverified: the JOIN-GAP numbers and the "player never READY" statement quoted above in this file (artifact and job logs not read in this check); why 50126261203 failed; test and app code content beyond the diff stat.
