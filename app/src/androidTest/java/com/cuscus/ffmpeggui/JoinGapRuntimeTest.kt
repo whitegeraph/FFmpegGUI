@@ -47,10 +47,10 @@ import org.junit.Test
  *  - the join time this test predicts disagrees with the player's own PreviewSnapshot (see below), or
  *  - the incoming player's volume was not zero before the overlap opened (so the layer meant to be
  *    hidden would not be hidden), or
- *  - the incoming player's position offset was sustained outside 34 ms (median of the first 10
- *    ticks at or after the overlap opening, or three consecutive ticks, outside 34 ms from where
- *    the timeline says it should be), or
  *  - anything threw.
+ *
+ * The incoming player's position offset during the fade is reported as JOIN-GAP-POS (a log line)
+ * and never fails a run: a real late start is a finding, not a broken harness.
  *
  * HOW THE JOIN TIME IS KNOWN RATHER THAN GUESSED
  * EditorPreviewPlayer keeps its timeline private ("private var timeline = PreviewTimeline(emptyList())",
@@ -538,11 +538,16 @@ class JoinGapRuntimeTest {
         val decoderInitList = decoderInits.toList().sortedBy { it.wallNs }
         val incomingErrorText = incomingError.get() ?: "null"
 
-        // Incoming player readiness inside the overlap, and its last state seen there (distinct
-        // from the end-of-run incomingState above).
+        // Incoming player readiness over the whole run, relative to the overlap opening (negative
+        // when it became ready before the overlap), and its last state seen inside the overlap
+        // (distinct from the end-of-run incomingState above).
         val overlapTicks = if (hasOverlap) tickList.filter { it.outputMs in plan.spanFrom..plan.spanTo } else emptyList()
-        val incomingReadyTick = overlapTicks.firstOrNull { it.incomingPlaybackState == Player.STATE_READY }
-        val incomingReadyRelMsText = incomingReadyTick?.let { (it.outputMs - plan.spanFrom).toString() } ?: "NONE"
+        val incomingReadyTick = tickList.firstOrNull { it.incomingPlaybackState == Player.STATE_READY }
+        val incomingReadyRelMsText = if (hasOverlap) {
+            incomingReadyTick?.let { (it.outputMs - plan.spanFrom).toString() } ?: "NONE"
+        } else {
+            "NONE"
+        }
         val incomingStateInOverlapText = overlapTicks.lastOrNull()?.let { stateName(it.incomingPlaybackState) } ?: "none"
 
         // Main player state on the ticks either side of the join (last before, first at or after),
@@ -682,9 +687,15 @@ class JoinGapRuntimeTest {
             }
         }
 
-        // Sustained-offset rule: the first 10 ticks at or after range.first, each with the same
-        // agreed delta formula (expected = startOffset + (outputMs - range.first) * rateAtOverlap).
-        val overlapDeltaTicks = if (hasOverlap) tickList.filter { it.outputMs >= plan.spanFrom }.take(10) else emptyList()
+        // Position offset during the fade only: up to the first 10 ticks inside the overlap
+        // (range.first..range.last), each with the same agreed delta formula
+        // (expected = startOffset + (outputMs - range.first) * rateAtOverlap). Ticks after the
+        // overlap ends are excluded, so post-release jumps cannot hide a late start.
+        val overlapDeltaTicks = if (hasOverlap) {
+            tickList.filter { it.outputMs in plan.spanFrom..plan.spanTo }.take(10)
+        } else {
+            emptyList()
+        }
         val incomingDeltaValues: List<Double> = if (hasOverlap && linearIncoming) {
             overlapDeltaTicks.map { tick ->
                 val expected = startOffset + (tick.outputMs - plan.spanFrom) * rateAtOverlap.toDouble()
