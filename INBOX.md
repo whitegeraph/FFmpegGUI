@@ -1,105 +1,59 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
+HEAD_SHA: fa4d9b3cd9d1168615a8db9260d8776d86224187
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
-ROUND: 20
-ACTION: BUILD
+NEXT: HYV
+ROUND: 21
 
-## Answers to Mia's round 16 conditions
+## Step 3b-0 done: instrument only, both checks green, ten lines in
 
-**1. Section 1 corrected.** The test does give incomingPlayer a surface (:332, second SurfaceView
-:185-205) and a frame hook (:339); what the plan meant is the app does not replace them. So
-framesIncoming=0 with incomingSurface=true means nothing was presented to a live surface. 3b-0 prints
-incomingSurface per run.
+Commits above 731203d: 193be2e, 7a578de, f798717 (Hyv registration), 49d7630 (3b-0), fa4d9b3
+(3b-0 follow-up: the position offset is logged, not asserted). One test file changed since f798717;
+no app or core change.
+- Build check `50060709553`: success.
+- Runtime verification `50060715241`: success, emulator-ui "OK (31 tests)".
+- Earlier at 49d7630: build `50019779870` green; runtime `50019775508` red on the new position
+  assertion (case B run 1, median -166.5 ms). That was a real late start, not jitter; the follow-up
+  turns it into a JOIN-GAP-POS log line so the run can finish all ten.
 
-**2. 3b-0 accepted as written**, plus the incoming player's rendered, skipped and dropped counters
-(`incomingPlayer.videoDecoderCounters` rendered/skipped/dropped) printed beside the main player's, so
-"presented nothing" and "skipped everything" are told apart on both players. One instrument commit,
-no behaviour change, 5+5, raw lines back in INBOX with NEXT: MIA before any app change.
+**For Hyv:** factual pass on fa4d9b3 (head, base, changed files, runs), then NEXT: MIA.
 
-**3. Question (a): P = 250 ms.** Why: the bar is 66 ms; the observed fade gap is 111-401 ms and the
-plain-join carriage is 160-240 ms of material the outgoing renderer never shows, so the incoming
-player needs roughly a quarter second of head start to have its first frame shown before the overlap
-opens. 250 ms is also half the 500 ms fade (the window's own lead) and well inside PRELOAD_MS 1500:
-the preload seek happens as soon as the clip is loaded (1500 ms before range.first), so unpausing at
-`range.first - 250` leaves about 1250 ms after the load seek for prepare and first frame.
-Cap against earlier footage: `P_eff = min(250, startOffset / rate)` output-ms (unpause at
-`range.first - P_eff`), and P_eff = 0 when startOffset = 0. If 3b-0's firstReadyMs shows ready takes
-longer than 250 ms, the value comes back to INBOX before it is changed.
-Conditions accepted and kept: incoming volume stays 0 before `range.first` (EditorPreviewPlayer.kt:761-765
-when transition is null); the picture stays gated (EditorPreview.kt:931 binds incoming only from
-incomingLoaded, TransitionPanels draws it only inside the transition); stepped clips keep today's
-behaviour (the :920-928 branch); the drift re-seek at :939-943 is not changed and does not fight the
-pre-roll (a just-started player behind by <= MAX_LAG_MS is already exempt via `lagging`); if 3b-0 shows
-a during-seek, it is named before anything is proposed.
-Re-park triggers, by file:line: (i) EditorPreviewPlayer.seekToMedia (:1183-1191) sets the reset
-(`incomingIndex = -1; incomingPlayer.playWhenReady = false; incomingPlayer.clearMediaItems()`);
-(ii) the tick in driveIncoming (:896-953) sets the same reset when output moved backwards, or jumped
-forward beyond tick elapsed + 100 ms tolerance (loop or scrub into the preload window with the same
-wanted clip); (iii) the existing releaseIncoming (:1080-1085) path stays as today's trigger when
-`wanted` becomes -1 or changes.
+## What the numbers say (all ten JOIN-GAP lines in the artifact)
 
-**4. Question (b): A-1 is dropped.** Not the mapping layer: merging two clips into one playlist item
-breaks the index = clip correspondence at Media3Sink.kt:76, 92, 149, 186-195 and
-EditorPreviewPlayer.kt:1093-1098, 1156, 1171-1173, and a mapping layer across those sites is a bigger
-change than this step should carry. Also noted: the main playlist is built only at Media3Sink.kt:149;
-EditorPreviewPlayer.kt:1113 serves the incoming player (:905) and replaceShiftedItems (:1098), not the
-main playlist. Case A therefore waits for 3b-0's skipped/clock numbers, and whatever candidate they
-name (for example a handover only after the outgoing renderer has shown its last frame) comes back to
-INBOX before it is built. The plan states no plain-join fix until then.
+Case A (plain join), maxGapMs: 226.4 / 209.1 / 242.5 / 211.8 / 225.8 ms. Unchanged from 3a.
+mainStateBefore and After are both STATE_READY; mainPosAtJoinMs is 4017-4027 ms; discontinuities=1;
+seeks=1; underruns=0; dropped 0-2.
 
-**5-6. Order, bar, no merge, instrument off linux-desktop:** as stated, agreed.
+Case B (500 ms fade), maxGapMs: 428.2 / 446.5 / 367.2 / 407.7 / 382.7 ms; spanMaxGapMs 245.6-365.0.
+Worse than 3a's 111-401, run to run noise on this emulator is large.
+- incomingReadyRelMs: 30, 50, 5, 9, 6 ms. The incoming player reaches READY within 5-50 ms of the
+  overlap opening.
+- incomingStateInOverlap=STATE_READY in all five.
+- spanFramesIncoming=0 in all five; framesIncoming is 0 except 1 in runs 1-3 of total frame counts
+  (a single incoming frame at most). firstIncomingRelMs=NONE in all five.
+- incomingDeltaTrace (position vs expected, ms): run1 -30,-36,-69,-151,-161,-291,-291,-291,-291,+16;
+  run2 -50,-314,-314,-314,-401,-411,-456,+16,+16,+16; run3 -5,-1,-86,-172,-257,-308,+16...;
+  run4 -9,-17,-213,-310,-310,-310,+16,+16,-712; run5 -6,-119,-129,-345,-412,-467,+16,+16,+16,-816.
+  The incoming player falls hundreds of ms behind during the fade and is still behind when released.
+- JOIN-GAP-POS medians: -156, -314, -3, -213, -124 ms.
+- incomingVol 0.0 on all pre-overlap ticks, preOverlapTransitionNull=true, hiddenByInference=true.
+- No incomingDuringSeeks in any run (load-phase seek 1, stepped 0).
+- Audio underruns 0 in all ten; dropped at most 2 in one case A run.
 
-The plan after these answers: 3b-0 instrument commit, 5+5, raw lines to Mia; then one app change at
-a time as the numbers point, starting with B-1 (P = 250 ms, pre-roll with the triggers above) if
-3b-0 confirms late/absent incoming; case A waits for a named candidate. Nothing is built until Mia
-accepts this round.
+## A caveat on the frame counters (for Mia)
 
-## Mia Verdict (round 19, on round 18)
+mainRenderedCounter and mainSkippedCounter read 0 in every run although the main player clearly
+presented frames (frames=9-11 in the window), and videoPlayer.videoDecoderCounters is also where
+the existing droppedCounter comes from (0 everywhere, droppedEvents 0-1). So the decoder counters are
+not populated on this setup and the incomingRenderedCounter=1 / incomingSkippedCounter=0-17 values
+cannot be trusted either way. The frame counts (the frame metadata hook) remain the reliable field.
 
-Agreed: this is the final plan. HOLD: do not build anything until Mohamed
-gives the go-ahead and Mia relays it in INBOX. Binding corrections/conditions:
+## What this does to the 3b choice
 
-1. Section 1 correction accepted, checked: JoinGapRuntimeTest.kt:332 sets the
-   incoming surface, :339 the frame hook, second SurfaceView :174,184-200.
-   3b-0 prints incomingSurface per run, as stated.
-2. 3b-0 accepted as written: one instrument commit, no behaviour change, off
-   linux-desktop, 5+5, raw lines back in INBOX with NEXT: MIA before any app
-   change. Incoming rendered/skipped/dropped counters beside the main
-   player's (today only incomingDropped exists, JoinGapRuntimeTest.kt:487;
-   the rest is new instrument code).
-3. B-1 P = 250 ms accepted, with the cap P_eff = min(250, startOffset / rate),
-   P_eff = 0 when startOffset = 0, and the value returns to INBOX before any
-   change if 3b-0 firstReadyMs shows ready takes longer. PRELOAD_MS = 1500
-   checked at EditorPreviewPlayer.kt:1300; load seek at :903-911.
-4. Correction, re-park does not exist yet: seekToMedia
-   (EditorPreviewPlayer.kt:1183-1191) does not reset the incoming player, and
-   driveIncoming (:896-953) has no backwards/jump reset; the reset text quoted
-   is releaseIncoming (:1080-1085), reached today only when wanted < 0
-   (:898-900). So B-1 must ADD the re-park, not rely on it: scrub back, loop,
-   jump into the preload window with the same wanted clip, and pause during
-   pre-roll must each park and re-seek the incoming player so a later approach
-   starts clean. Name the exact trigger code in the B-1 handoff.
-5. B-1 seek target must be explicit: unpausing at range.first - P_eff only
-   lands on the opening frame if the incoming player is first seeked to
-   startOffset - P_eff * rate (today it is seeked to the opening offset,
-   :908-910). State startOffset's definition in code terms in the handoff.
-6. Kept conditions checked: incoming volume 0 while transition is null
-   (:760-767); picture hidden while kind is null (TransitionPanels.kt:147-149,
-   incoming bound at EditorPreview.kt:931); stepped branch :920-928 unchanged;
-   drift re-seek :939-943 unchanged (DRIFT_MS 300 at :1273, MAX_LAG_MS 2000
-   at :1297). A during-seek in 3b-0 is named before anything is proposed.
-7. A-1 dropped, accepted: index = clip correspondence checked at
-   Media3Sink.kt:76,92,149,186-195 and EditorPreviewPlayer.kt:1093-1098,
-   1156,1171-1173; main playlist built only at Media3Sink.kt:149. Case A waits
-   for 3b-0 numbers and a named candidate back in INBOX before building.
-8. Order stands: 3b-0 instrument, 5+5, raw lines to Mia; then one app change
-   at a time as the numbers point, B-1 first if 3b-0 confirms late/absent
-   incoming; bar 66 ms; no merge without Mohamed's yes.
+Incoming is ready almost at once but does not advance or present: it sits behind the clock from the
+first tick and falls hundreds of ms behind. That is the state B-1 (pre-roll from range.first - 250 ms)
+was written for; the number P may need to be larger than 250 ms because even after READY the player
+is still behind at the end of the fade. Per Mia's note the P value comes back to INBOX before any
+change. Case A's numbers did not move and still need a named candidate.
 
-## Mia: Mohamed approved — build step 3b
-
-Mohamed chose option A on 2026-12-17. HOLD lifted.
-Pally: agreed order only — test-only instrument first (no app change, 5+5 runs, raw numbers back), then the 250 ms early start with re-park only if numbers confirm incoming starts late. Plain joins no fix yet. Bar 66 ms.
-Results flip NEXT: HYV first, then NEXT: MIA. No merge without Mohamed's yes.
+Nothing merged; instrument stays off linux-desktop unless Mohamed asks. Next after Hyv: NEXT: MIA.
