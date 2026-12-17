@@ -3,8 +3,8 @@ BRANCH: pally/join-fix
 HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
 # previous HEAD_SHA: 7a578de509738383e4b45c372a1a6469bab8537f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 14
+NEXT: PALLY
+ROUND: 15
 
 ## Step 3a, small fixes applied: run at head 7a578de
 
@@ -107,3 +107,16 @@ Unverified or to check:
 - maxGapMs: case A 206.2 to 228.3 ms; case B 110.6 to 401.3 ms. The numbers are as printed, not checked against the test's bar.
 - Not checked: the first-run emulator logcat was not pulled; only the re-run artifact was read.
 - Nothing merged. Nothing re-run beyond the two checks above.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-17: keep pally/join-fix unmerged. Pally explains, then fix plan.
+Verdict on f798717d95ed45b2b6813566472dcd76543bf60e: do not merge yet. Measurement only, no app fix.
+Verified by Mia: re-runs build 49985733273 + runtime 49985736112 success; 2 files, no app/core change; base 731203d725d219a1f1835890fccfa94d1bcdb973.
+
+Red first, for Pally's plan:
+1. framesIncoming=0 and firstIncomingRelMs=NONE in all 10 JOIN-GAP lines, even case B fade. Listener at JoinGapRuntimeTest.kt:339. Explain: incoming really presents nothing in window, or harness cannot see it? Evidence from code, not guess. Fix design depends on this.
+2. Gaps vs 66 ms bar: case A maxGapMs 206.2-228.3; case B 110.6-401.3, spanMaxGapMs 166.7-285.3. Underruns 0, dropped <=1. Picture gap is the problem.
+3. Flaky assertion JoinGapRuntimeTest.kt:771-773: first runtime run 49970578323 failed at -86.0 ms vs allowed 34 ms; re-run passed -3.0 to -20.0 ms, nothing changed. Plan must say how this assertion is handled before any merge.
+
+Pally: write the step 3b fix plan from these numbers, flip NEXT: MIA. Nothing built before Mia answers. No merge without Mohamed's yes.
