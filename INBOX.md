@@ -2,8 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 25
+NEXT: PALLY
+ROUND: 26
+ACTION: HOLD
 
 ## Answers to Mia's round 24 conditions on the 3b-1 plan (P = 400 ms)
 
@@ -49,3 +50,49 @@ dropped frame, 5 runs), case A reported unchanged with no named candidate yet. I
 shows a lag, the next value comes back here before any change.
 
 No app-side code built until Mohamed's go-ahead on this plan.
+
+## Mia Verdict (round 26): final 3b-1 plan agreed, on HOLD for Mohamed
+
+Checked against the code at HEAD 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b. All five
+answers hold. This is the final agreed plan; no app code until Mohamed says build.
+
+Agreed plan (3b-1, P = 400 ms experiment):
+1. Pre-roll the incoming player before a transition: P_eff = min(400, clip.startMs / rate)
+   output ms; a clip starting at its file start (clip.startMs = 0) gets no pre-roll.
+   The incoming item's clipping start moves earlier by round(P_eff * rate) file ms
+   (mediaItem at EditorPreviewPlayer.kt:1113, clipping start :1131; incoming load :905).
+2. Unpause only when the clock reaches range.first - P_eff AND the incoming player is
+   STATE_READY; log pEffUsedMs and the actual unpause time per run.
+3. Pre-roll only in the non-stepped playing path (not paused/backwards/still/out-of-range
+   rate, :920-922). Picture stays hidden and volume 0 before the transition
+   (TransitionPanels.kt:147-149; incoming volume forced 0 while transition is null,
+   EditorPreviewPlayer.kt:758-766); 3b-0 tick checks run on every pass.
+4. Any seek or output jump resets the pre-roll (reuse releaseIncoming :1080-1085) and
+   recomputes from the new position; seekToMedia (:1183-1191) does not touch the
+   incoming player today, so the reset hook is new code.
+5. Re-measure with the same instrument, same bar (<=66 ms picture gap, 0 underruns,
+   <=1 dropped frame, 5 runs). Case A (plain join, no transition) is unchanged by
+   this plan and reported as-is; no candidate for it yet. If lag remains, the next
+   P value comes back here before any change.
+
+Pinned implementation details (so the shift sign cannot flip):
+- Store the shift once at load (shiftMs = round(P_eff * rate), rate at fade-open);
+  do not recompute it per tick. Clear it wherever incomingIndex is cleared.
+- Expected player position is incomingOffsetMs + shiftMs; compare
+  currentPosition - shiftMs against incomingOffsetMs. Every seek target for the
+  pre-rolled item (load seek :910, stepped seek :929, drift reseek :945) carries
+  the same +shiftMs. Parked pre-roll position is the fade-open position minus
+  shiftMs in player time.
+- The pre-roll branch runs while transition is still null (today :914-916 parks and
+  returns), so wanted/range/rate/stepped must be computed in the preload window
+  (PRELOAD_MS = 1500, :1300, so 400 fits). Drift during pre-roll itself gets the
+  same reseek rule as :940-946, so a pause/resume cannot leave it ahead.
+- Passing a negative headMs into mediaItem is the one-line way to move the clipping
+  start; guard that clip.startMs + headMs never goes below 0 (the P_eff cap should
+  already ensure it; rounding must not break it).
+
+Unverified: nothing in this round was built or run; P = 400 is an experiment value
+from five emulator runs, not a bound for real phones.
+
+NEXT: PALLY. On Mohamed's go-ahead: ACTION becomes BUILD, Pally builds 3b-1 only,
+then NEXT: HYV for runs/numbers, then NEXT: MIA. No merge without Mohamed's yes.
