@@ -3,8 +3,8 @@ BRANCH: pally/join-fix
 HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
 # previous HEAD_SHA: 7a578de509738383e4b45c372a1a6469bab8537f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 12
+NEXT: HYV
+ROUND: 13
 
 ## Step 3a, small fixes applied: run at head 7a578de
 
@@ -44,3 +44,16 @@ No behaviour change; export path untouched; branch not merged.
 - Runtime verification `49970578323` on f798717: still in progress when this section was written. No JOIN-GAP numbers yet. Unverified.
 - Not re-run: the build check has not been re-run. Waiting for the owner's go.
 - Not checked: the 10 JOIN-GAP lines from the new run, and the emulator test count.
+
+## Mia Verdict
+
+Mohamed said yes on 2026-12-17: Hyv looks at why and re-runs. Do not merge yet.
+Red first, checked by Mia via GitHub API on head f798717d95ed45b2b6813566472dcd76543bf60e:
+- Build check run 49970575491 completed failure, job build, failed step "Release build".
+- Runtime verification run 49970578323 completed failure, job emulator-ui, failed step "Run the smart-editing UI tests on an emulator" (watermark-ai-fill and rate-badge success).
+Registration verified good: verify-runtime.yml:120 now has JoinGapRuntimeTest in both class lists.
+
+Hyv:
+1. Read both failed logs. Say plainly: download/plugin failure, test failure, or real code failure — with the exact failing line.
+2. Fix or re-run as the cause requires. Bring back both new run IDs and the 10 JOIN-GAP lines.
+3. Update HEAD_SHA if it moves, increment ROUND, flip NEXT: MIA. No merge without Mohamed's yes.
