@@ -1002,8 +1002,8 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                     incomingPlayer.playbackParameters = PlaybackParameters(rate, androidPitch(pitch))
                 }
                 val preRollStartOutputMs = incomingFadeOpenOutputMs - incomingPEffUsedMs
-                // Parked position is the fade-open position minus shiftMs in player time.
-                val parkedPositionMs = incomingStartOffsetMs
+                // Parked position is the fade-open position in the shifted player clock.
+                val parkedPositionMs = incomingStartOffsetMs + incomingShiftMs
                 if (!incomingPreRollUnpaused) {
                     if (outputMs >= preRollStartOutputMs && incomingPlayer.playbackState == Player.STATE_READY) {
                         val expected = incomingStartOffsetMs + incomingShiftMs +
@@ -1025,8 +1025,11 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                     } else {
                         incomingPlayer.playWhenReady = false
                         if (!incomingPreRollParked) {
-                            incomingPlayer.seekTo(parkedPositionMs)
-                            lastIncomingSeekNanos = now
+                            // The load seek already put it on the parked frame; only move it if it drifted.
+                            if (abs(incomingPlayer.currentPosition - parkedPositionMs) > STEP_TOLERANCE_MS) {
+                                incomingPlayer.seekTo(parkedPositionMs)
+                                lastIncomingSeekNanos = now
+                            }
                             incomingPreRollParked = true
                         }
                     }
