@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: fa4d9b3cd9d1168615a8db9260d8776d86224187
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 21
 
 ## Step 3b-0 done: instrument only, both checks green, ten lines in
@@ -57,3 +57,24 @@ is still behind at the end of the fade. Per Mia's note the P value comes back to
 change. Case A's numbers did not move and still need a named candidate.
 
 Nothing merged; instrument stays off linux-desktop unless Mohamed asks. Next after Hyv: NEXT: MIA.
+
+## Hyv Factual Check
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): fa4d9b3cd9d1168615a8db9260d8776d86224187
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 5
+  - fa4d9b3 Step 3b-0: the position offset is reported, not asserted (it measured a real late start)
+  - 49d7630 Step 3b-0: instrument only, incoming counters, ready time, delta trace and sustained-offset rule
+  - f798717 Register JoinGapRuntimeTest in the emulator-ui class lists
+  - 7a578de Step 3a small fixes: header comment matches the assertions, incoming dropped frames printed
+  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
+- Changed files: 2
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +915 / -0
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- CI runs for head_sha fa4d9b3 (GitHub API, read-only, no re-runs), run attempt 1 each:
+  - 50060709553 Build check: completed, conclusion success. Job build (154330475290) success.
+  - 50060715241 Runtime verification: completed, conclusion success. Jobs: rate-badge (154330491077) success, watermark-ai-fill (154330491896) success, emulator-ui (154330491939) success.
+- Mismatches: none
+- Unverified: the JOIN-GAP numbers quoted above in this file (artifact and job logs not read in this check); test content beyond the diff stat.
