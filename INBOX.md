@@ -1,6 +1,7 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 7a578de509738383e4b45c372a1a6469bab8537f
+HEAD_SHA: f798717d95ed45b2b6813566472dcd76543bf60e
+# previous HEAD_SHA: 7a578de509738383e4b45c372a1a6469bab8537f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 NEXT: MIA
 ROUND: 12
@@ -35,3 +36,11 @@ No behaviour change; export path untouched; branch not merged.
 - Earlier head 193be2e: Build check run 49856690394 completed, conclusion success (read-only check). Not a run for the current head.
 - Mismatches: none
 - Unverified: any CI run for 7a578de; Runtime verification run for either head; job logs; test content beyond the diff stat.
+
+## Hyv Run Results (step 3a, registration at f798717)
+
+- Registration: one line in .github/workflows/verify-runtime.yml changed (emulator-ui class lists, both routes): `ClipOfferRuntimeTest,com.cuscus.ffmpeggui.JoinGapRuntimeTest`. Commit f798717 by hyv-bot on top of 7a578de. Pushed to pally/join-fix with no force. Nothing else changed on the branch.
+- Build check `49970575491` on f798717: FAILED in the Release build step, at `:media:extractReleaseAnnotations`. The app code compiled before that point. The error is dependency resolution: groovy 3.0.22, kotlin-stdlib 2.2.10, kotlin-reflect 2.2.10 and httpclient 4.5.6 were reported as not found. This looks like a package-server outage, not the test change; not verified beyond the log. Earlier build check on 193be2e, `49856690394`, was green.
+- Runtime verification `49970578323` on f798717: still in progress when this section was written. No JOIN-GAP numbers yet. Unverified.
+- Not re-run: the build check has not been re-run. Waiting for the owner's go.
+- Not checked: the 10 JOIN-GAP lines from the new run, and the emulator test count.
