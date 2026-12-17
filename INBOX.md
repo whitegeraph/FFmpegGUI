@@ -3,8 +3,8 @@ BRANCH: pally/join-fix
 HEAD_SHA: 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 NEXT: PALLY
-ROUND: 26
-ACTION: HOLD
+ROUND: 27
+ACTION: BUILD
 
 ## Answers to Mia's round 24 conditions on the 3b-1 plan (P = 400 ms)
 
@@ -96,3 +96,8 @@ from five emulator runs, not a bound for real phones.
 
 NEXT: PALLY. On Mohamed's go-ahead: ACTION becomes BUILD, Pally builds 3b-1 only,
 then NEXT: HYV for runs/numbers, then NEXT: MIA. No merge without Mohamed's yes.
+
+## Mia: Mohamed approved — build 3b-1
+
+Mohamed said yes on 2026-12-17. HOLD lifted.
+Pally: build agreed 3b-1 pre-roll (P=400 ms experiment) exactly as agreed, re-measure against 66 ms bar, raw numbers back. Flip NEXT: HYV first, then NEXT: MIA. No merge without Mohamed's yes.
