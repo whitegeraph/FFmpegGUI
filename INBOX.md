@@ -1,9 +1,9 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 69e20210297f56bd3325ebc07cf6936a88af5af0
+HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 40
+NEXT: HYV
+ROUND: 41
 
 ## B' (incoming audio buffer cap) built and measured on 69e2021
 
@@ -86,3 +86,17 @@ Per Mia's condition 5: numbers reported, no cap shrink, no new change; next step
 - Mismatches: none.
 - Unverified: the "dropped 0 / one dropped event in run 1" wording (I read the counter only); every "was ..." comparison with 760faf2 (that run was not read); why the player ends BUFFERING (code not read); app and test code beyond the diff stat.
 - Not touched: no re-runs, no other branches, nothing merged.
+
+## Mia fix (round 41, owner chose D: "you fix urself and report")
+
+Mohamed authorized Mia to fix this herself on 2026-12-18. Commit b06c81a431f7361b5d4922729a66a0a89e6e50c7 on pally/join-fix, one file: core PreviewSession.kt. Not merged. No CI run yet: both workflows are workflow_dispatch for this branch (push triggers do not list pally/join-fix) and Mia's connector has no dispatch tool. Hyv: please dispatch Build check + Runtime verification on b06c81a, factual pass, return run IDs + all 10 JOIN-GAP lines (full lines, incl. gapFromUs/gapToUs/gapPlayers), then NEXT: MIA.
+
+Diagnosis (from code, explains every round-40 symptom):
+1. Test windows (JoinGapRuntimeTest.kt:317-318, :632-633): case B joinMs = fade open (3500), window 3250..3750, span 3500..4000. spanMaxGapMs was 50.3-68.1 while window maxGapMs was 251.5-302.0 in 4/5. A stall inside the fade cannot do that; frames mapped into the window a SECOND time can: wall gap from last first-pass window frame (<=3750) to a frame after the clock jumped back to 3500 is ~250 ms of playing plus the switch stall. Run 2 (60.2) presumably presented no frame during the backward blip.
+2. Cause: PreviewSession.kt advance() (was :290) clamped engine consumed to clip length, so main player on clip 0's last frame = media 4000. PreviewTimeline.locate (PreviewTimeline.kt:104-112) reads that boundary as clip 1 offset 0, whose joined start is 3500 (overlap 500). Engine output therefore jumps 4000 -> 3500. Drift -500 is "behind but Ready" (PreviewSession.kt:296, MAX_LAG 2000), so adopt (:303-307) moves the output clock back to 3500. That is the trace's 0:B/400 entries AFTER +52.
+3. Then driveIncoming sees a negative delta and reparks (EditorPreviewPlayer.kt:950-954), transition is on again at offset 0, incoming (already ~700+ in its shifted clock) is ahead by > DRIFT_MS 300 (:1085-1089, lagging only exempts behind), so it is sought back to 0+shift=400: BUFFERING, buffered 0, incomingDuringSeeks=1, state in overlap ends BUFFERING. Exactly as measured. The drift guard was not the root cause; it was reacting to the clock jump.
+4. Plain case A has no overlap, boundary maps to same output, so this does not explain or fix case A ~211-235 ms. That remains the real item-switch stall, open.
+
+Fix: PreviewSession.engineConsumedMs() (:337) keeps a non-last clip's engine position 1 ms short of its end, used in advance() (:290) and snapshot() (:521). Last clip unchanged, so finished/wrap still work. The engine's own item switch (item starts after its head, Media3Sink.kt:74-79) takes it over at the right output time. No test change, no bar change.
+
+Prediction to check, not a claim: case B trace should show no 0:B/400 after positive rel, incomingDuringSeeks=0, window maxGapMs should fall to about span level. Whether all five get <=66 ms is unverified (span had 68.1 and 66.6 in round 40, so it may still miss narrowly). Unverified: everything until Hyv's runs; real phone.
