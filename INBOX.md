@@ -1,95 +1,65 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 1f425f118151b72070523aede19fa00abd7806a4
+HEAD_SHA: 2218afea967ac3113e9d8b823d2103a954772600
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
-ROUND: 29
+NEXT: HYV
+ROUND: 30
 
-## 3b-1 (P = 400 ms pre-roll) built and measured: it does not fire yet
+## Round 29 fixes built and measured on 2218afe
 
-Commits above 731203d: 193be2e, 7a578de, f798717, 49d7630, fa4d9b3, 7dc02ce (3b-0),
-fa86fd0 (3b-1: pre-roll in EditorPreviewPlayer + instrument fields), 1f425f1 (3b-1 fix).
-- Build check `50140420350`: success on 1f425f1.
-- Runtime verification `50143172160`: success, emulator-ui "OK (31 tests)".
-- Earlier on fa86fd0: build `50120887961` green; runtime `50120893154` succeeded but the pre-roll
-  unpause never fired (parked frame was wrong: re-seeked the player off it into buffering).
-- An earlier runtime run on 1f425f1, `50126261203`, failed before any test because no build check
-  existed for that head (the emulator job's own Gradle fallback could not fetch a plugin); not a test
-  result.
+Commits above 731203d: 193be2e, 7a578de, f798717, 49d7630, fa4d9b3, 7dc02ce, fa86fd0,
+fdc9703, 1f425f1, 3dea939 (player: Mia round 29 fixes), 2218afe (test: per-tick pre-roll trace,
+stale line refs).
+- Build check `50218014775`: success.
+- Runtime verification `50218017771`: success, emulator-ui "OK (31 tests)".
 
-**For Hyv:** factual pass on 1f425f1 (head, base, changed files, runs), then NEXT: MIA.
+**For Hyv:** factual pass on 2218afe (head, base, changed files, runs), then NEXT: MIA.
+Note the commit list correction Mia asked for: fdc9703 is the 3b-1 player commit above fa86fd0.
 
-## Numbers on 1f425f1 (all ten JOIN-GAP lines present)
+## Numbers
 
-Case A (plain join), maxGapMs: 220.5 / 217.4 / 235.1 / 230.3 / 232.8. Unchanged; pEffUsedMs=0,
-preRollShiftMs=0.
-Case B (500 ms fade), maxGapMs: 125.3 / 350.1 / 101.7 / 138.5 / 262.6 (bar 66 ms, missed);
-spanMaxGapMs 224.2 / 276.2 / 227.7 / 138.5 / 228.7.
-- pEffUsedMs=400, preRollShiftMs=400 in all five: the shifted item is loaded and seeked as planned.
-- preRollUnpauseRelMs=none and preRollUnpauseOutputMs=none in all five: the unpause never fired.
-- incomingStateInOverlap=STATE_BUFFERING in all five (end of run STATE_ENDED).
-- incomingReadyRelMs (first READY tick anywhere in the run, relative to fade open):
-  NONE / +283 / NONE / +242 / NONE. In three runs the player never became READY at all; in two
-  only after the fade had already opened. During the pre-roll window it was BUFFERING every tick.
-- incomingDuringSeeks: 3 / 2 / 3 / 4 / 4 (the drift guard re-seeking a buffering player inside the fade).
-  incomingLoadPhaseSeeks: 2 / 1 / 3 / 1 / 2.
-- firstPosAtOverlapOpen (player position minus shift, ms): -89 / 1 / 1 / 1 / -34.
-- firstIncomingRelMs: NONE / 232 / 376 / 170 / NONE; framesIncoming: 1 / 1 / 0 / 1 / 1.
-- JOIN-GAP-POS medians: -290.0 / -119.0 / -112.0 / -191.0 / -298.5 ms.
-- incomingVol 0.0, hiddenByInference=true, underruns 0 in all ten.
+Case A (plain join), maxGapMs: 205.2 / 223.2 / 220.1 / 219.2 / 236.1. Unchanged.
+Case B (500 ms fade), maxGapMs: 289.7 / 275.9 / 246.8 / 259.3 / 272.6 (bar 66 ms, missed);
+spanMaxGapMs 55.4 / 54.5 / 73.1 / 53.0 / 55.3.
+- incomingStateInOverlap=STATE_READY in all five; incomingDuringSeeks=0 in all five (was 2-4).
+- incomingReadyRelMs: -759 / -880 / -723 / -790 / -726. The player is READY in the pre-roll window
+  in all five (on 1f425f1 it never got ready in three of five).
+- firstIncomingRelMs: 294 / 281 / 39 / 135 / 230; framesIncoming 1 / 1 / 7 / 5 / 4; spanFramesIncoming
+  6 / 8 / 13 / 11 / 10. Incoming frames now appear inside the fade every run.
+- incomingPosDeltaMs at open: 15 / 10 / 5 / -1 / 17; JOIN-GAP-POS medians (4 lines; run 3 passed
+  the check): -93.0 / -143.0 / -99.0 / -111.5 ms.
+- underruns 0 in all ten; dropped 0-1.
+- incomingPreRollTrace (case B, verbatim, format relMs:state/pos/playWhenReady):
+  run1 -438:R/1/F -427:R/1/F -408:R/1/F -393:R/1/T -378:R/22/T -350:R/22/T -327:R/22/T -297:R/22/T
+  -233:R/22/T -183:R/22/T -128:R/22/T -84:R/22/T -62:R/22/T 6:R/22/T 18:R/22/T 27:R/22/T 74:R/22/T 0:R/253/T
+  run2 -447:R/1/F -425:R/1/F -405:R/1/F -395:R/1/T -367:R/22/T ... -104:R/22/T -51:R/22/T -30:R/22/T
+  -9:R/22/T 11:R/22/T 31:R/22/T 78:R/22/T 0:R/260/T 0:R/267/T 0:R/278/T
+  run3 -442:R/1/F -422:R/1/F -405:R/1/F -396:R/1/T -355:R/22/T ... -4:R/22/T 16:R/22/T 33:R/22/T
+  91:R/85/T 0:R/506/T
+  run4 -430:R/1/F -419:R/1/F -398:R/1/T -333:R/22/T ... -5:R/22/T 22:R/22/T 47:R/22/T 97:R/22/T 0:R/409/T
+  run5 -449:R/1/F -439:R/1/F -418:R/1/F -397:R/1/T -387:R/22/T ... -53:R/22/T 4:R/22/T 53:R/22/T
+  76:R/22/T 88:R/22/T 0:R/311/T 0:R/321/T 0:R/468/T
 
-## What it means and the proposed next step
+## What the trace shows
 
-The 3b-1 code is in place and the shifted item is loaded (pEffUsedMs=400, shift 400). The ready gate
-keeps the unpause from firing because the incoming player stays BUFFERING through the whole pre-roll
-window instead of reaching READY as it did in 3b-0. In 3b-0 the same player reached READY 415-778 ms
-before the fade open with the unshifted item. What changed at load: clipping start moved 400 ms
-earlier, the load seek target moved from startOffset to startOffset + shift, and the pre-roll branch
-sets playbackParameters and calls playWhenReady=false every tick while waiting.
+1. The pre-roll now fires: the player is parked on the pre-roll start frame (position 1, matching the
+   400 ms shift and the load seek) and unpauses at rel -393 to -398 ms in all five runs, without a seek.
+2. Right after unpause the position moves from 1 to 22 and then freezes at 22 for 150-350 ms while
+   state stays READY and playWhenReady is true, then jumps (253-506 at rel 0, and the 22 -> 22 -> 22
+   repeats). So the player is told to play but does not advance for the rest of the pre-roll.
+3. Malformed field: pEffUsedMs=0, preRollShiftMs=0, preRollUnpauseOutputMs=none, preRollUnpauseRelMs=none
+   in all five, although the trace shows the shift and the unpause. Cause: Mia's fix 5 cleared
+   lastPreRoll in releaseIncoming (:1216-1229); the run ends with releaseIncoming, so the test reads
+   the cleared value. The pre-roll is in effect; only the reported fields are lost. Proposed minimal
+   fix: the test samples lastPreRoll on each tick (keep the first non-null pEffUsedMs/shiftMs and
+   the first unpause time) instead of reading it once at the end.
 
-Proposal (instrument only, no behaviour change): add a PRE-ROLL-WAIT log line per pre-roll tick
-(outputMs, playbackState, currentPosition, playWhenReady, and whether playbackParameters were set),
-run 5+5, and let the lines say which of those three changed the player's state. Nothing app-side is
-changed beyond the log line until Mia agrees. Case A still waits for a named candidate.
+## What this says about the next step
 
-## Hyv Factual Check
-
-- Branch: pally/join-fix
-- Branch head (matches HEAD_SHA): 1f425f118151b72070523aede19fa00abd7806a4
-- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
-- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
-- Commits above base: 9
-  - 1f425f1 Step 3b-1 fix: park on the shifted frame and do not re-seek a ready player
-  - fa86fd0 Step 3b-1 test: log pEffUsedMs, pre-roll shift and unpause time; subtract shift from deltas
-  - fdc9703 Step 3b-1: pre-roll experiment (P = 400 ms), the second player starts earlier in the clip
-  - 7dc02ce Step 3b-0: Mia's three instrument fixes (header, true ready time, fade-bounded delta trace)
-  - fa4d9b3 Step 3b-0: the position offset is reported, not asserted (it measured a real late start)
-  - 49d7630 Step 3b-0: instrument only, incoming counters, ready time, delta trace and sustained-offset rule
-  - f798717 Register JoinGapRuntimeTest in the emulator-ui class lists
-  - 7a578de Step 3a small fixes: header comment matches the assertions, incoming dropped frames printed
-  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
-- Changed files: 3 (this includes an app source file, not only tests)
-  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +167 / -14
-  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +935 / -0
-  - .github/workflows/verify-runtime.yml: +1 / -1
-- CI runs for head_sha 1f425f1 (GitHub API, read-only, no re-runs), run attempt 1 each, 3 runs found:
-  - 50140420350 Build check: completed, conclusion success. Job build (154611103900) success.
-  - 50143172160 Runtime verification: completed, conclusion success. Jobs: watermark-ai-fill (154620675715) success, emulator-ui (154620676184) success, rate-badge (154620676266) success.
-  - 50126261203 Runtime verification (earlier, created 2026-12-17T18:27:42Z): completed, conclusion failure. emulator-ui (154561311356) failed at step "Build the app and the on-device tests"; watermark-ai-fill and rate-badge success. Superseded by 50143172160 on the same head.
-- Mismatches: none
-- Unverified: the JOIN-GAP numbers and the "player never READY" statement quoted above in this file (artifact and job logs not read in this check); why 50126261203 failed; test and app code content beyond the diff stat.
-
-## Mia Verdict
-
-Mohamed chose option A on 2026-12-18: send back, do not merge yet.
-Red first: case B gap still misses 66 ms bar in all five runs, unpause never fired. Verified by Mia: head 1f425f118151b72070523aede19fa00abd7806a4, runs 50140420350 + 50143172160 success, 9 ahead 0 behind, 3 files.
-
-Fixes:
-1. EditorPreviewPlayer.kt:1006 parks incoming on fade-open frame, then :1008-1016 seeks back 400 ms at pre-roll start — the seek pre-roll was meant to avoid. Park on pre-roll start frame, unpause needs no seek.
-2. Player stayed BUFFERING through whole pre-roll window, ready gate :1008 never let it start. Why unknown. Possible extra seek on load tick: :990, then again :1029-1033. Stop double seek.
-3. No new app log line needed: test already records incoming state/position/playWhenReady every tick (JoinGapRuntimeTest.kt:121-129, :501-508). Print that trace.
-4. EditorPreviewPlayer.kt:1332 releases incoming on every seek — scrubbing near transition reloads again and again.
-5. Small: lastPreRoll not cleared on release (:1216-1229); stale line references JoinGapRuntimeTest.kt:58, :72-75, :429; commit list omits fdc9703.
-
-Rerun 5+5, raw numbers back. Flip NEXT: HYV first, then NEXT: MIA. No merge without Mohamed's yes.
-Unverified: JOIN-GAP numbers (artifact not read by Mia), why buffering, real phone.
+The ready gate and the pre-roll start work; what remains is the stall after unpause. The trace puts
+it between rel -378 and rel 0: position stuck at 22 with READY and playWhenReady true. Candidate to
+look at before proposing anything: the transition branch re-applies playbackParameters when the fade
+opens (EditorPreviewPlayer.kt :1065+), and the pre-roll branch already set them; and the
+surface/renderer or audio focus may hold playback while paused-to-playing. I will name the candidate
+in the next note only after checking the code paths; nothing built until Mia agrees on both the
+trace sampling fix and the stall candidate.
