@@ -937,7 +937,7 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         if (lastIncomingOutputMs != Long.MIN_VALUE) {
             val delta = outputMs - lastIncomingOutputMs
             if (delta < 0L || delta.toDouble() > elapsedMs + OUTPUT_JUMP_MARGIN_MS) {
-                releaseIncoming()
+                reparkIncoming()
             }
         }
         lastIncomingOutputMs = outputMs
@@ -986,8 +986,11 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
             val head = if (clip.startMs - shift >= 0L) -shift else 0L
             incomingPlayer.setMediaItem(mediaItem(clip, head))
             incomingPlayer.prepare()
-            // Ready on the frame the transition opens with (in the shifted player clock).
-            incomingPlayer.seekTo(startOffset + incomingShiftMs)
+            // Ready on the pre-roll start frame in the shifted player clock: it is the
+            // fade-open frame moved back by the pre-roll, so unpausing needs no seek.
+            val preRollStartPosition = startOffset + incomingShiftMs -
+                Math.round(pEffUsed * rateAtOpen.toDouble())
+            incomingPlayer.seekTo(preRollStartPosition.coerceAtLeast(0L))
             lastIncomingSeekNanos = now
         }
         if (transition == null) {
@@ -1002,17 +1005,12 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                     incomingPlayer.playbackParameters = PlaybackParameters(rate, androidPitch(pitch))
                 }
                 val preRollStartOutputMs = incomingFadeOpenOutputMs - incomingPEffUsedMs
-                // Parked position is the fade-open position in the shifted player clock.
-                val parkedPositionMs = incomingStartOffsetMs + incomingShiftMs
+                // The pre-roll run starts on the fade-open frame moved back by the pre-roll; the
+                // load seek already put the player there, so unpausing needs no seek.
+                val preRollStartPositionMs = incomingStartOffsetMs + incomingShiftMs -
+                    Math.round(incomingPEffUsedMs * rate.toDouble())
                 if (!incomingPreRollUnpaused) {
                     if (outputMs >= preRollStartOutputMs && incomingPlayer.playbackState == Player.STATE_READY) {
-                        val expected = incomingStartOffsetMs + incomingShiftMs +
-                            (outputMs - incomingFadeOpenOutputMs) * rate.toDouble()
-                        val target = Math.round(expected).coerceAtLeast(0L)
-                        if (abs(incomingPlayer.currentPosition - target) > STEP_TOLERANCE_MS) {
-                            incomingPlayer.seekTo(target)
-                            lastIncomingSeekNanos = now
-                        }
                         incomingPlayer.playWhenReady = true
                         incomingPreRollUnpaused = true
                         lastPreRoll = lastPreRoll?.copy(unpauseOutputMs = outputMs)
@@ -1025,9 +1023,9 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                     } else {
                         incomingPlayer.playWhenReady = false
                         if (!incomingPreRollParked) {
-                            // The load seek already put it on the parked frame; only move it if it drifted.
-                            if (abs(incomingPlayer.currentPosition - parkedPositionMs) > STEP_TOLERANCE_MS) {
-                                incomingPlayer.seekTo(parkedPositionMs)
+                            // Only move it if it is not already on the pre-roll start frame.
+                            if (abs(incomingPlayer.currentPosition - preRollStartPositionMs) > STEP_TOLERANCE_MS) {
+                                incomingPlayer.seekTo(preRollStartPositionMs.coerceAtLeast(0L))
                                 lastIncomingSeekNanos = now
                             }
                             incomingPreRollParked = true
@@ -1035,8 +1033,8 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                     }
                 } else {
                     incomingPlayer.playWhenReady = true
-                    val expected = incomingStartOffsetMs + incomingShiftMs +
-                        (outputMs - incomingFadeOpenOutputMs) * rate.toDouble()
+                    val expected = preRollStartPositionMs +
+                        (outputMs - preRollStartOutputMs) * rate.toDouble()
                     val driftMs = (incomingPlayer.currentPosition - expected) / rate.coerceAtLeast(MIN_RATE).toDouble()
                     val lagging = driftMs < 0 && -driftMs <= MAX_LAG_MS && incomingPlayer.playbackState == Player.STATE_READY
                     if (abs(driftMs) > DRIFT_MS && !lagging && now - lastIncomingSeekNanos >= RESEEK_NANOS) {
@@ -1213,7 +1211,16 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         }
     }
 
+    /** Parks the loaded incoming player again after a seek or jump, keeping its item. */
+    private fun reparkIncoming() {
+        incomingPreRollUnpaused = false
+        incomingPreRollParked = false
+        lastIncomingOutputMs = Long.MIN_VALUE
+        incomingPlayer.playWhenReady = false
+    }
+
     private fun releaseIncoming() {
+        lastPreRoll = null
         incomingShiftMs = 0L
         incomingPEffUsedMs = 0L
         incomingStartOffsetMs = 0L
@@ -1328,8 +1335,10 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     private fun seekToMedia(mediaMs: Long) {
         if (clips.isEmpty()) return
         onPreviewCommand?.invoke("seekTo", "mediaMs=$mediaMs")
-        // The pre-roll is re-planned from the new position; early footage never keeps playing.
-        releaseIncoming()
+        // A seek parks the incoming player again; it is only released when the new position
+        // no longer wants it (the normal wanted < 0 path), so scrubbing near a fade does not
+        // reload it again and again.
+        reparkIncoming()
         // One way to the engine: the session puts it where the timeline says.
         session.seekToMedia(mediaMs)
         val point = timeline.locate(mediaMs)
