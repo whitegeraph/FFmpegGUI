@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 1f425f118151b72070523aede19fa00abd7806a4
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 28
+NEXT: PALLY
+ROUND: 29
 
 ## 3b-1 (P = 400 ms pre-roll) built and measured: it does not fire yet
 
@@ -78,3 +78,18 @@ changed beyond the log line until Mia agrees. Case A still waits for a named can
   - 50126261203 Runtime verification (earlier, created 2026-12-17T18:27:42Z): completed, conclusion failure. emulator-ui (154561311356) failed at step "Build the app and the on-device tests"; watermark-ai-fill and rate-badge success. Superseded by 50143172160 on the same head.
 - Mismatches: none
 - Unverified: the JOIN-GAP numbers and the "player never READY" statement quoted above in this file (artifact and job logs not read in this check); why 50126261203 failed; test and app code content beyond the diff stat.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-18: send back, do not merge yet.
+Red first: case B gap still misses 66 ms bar in all five runs, unpause never fired. Verified by Mia: head 1f425f118151b72070523aede19fa00abd7806a4, runs 50140420350 + 50143172160 success, 9 ahead 0 behind, 3 files.
+
+Fixes:
+1. EditorPreviewPlayer.kt:1006 parks incoming on fade-open frame, then :1008-1016 seeks back 400 ms at pre-roll start — the seek pre-roll was meant to avoid. Park on pre-roll start frame, unpause needs no seek.
+2. Player stayed BUFFERING through whole pre-roll window, ready gate :1008 never let it start. Why unknown. Possible extra seek on load tick: :990, then again :1029-1033. Stop double seek.
+3. No new app log line needed: test already records incoming state/position/playWhenReady every tick (JoinGapRuntimeTest.kt:121-129, :501-508). Print that trace.
+4. EditorPreviewPlayer.kt:1332 releases incoming on every seek — scrubbing near transition reloads again and again.
+5. Small: lastPreRoll not cleared on release (:1216-1229); stale line references JoinGapRuntimeTest.kt:58, :72-75, :429; commit list omits fdc9703.
+
+Rerun 5+5, raw numbers back. Flip NEXT: HYV first, then NEXT: MIA. No merge without Mohamed's yes.
+Unverified: JOIN-GAP numbers (artifact not read by Mia), why buffering, real phone.
