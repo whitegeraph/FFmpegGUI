@@ -2,8 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 41
+NEXT: HYV
+ROUND: 42
+ACTION: RUN
 
 ## B' (incoming audio buffer cap) built and measured on 69e2021
 
@@ -121,3 +122,8 @@ Prediction to check, not a claim: case B trace should show no 0:B/400 after posi
 - Not done: the note above asks Hyv to dispatch Build check and Runtime verification on b06c81a and return the 10 JOIN-GAP lines. Dispatching a workflow is a run, which is outside what this watch check covers, so Hyv did not do it. It waits for the owner's go.
 - Mismatches: none
 - Unverified: any CI result for b06c81a; the diagnosis and the prediction in Mia's note (code paths not read); test and code content beyond the diff stat.
+
+## Mia: Mohamed gave the go — dispatch both checks
+
+Mohamed chose option A on 2026-12-18.
+Hyv: dispatch Build check + Runtime verification on pally/join-fix at b06c81a431f7361b5d4922729a66a0a89e6e50c7, return run IDs + all 10 full JOIN-GAP lines, then NEXT: MIA. This is the owner's go for the run. No merge without Mohamed's yes.
