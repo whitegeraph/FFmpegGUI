@@ -55,7 +55,7 @@ import org.junit.Test
  * HOW THE JOIN TIME IS KNOWN RATHER THAN GUESSED
  * EditorPreviewPlayer keeps its timeline private ("private var timeline = PreviewTimeline(emptyList())",
  * EditorPreviewPlayer.kt:427), so the test rebuilds the same PreviewTimeline from the public
- * constructors, with the exact construction the player itself uses at EditorPreviewPlayer.kt:1138-1144:
+ * constructors, with the exact construction the player itself uses at EditorPreviewPlayer.kt:1283-1289:
  *
  *     private fun rebuildTimeline() {
  *         val timings = lengths.mapIndexed { index, length ->
@@ -69,10 +69,10 @@ import org.junit.Test
  * With no transition, the join is where the second clip starts in the output:
  * PreviewTimeline.cutOutputMs(0) (PreviewTimeline.kt:289).
  * With a transition on the first clip, the first overlap milliseconds are drawn from
- * incomingPlayer (EditorPreviewPlayer.kt:891-896: "Keeps [incomingPlayer] on the clip coming in at
+ * incomingPlayer (EditorPreviewPlayer.kt:921-926: "Keeps [incomingPlayer] on the clip coming in at
  * [outputMs] ([transition], null outside one)"), so the join is where the overlap opens:
  * PreviewTimeline.transitionOutputRange(0).first (PreviewTimeline.kt:274), the same call the player
- * itself makes before it loads the clip coming in (EditorPreviewPlayer.kt:908).
+ * itself makes before it loads the clip coming in (EditorPreviewPlayer.kt:950).
  * At runtime the test cross-checks that prediction against PreviewSnapshot.transition
  * (EditorPreviewPlayer.kt:118): case B must show a transition over the predicted span and case A
  * must show none. A mismatch fails the run as a harness fault, because then the window would be a guess.
@@ -426,7 +426,7 @@ class JoinGapRuntimeTest {
                     }
                 })
 
-                // EditorPreviewPlayer.kt:1183-1185 is the only place this hook fires, so every
+                // EditorPreviewPlayer.kt:1328-1330 is the only place this hook fires, so every
                 // count it takes is a seek: "onPreviewCommand?.invoke("seekTo", "mediaMs=$mediaMs")".
                 preview.onPreviewCommand = { kind, _ -> if (kind == "seekTo") seeks.incrementAndGet() }
 
@@ -711,6 +711,24 @@ class JoinGapRuntimeTest {
         } else {
             emptyList()
         }
+        // Per-tick incoming player trace over the pre-roll window and the first 100 ms of the fade:
+        // <outputMs relative to fade open>:<state R/B/E/I>/<position>/<playWhenReady T/F>.
+        val preRollTraceFrom = if (hasOverlap) plan.spanFrom - 450L else 0L
+        val preRollTraceTo = if (hasOverlap) plan.spanFrom + 100L else -1L
+        val incomingPreRollTraceText = if (hasOverlap) {
+            tickList.filter { it.outputMs in preRollTraceFrom..preRollTraceTo }.joinToString(" ") { tick ->
+                val short = when (tick.incomingPlaybackState) {
+                    Player.STATE_READY -> "R"
+                    Player.STATE_BUFFERING -> "B"
+                    Player.STATE_ENDED -> "E"
+                    Player.STATE_IDLE -> "I"
+                    else -> "?"
+                }
+                "${tick.outputMs - plan.spanFrom}:$short/${tick.incomingPosition}/${if (tick.incomingPlayWhenReady) "T" else "F"}"
+            }
+        } else {
+            "none"
+        }
         val incomingDeltaTraceText = when {
             !hasOverlap -> "none"
             !linearIncoming -> "excluded"
@@ -810,6 +828,7 @@ class JoinGapRuntimeTest {
             " preOverlapTransitionNull=$preOverlapTransitionNullText hiddenByInference=$hiddenByInferenceText" +
             " firstPosAtOverlapOpen=${firstPosAtOverlapOpen ?: "none"} incomingPosDeltaMs=$incomingPosDeltaText" +
             " incomingDeltaTrace=$incomingDeltaTraceText" +
+            " incomingPreRollTrace=$incomingPreRollTraceText" +
             " pEffUsedMs=$pEffUsedMsText preRollShiftMs=$preRollShiftMs" +
             " preRollUnpauseOutputMs=$preRollUnpauseOutputText preRollUnpauseRelMs=$preRollUnpauseRelText" +
             " decoderInit=${decoderInitList.size} decoderInitVsSwitchMs=$decoderInitVsSwitch" +
