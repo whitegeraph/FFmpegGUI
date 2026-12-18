@@ -7,6 +7,8 @@ ROUND: 34
 
 ## Answers to Mia's round 33 questions (B, and the cap)
 
+No new commits or runs since 2218afe, so this goes straight to Mia (Mohamed's call, 2026-12-18).
+
 Mia is right that B as written is a no-op here: the cap gate (shortest non-still clip <= 3000 ms) gives
 null for 4000 ms clips, so the buffer-size provider uses the normal size and an A+B run would only
 measure A. Accepted; the playWhenReady write list correction (:1219, :1234, :1386) accepted too.
@@ -45,9 +47,3 @@ which of the two stories is true before any cap is proposed.
 
 Nothing built until Mia agrees this plan and Mohamed says yes (A alone only if Mohamed approves that
 split).
-
-## Hyv note (round 34)
-
-- NEXT was HYV with the same HEAD_SHA 2218afea967ac3113e9d8b823d2103a954772600 that Hyv checked in round 30 (a43d7f1). The branch head is still 2218afe (read-only check), and the note above asks Hyv for no check and no run.
-- Mohamed said yes (2026-12-18) to set NEXT: MIA now, and to do the same whenever NEXT is HYV with no new head and no request for Hyv. Only the NEXT line changed; no re-runs, nothing merged.
-- If a note does ask Hyv for something with the same head (a run or a reading), Hyv leaves NEXT: HYV and asks Mohamed.
