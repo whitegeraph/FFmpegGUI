@@ -287,7 +287,7 @@ class PreviewSession(
         // which it plays on its own; otherwise move it there.
         val index = sink.clipIndex.coerceIn(0, clips.lastIndex)
         val engineClip = clips[index]
-        val consumed = (sink.positionMs - engineClip.clip.inMs).coerceIn(0L, engineClip.lengthMs)
+        val consumed = engineConsumedMs(index, engineClip, sink.positionMs - engineClip.clip.inMs)
         val engineMediaMs = starts[index] + consumed
         val engineOutputMs = timeline.outputMs(engineMediaMs).toDouble()
         val drift = engineOutputMs - outputClockMs
@@ -323,6 +323,20 @@ class PreviewSession(
             onTickReport?.invoke(outputClockMs.toLong(), engineOutputMs.toLong(), drift.toLong(), sought)
         }
         return if (adopt) snapshotAt(engineMediaMs) else snapshotAt(targetMs)
+    }
+
+    /**
+     * How far into clip [index] the engine is, kept inside that clip. The exact end
+     * of a clip that is not the last is the same media time as the start of the next
+     * one, and the timeline reads that boundary as the next clip: across a transition
+     * that is the overlap earlier, so an engine sitting on its last frame would move
+     * the output clock back by the whole transition, replay the fade for a tick and
+     * make the incoming player be sought back to the fade-open frame. One millisecond
+     * short of the end is still this clip; the engine's own item switch takes it over.
+     */
+    private fun engineConsumedMs(index: Int, clip: SessionClip, rawMs: Long): Long {
+        val last = if (index < clips.lastIndex) (clip.lengthMs - 1L).coerceAtLeast(0L) else clip.lengthMs
+        return rawMs.coerceIn(0L, last)
     }
 
     /** Puts the engine on [point], without loading anything: the sequence is already there. */
@@ -504,7 +518,7 @@ class PreviewSession(
         if (clips.isEmpty()) return SessionSnapshot(finished = true)
         val clip = clips[segment]
         val fileMs = sink.positionMs.coerceAtLeast(0L)
-        val consumed = (fileMs - clip.clip.inMs).coerceIn(0L, clip.lengthMs)
+        val consumed = engineConsumedMs(segment, clip, fileMs - clip.clip.inMs)
         val timing = timings[segment]
         val playedMs = timing.consumedOffsetMs(consumed.toDouble())
         val playedLength = timing.playedLengthMs()
