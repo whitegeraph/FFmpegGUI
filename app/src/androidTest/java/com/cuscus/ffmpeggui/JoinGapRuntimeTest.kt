@@ -122,6 +122,11 @@ class JoinGapRuntimeTest {
         val incomingPosition: Long,
         val incomingPlayWhenReady: Boolean,
         val incomingStepped: Boolean,
+        val incomingIsPlaying: Boolean,
+        val incomingSuppression: Int,
+        val incomingBufferedMs: Long,
+        val incomingBufferedPositionMs: Long,
+        val incomingSpeed: Float,
         val mainSkipped: Int,
         val incomingRendered: Int,
         val incomingSkipped: Int,
@@ -437,7 +442,9 @@ class JoinGapRuntimeTest {
 
                 fun finish() {
                     if (!closing.compareAndSet(false, true)) return
-                    preRollDecision.set(preview.lastPreRoll)
+                    preview.lastPreRoll?.let { decision ->
+                        if (preRollDecision.get() == null) preRollDecision.set(decision)
+                    }
                     try {
                         incomingState.set(preview.incomingPlayer.playbackState)
                     } catch (ignored: Throwable) {
@@ -507,8 +514,21 @@ class JoinGapRuntimeTest {
                                     incomingPosition = preview.incomingPlayer.currentPosition,
                                     incomingPlayWhenReady = preview.incomingPlayer.playWhenReady,
                                     incomingStepped = incomingSteppedNow,
+                                    incomingIsPlaying = preview.incomingPlayer.isPlaying,
+                                    incomingSuppression = preview.incomingPlayer.playbackSuppressionReason,
+                                    incomingBufferedMs = preview.incomingPlayer.totalBufferedDuration,
+                                    incomingBufferedPositionMs = preview.incomingPlayer.bufferedPosition,
+                                    incomingSpeed = preview.incomingPlayer.playbackParameters.speed,
                                 ),
                             )
+                            // Mia round 34 condition 3: keep the decision that has the unpause set;
+                            // releaseIncoming clears lastPreRoll at the end of the run.
+                            preview.lastPreRoll?.let { decision ->
+                                val kept = preRollDecision.get()
+                                if (kept == null || decision.unpauseOutputMs >= 0L && kept.unpauseOutputMs < 0L) {
+                                    preRollDecision.set(decision)
+                                }
+                            }
                             val playedThrough = startedNs != 0L && snapshot.outputMs >= stopMs
                             if (playedThrough || playerError.get() != null || now - createdNs > HARD_LIMIT_NS) {
                                 finish()
@@ -712,7 +732,8 @@ class JoinGapRuntimeTest {
             emptyList()
         }
         // Per-tick incoming player trace over the pre-roll window and the first 100 ms of the fade:
-        // <outputMs relative to fade open>:<state R/B/E/I>/<position>/<playWhenReady T/F>.
+        // <relMs to fade open>:<state R/B/E/I>/<position>/<playWhenReady T/F>/<playing P or ->
+        // /<suppression N/F/U/?>/<buffered ms>/<buffered position ms>/<speed>.
         val preRollTraceFrom = if (hasOverlap) plan.spanFrom - 450L else 0L
         val preRollTraceTo = if (hasOverlap) plan.spanFrom + 100L else -1L
         val incomingPreRollTraceText = if (hasOverlap) {
@@ -724,7 +745,18 @@ class JoinGapRuntimeTest {
                     Player.STATE_IDLE -> "I"
                     else -> "?"
                 }
-                "${tick.outputMs - plan.spanFrom}:$short/${tick.incomingPosition}/${if (tick.incomingPlayWhenReady) "T" else "F"}"
+                val sup = when (tick.incomingSuppression) {
+                    Player.PLAYBACK_SUPPRESSION_REASON_NONE -> "N"
+                    Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS -> "F"
+                    Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT -> "U"
+                    else -> "?"
+                }
+                "${tick.outputMs - plan.spanFrom}:$short/${tick.incomingPosition}/" +
+                    "${if (tick.incomingPlayWhenReady) "T" else "F"}" +
+                    "/${if (tick.incomingIsPlaying) "P" else "-"}/$sup" +
+                    "/${tick.incomingBufferedMs}/${tick.incomingBufferedPositionMs}" +
+                    "/${String.format(java.util.Locale.US, "%.2f", tick.incomingSpeed)}"
+
             }
         } else {
             "none"
