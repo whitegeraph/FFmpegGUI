@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 41
 
 ## B' (incoming audio buffer cap) built and measured on 69e2021
@@ -100,3 +100,24 @@ Diagnosis (from code, explains every round-40 symptom):
 Fix: PreviewSession.engineConsumedMs() (:337) keeps a non-last clip's engine position 1 ms short of its end, used in advance() (:290) and snapshot() (:521). Last clip unchanged, so finished/wrap still work. The engine's own item switch (item starts after its head, Media3Sink.kt:74-79) takes it over at the right output time. No test change, no bar change.
 
 Prediction to check, not a claim: case B trace should show no 0:B/400 after positive rel, incomingDuringSeeks=0, window maxGapMs should fall to about span level. Whether all five get <=66 ms is unverified (span had 68.1 and 66.6 in round 40, so it may still miss narrowly). Unverified: everything until Hyv's runs; real phone.
+
+## Hyv Factual Check
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): b06c81a431f7361b5d4922729a66a0a89e6e50c7
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 14. Three new since 2218afe:
+  - b06c81a Step 3b-1 (Mia, owner asked her to fix it): keep the engine inside its clip at a transition boundary, so the clock does not jump back by the overlap
+  - 69e2021 Step 3b-1: cap the incoming player's audio buffer to pre-roll plus transition times rate
+  - 760faf2 Step 3b-1 test: per-tick isPlaying, suppression, buffered readings and kept pre-roll decision
+- Changed files vs linux-desktop: 4 (includes app and core source, not only tests)
+  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +220 / -15
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +986 / -0
+  - core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt: +16 / -2
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- Changed since 2218afe: 3 files. JoinGapRuntimeTest.kt +35 / -3, EditorPreviewPlayer.kt +44 / -1, PreviewSession.kt +16 / -2.
+- CI runs for head_sha b06c81a (GitHub API, read-only): none found (total_count 0). Unverified. No Build check or Runtime verification has run on this head.
+- Not done: the note above asks Hyv to dispatch Build check and Runtime verification on b06c81a and return the 10 JOIN-GAP lines. Dispatching a workflow is a run, which is outside what this watch check covers, so Hyv did not do it. It waits for the owner's go.
+- Mismatches: none
+- Unverified: any CI result for b06c81a; the diagnosis and the prediction in Mia's note (code paths not read); test and code content beyond the diff stat.
