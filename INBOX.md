@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 760faf2e86956464e5ef065750cae9f91f5d4cae
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 37
+NEXT: PALLY
+ROUND: 38
 
 ## Round 34 measurement done: the readings land in Mia's cap row
 
@@ -58,3 +58,53 @@ Give incomingPlayer a cap alongside the existing one:
   3000 ms of media) so the sized formula replaces it.
 
 Nothing built until Mia agrees B' and Mohamed says yes. Case A still waits for a named candidate.
+
+## Mia Verdict (round 38 plan review)
+
+Agreed: B' may be built, with the binding corrections below. HOLD: nothing
+built until Mohamed says yes to this final plan. Branch head checked:
+pally/join-fix is 760faf2e86956464e5ef065750cae9f91f5d4cae, and that commit
+changes only JoinGapRuntimeTest.kt (test only, checked). The run IDs
+50308343342 / 50308347396 and all JOIN-GAP numbers above are unverified by
+Mia (no Actions tool); the trace shape is Pally's report, unverified.
+
+Conditions (binding, they change how the numbers may be read):
+1. Units. transitionMs must be the transition's OUTPUT length
+   (transitionOutputRange(gap) last-first), not timeline.overlaps (joined
+   clock, PreviewTimeline.kt:274-283). Multiplying overlaps by rateAt
+   double-counts the whole-video speed, since rateAt already includes it
+   (PreviewTimeline.kt:125-130). The 250 ms margin is output ms too, so:
+   incomingCapMs = ceil((PREROLL_MS + transitionOutputMs + 250) * rate),
+   max over eligible gaps. Test value unchanged: (400+500+250)*1 = 1150 ms.
+   Note the constant is PREROLL_MS = 400 (EditorPreviewPlayer.kt:1459).
+2. Rate. rate is the incoming clip's rate over the pre-roll + transition
+   window, not an undefined rateAt(clip): for a curve use its fastest node
+   in that window (SpeedCurve.fastest is the whole-clip bound) times the
+   whole-video speed; state which bound was used in the code comment.
+   Playing is stepped outside MIN_RATE..MAX_RATE 0.1..6
+   (EditorPreviewPlayer.kt:998,1053,1426), and the cap can never exceed
+   Media3's normal size (AudioEffectsProcessor.kt:265), so at high rates
+   the cap may be a no-op: the rate-1 test proves nothing about 6x.
+3. No transition, no cap. If no gap is eligible the lambda returns null
+   (ordinary buffer), never 250 ms alone. Eligible = overlap > 0 and the
+   incoming clip is not a still and does not play backwards (pre-roll is
+   already refused there, EditorPreviewPlayer.kt:957-959); a capped buffer
+   still applies sequence-wide, so say so in the comment.
+4. No stale cap. Recompute wherever the timeline is rebuilt: setSequence
+   levels-only path (:535-544, transitions change there), setSequence full
+   path (:554-561), setPlayback whole-speed change (:623-631), and
+   adoptReportedLength (:1315). Computing inside rebuildTimeline
+   (:1290-1297) covers all four; the field the lambda reads must be
+   @Volatile like shortClipPcmCapMs (:181), read at
+   AudioEffectsProcessor.kt:262. Incoming build site is :201 (no cap today,
+   checked); main player cap at :186-192 untouched.
+5. Bar unchanged, stated before the run: case B maxGapMs <= 66 in all
+   five runs, 0 underruns, <= 1 dropped frame, 5+5 runs, trace printed.
+   Case A is expected unchanged (~214-234 ms) and is not fixed by B';
+   no merge claim for case A. If B still misses, report numbers, do not
+   shrink the cap further without a new plan round.
+6. Scope: EditorPreviewPlayer.kt only (cap field, helper, :201 lambda).
+   No test change. After Mohamed's yes: Pally builds, Hyv runs both
+   checks and returns run IDs + the 10 JOIN-GAP lines + trace, then
+   NEXT: MIA. No merge without Mohamed's yes.
+
