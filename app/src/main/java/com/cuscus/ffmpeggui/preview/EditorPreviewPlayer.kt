@@ -180,6 +180,13 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
      */
     @Volatile private var shortClipPcmCapMs: Long? = null
 
+    /**
+     * Audio buffer cap for the incoming player, in PCM ms at normal speed: ceil((PREROLL_MS +
+     * transition output ms + 250) * rate), the largest over the gaps with an eligible transition.
+     * Null when no gap is eligible (ordinary Media3 buffer). Rebuilt with the timeline.
+     */
+    @Volatile private var incomingClipPcmCapMs: Long? = null
+
     /** What the preview was asked to do (a seek, a speed), for the on-device benchmark's log. */
     internal var onPreviewCommand: ((kind: String, arguments: String) -> Unit)? = null
 
@@ -198,7 +205,12 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     }
 
     /** Plays the clip coming in through a transition; bind it to a second surface. */
-    val incomingPlayer: ExoPlayer = processingPlayer(context, AudioEffectsProcessor({ liveAudio.stages }, liveAudio.meter, incomingTap), tap = incomingTap)
+    val incomingPlayer: ExoPlayer = processingPlayer(
+        context,
+        AudioEffectsProcessor({ liveAudio.stages }, liveAudio.meter, incomingTap),
+        tap = incomingTap,
+        shortClipPcmCapMs = { incomingClipPcmCapMs },
+    )
 
     private val voices = SoundVoices(context, liveAudio)
 
@@ -1294,6 +1306,34 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         }
         timeline = PreviewTimeline(timings, speed, reversed, keepPitch)
         heads = timings.indices.map { timeline.incomingFootageMs(it) }
+        incomingClipPcmCapMs = incomingBufferCapMs()
+    }
+
+    /**
+     * The incoming player's audio buffer cap (null when no gap is eligible). The incoming player
+     * only runs through the pre-roll plus its transition, so its buffer is sized to that:
+     * ceil((PREROLL_MS + transition output ms + 250 ms margin) * rate), the largest over the gaps
+     * whose transition has an output length and whose incoming clip is not a still and does not
+     * play backwards. Rate is the whole-clip bound of the incoming clip: SpeedCurve.fastest when
+     * it is curved, else its own speed, times the whole-video speed, within MIN_RATE..MAX_RATE.
+     * A capped buffer is sequence-wide once any gap is eligible (the sink is built per player).
+     */
+    private fun incomingBufferCapMs(): Long? {
+        var best: Long? = null
+        for (gap in 0 until (clips.size - 1)) {
+            val range = timeline.transitionOutputRange(gap)
+            if (range.isEmpty() || range.last <= range.first) continue
+            val incoming = gap + 1
+            val clip = clips.getOrNull(incoming) ?: continue
+            if (clip.isStill || timeline.playsBackwards(incoming)) continue
+            val clipLevels = levels.getOrNull(incoming) ?: ClipLevels()
+            val clipRate = clipLevels.curve?.takeUnless { it.isFlat }?.fastest ?: clipLevels.speed
+            val rate = (clipRate * speed).coerceIn(MIN_RATE, MAX_RATE)
+            val transitionOutputMs = range.last - range.first
+            val cap = kotlin.math.ceil((PREROLL_MS + transitionOutputMs + PREROLL_BUFFER_MARGIN_MS) * rate.toDouble()).toLong()
+            if (best == null || cap > best!!) best = cap
+        }
+        return best
     }
 
     /** The [heads] the main player's items were made with. */
@@ -1457,6 +1497,9 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
 
         /** Experiment: longest pre-roll the incoming player may run before a fade, output ms. */
         const val PREROLL_MS = 400L
+
+        /** Output ms of jank margin on the incoming player's capped audio buffer. */
+        const val PREROLL_BUFFER_MARGIN_MS = 250L
 
         /** How far the output clock may move in one tick beyond the tick's elapsed time before it is a jump. */
         const val OUTPUT_JUMP_MARGIN_MS = 100.0
