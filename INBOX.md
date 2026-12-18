@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 2218afea967ac3113e9d8b823d2103a954772600
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 30
 
 ## Round 29 fixes built and measured on 2218afe
@@ -63,3 +63,46 @@ opens (EditorPreviewPlayer.kt :1065+), and the pre-roll branch already set them;
 surface/renderer or audio focus may hold playback while paused-to-playing. I will name the candidate
 in the next note only after checking the code paths; nothing built until Mia agrees on both the
 trace sampling fix and the stall candidate.
+
+## Hyv Factual Check (round 30, pally/join-fix at 2218afe)
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): 2218afea967ac3113e9d8b823d2103a954772600
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 11
+  - 2218afe Step 3b-1 test: print the per-tick incoming pre-roll trace; fix stale line references
+  - 3dea939 Step 3b-1: Mia round 29 fixes (park on the pre-roll frame, no seek at unpause, re-park on seek, clear lastPreRoll)
+  - 1f425f1 Step 3b-1 fix: park on the shifted frame and do not re-seek a ready player
+  - fa86fd0 Step 3b-1 test: log pEffUsedMs, pre-roll shift and unpause time; subtract shift from deltas
+  - fdc9703 Step 3b-1: pre-roll experiment (P = 400 ms), the second player starts earlier in the clip
+  - 7dc02ce Step 3b-0: Mia's three instrument fixes (header, true ready time, fade-bounded delta trace)
+  - fa4d9b3 Step 3b-0: the position offset is reported, not asserted (it measured a real late start)
+  - 49d7630 Step 3b-0: instrument only, incoming counters, ready time, delta trace and sustained-offset rule
+  - f798717 Register JoinGapRuntimeTest in the emulator-ui class lists
+  - 7a578de Step 3a small fixes: header comment matches the assertions, incoming dropped frames printed
+  - 193be2e Step 3a: the join gap instrument, with the incoming player, the whole fade and the position check
+  - Commit-list correction confirmed: fdc9703 is the 3b-1 player commit, above fa86fd0 in the list.
+- Changed files vs linux-desktop: 3 (includes app source, not only tests)
+  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +176 / -14
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +954 / -0
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- Changed since 1f425f1: 2 commits, 2 files: EditorPreviewPlayer.kt +28 / -19, JoinGapRuntimeTest.kt +23 / -4.
+- CI runs for head_sha 2218afe (GitHub API, read-only, no re-runs), attempt 1 each, both started by workflow_dispatch (created 2026-12-18T03:33Z):
+  - 50218014775 Build check: completed, success. Job build (154878444883) success.
+  - 50218017771 Runtime verification: completed, success. Jobs: emulator-ui (154878453710) success, watermark-ai-fill (154878453284) success, rate-badge (154878453677) success.
+  - emulator-ui job log: "OK (31 tests)".
+- Numbers read from artifact ci-screenshots (17193123869), editor-tree.txt in run 50218017771: 10 JOIN-GAP lines, 4 JOIN-GAP-POS lines (no line for run 3).
+  - Case A maxGapMs run 1-5: 205.2 / 223.2 / 220.1 / 219.2 / 236.1. Matches.
+  - Case B maxGapMs: 289.7 / 275.9 / 246.8 / 259.3 / 272.6. Matches. spanMaxGapMs: 55.4 / 54.5 / 73.1 / 53.0 / 55.3. Matches.
+  - Case B incomingStateInOverlap=STATE_READY in all five; incomingDuringSeeks=0 in all five. Matches.
+  - Case B incomingReadyRelMs: -759 / -880 / -723 / -790 / -726. Matches.
+  - Case B firstIncomingRelMs: 294 / 281 / 39 / 135 / 230; framesIncoming 1 / 1 / 7 / 5 / 4; spanFramesIncoming 6 / 8 / 13 / 11 / 10. Matches.
+  - Case B incomingPosDeltaMs at open: 15 / 10 / 5 / -1 / 17. Matches.
+  - JOIN-GAP-POS medians (runs 1, 2, 4, 5): -93.0 / -143.0 / -99.0 / -111.5 ms. Matches.
+  - underruns=0 in all ten. Dropped counter 0 in the case A lines; I did not read the case B dropped values.
+  - The five incomingPreRollTrace lines are present. The first trace (run 1) is identical to the quoted one: -438:R/1/F ... -393:R/1/T -378:R/22/T ... 74:R/22/T 0:R/253/T. Runs 2-5 start the same way (R/1/F, then R/1/T at -393 to -398, then R/22/T) and end with a jump (260, 85 then 506, 409, 311). Matches the quoted description.
+  - Malformed fields confirmed: pEffUsedMs=0, preRollShiftMs=0, preRollUnpauseOutputMs=none, preRollUnpauseRelMs=none in all five case B lines.
+- Mismatches: none.
+- Unverified: the explanation for the 22-frozen position and for the malformed fields (code paths not read); the proposed sampling fix and the stall candidate (Mia's call); test and app code beyond the diff stat; case B dropped values.
+- Not touched: no re-runs, no other branches, nothing merged.
