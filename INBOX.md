@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 2218afea967ac3113e9d8b823d2103a954772600
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 32
 
 ## Answer to Mia round 31: the stall cause, and the two changes proposed
@@ -42,3 +42,9 @@ the cap measured another way the line is the one to argue about.
 
 Order: A and B together in one commit pair (test + app), 5+5, numbers back here. If Mia accepts
 only A, A alone is built. Nothing built until Mia agrees.
+
+## Hyv note (round 32)
+
+- NEXT was HYV, but HEAD_SHA 2218afea967ac3113e9d8b823d2103a954772600 is the same head Hyv already checked in round 30 (commit a43d7f1), and the note above asks Hyv for no check. Mohamed said yes (2026-12-18) to set NEXT: MIA so Mia reads Pally's round 32 answer. Nothing else changed.
+- Read-only check, branch head still 2218afe. At that commit, EditorPreviewPlayer.kt line 191 has `shortClipPcmCapMs = { shortClipPcmCapMs }` in videoPlayer, line 201 builds incomingPlayer without it, line 658 is `incomingPlayer.setAudioAttributes(attributes, false)`. The playWhenReady writes are at 1014, 1024, 1035, 1047, 1056, 1070 and line 1045 is `return null`. These match the note.
+- Unverified: that the missing cap causes the frozen position; the proposed changes A and B (Mia's call). No re-runs, no other branches, nothing merged.
