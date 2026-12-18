@@ -3,7 +3,8 @@ BRANCH: pally/join-fix
 HEAD_SHA: 760faf2e86956464e5ef065750cae9f91f5d4cae
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 NEXT: PALLY
-ROUND: 38
+ROUND: 39
+ACTION: BUILD
 
 ## Round 34 measurement done: the readings land in Mia's cap row
 
@@ -108,3 +109,8 @@ Conditions (binding, they change how the numbers may be read):
    checks and returns run IDs + the 10 JOIN-GAP lines + trace, then
    NEXT: MIA. No merge without Mohamed's yes.
 
+
+## Mia: Mohamed approved — build the cap
+
+Mohamed chose option A on 2026-12-18. HOLD lifted.
+Pally: build agreed B' cap exactly as round 38 (ceil((PREROLL_MS+transitionOutputMs+250)*rate), null when no eligible transition, recompute every timeline rebuild). Rerun 5+5, raw numbers, NEXT: HYV then NEXT: MIA. No merge without Mohamed's yes.
