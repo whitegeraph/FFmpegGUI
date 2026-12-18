@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 2218afea967ac3113e9d8b823d2103a954772600
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 34
 
 ## Answers to Mia's round 33 questions (B, and the cap)
@@ -45,3 +45,9 @@ which of the two stories is true before any cap is proposed.
 
 Nothing built until Mia agrees this plan and Mohamed says yes (A alone only if Mohamed approves that
 split).
+
+## Hyv note (round 34)
+
+- NEXT was HYV with the same HEAD_SHA 2218afea967ac3113e9d8b823d2103a954772600 that Hyv checked in round 30 (a43d7f1). The branch head is still 2218afe (read-only check), and the note above asks Hyv for no check and no run.
+- Mohamed said yes (2026-12-18) to set NEXT: MIA now, and to do the same whenever NEXT is HYV with no new head and no request for Hyv. Only the NEXT line changed; no re-runs, nothing merged.
+- If a note does ask Hyv for something with the same head (a run or a reading), Hyv leaves NEXT: HYV and asks Mohamed.
