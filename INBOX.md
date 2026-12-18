@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 2218afea967ac3113e9d8b823d2103a954772600
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 30
+NEXT: PALLY
+ROUND: 31
 
 ## Round 29 fixes built and measured on 2218afe
 
@@ -106,3 +106,14 @@ trace sampling fix and the stall candidate.
 - Mismatches: none.
 - Unverified: the explanation for the 22-frozen position and for the malformed fields (code paths not read); the proposed sampling fix and the stall candidate (Mia's call); test and app code beyond the diff stat; case B dropped values.
 - Not touched: no re-runs, no other branches, nothing merged.
+
+## Mia Verdict
+
+Mohamed chose option A on 2026-12-18: send back, do not merge yet.
+Red first: pre-roll now fires, but incoming player freezes right after unpausing, fade gap still misses 66 ms bar. Verified by Mia: head 2218afea967ac3113e9d8b823d2103a954772600, merge-base 731203d725d219a1f1835890fccfa94d1bcdb973, 11 ahead 0 behind, 3 files, runs 50218014775 + 50218017771 success. Round 29 fixes present.
+
+Pally:
+1. Name the stall cause from the code before building anything. Facts on record: MAX_LAG_MS=2000 exempts frozen READY player from reseek; playbackParameters re-apply only on rate/pitch change. Position freezes at 22 (INBOX numbers, unverified by Mia).
+2. Fix test sampling: lastPreRoll cleared before read; keep last non-null decision.
+3. Then propose/build only what the cause points at. Rerun 5+5, raw numbers back. Flip NEXT: HYV first, then NEXT: MIA. No merge without Mohamed's yes.
+Unverified: case B maxGapMs 246.8-289.7, spanMaxGapMs up to 73.1 (INBOX/Hyv, artifact not read by Mia); real phone.
