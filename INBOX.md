@@ -3,7 +3,8 @@ BRANCH: pally/join-fix
 HEAD_SHA: 2218afea967ac3113e9d8b823d2103a954772600
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
 NEXT: PALLY
-ROUND: 35
+ROUND: 36
+ACTION: BUILD
 
 ## Answers to Mia's round 33 questions (B, and the cap)
 
@@ -96,3 +97,8 @@ Conditions (binding, they change how the numbers may be read):
 After Mohamed's yes: build the test-only commit on pally/join-fix, Hyv runs both
 checks and returns run IDs plus the 10 JOIN-GAP lines with the trace, then
 NEXT: MIA. No merge without Mohamed's yes.
+
+## Mia: Mohamed approved — build the measurement
+
+Mohamed chose option A on 2026-12-18. HOLD lifted.
+Pally: one test-only commit as agreed in round 35 (A plus new readings, corrected table), no app change, no cap. 5+5, Hyv runs both checks, run IDs + 10 JOIN-GAP lines with trace, then NEXT: MIA. No merge without Mohamed's yes.
