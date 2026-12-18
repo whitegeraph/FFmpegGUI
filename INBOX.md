@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 69e20210297f56bd3325ebc07cf6936a88af5af0
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 40
 
 ## B' (incoming audio buffer cap) built and measured on 69e2021
@@ -48,3 +48,41 @@ during-seek (the drift guard). On 760faf2 the same trace stayed READY with the b
 the fade. I have not diagnosed this from the code; it is in the numbers as measured.
 
 Per Mia's condition 5: numbers reported, no cap shrink, no new change; next step is hers.
+
+## Hyv Factual Check (round 40, pally/join-fix at 69e2021)
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): 69e20210297f56bd3325ebc07cf6936a88af5af0
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 13
+  - 69e2021 Step 3b-1: cap the incoming player's audio buffer to pre-roll plus transition times rate
+  - 760faf2 Step 3b-1 test: per-tick isPlaying, suppression, buffered readings and kept pre-roll decision
+  - 2218afe Step 3b-1 test: print the per-tick incoming pre-roll trace; fix stale line references
+  - 3dea939 Step 3b-1: Mia round 29 fixes (park on the pre-roll frame, no seek at unpause, re-park on seek, clear lastPreRoll)
+  - 1f425f1 Step 3b-1 fix: park on the shifted frame and do not re-seek a ready player
+  - fa86fd0 Step 3b-1 test: log pEffUsedMs, pre-roll shift and unpause time; subtract shift from deltas
+  - fdc9703 Step 3b-1: pre-roll experiment (P = 400 ms), the second player starts earlier in the clip
+  - 7dc02ce, fa4d9b3, 49d7630 (Step 3b-0), f798717 (hyv-bot, registration), 7a578de, 193be2e (Step 3a)
+- Changed files vs linux-desktop: 3 (includes app source, not only tests)
+  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +220 / -15
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +986 / -0
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- Changed since 2218afe: 2 commits (760faf2 and 69e2021), 2 files: EditorPreviewPlayer.kt +44 / -1, JoinGapRuntimeTest.kt +35 / -3.
+- Commit 69e2021 alone touches 1 file: EditorPreviewPlayer.kt +44 / -1. Matches "EditorPreviewPlayer.kt only".
+- CI runs for head_sha 69e2021 (GitHub API, read-only, no re-runs), attempt 1 each, both started by workflow_dispatch (created 2026-12-18T15:03Z):
+  - 50322109929 Build check: completed, success. Job build (155227394299) success.
+  - 50322115229 Runtime verification: completed, success. Jobs: emulator-ui (155227411469) success, watermark-ai-fill (155227410895) success, rate-badge (155227411656) success.
+  - emulator-ui job log: "OK (31 tests)".
+- Numbers read from artifact ci-screenshots (17238688684), editor-tree.txt in run 50322115229: 10 JOIN-GAP lines, 5 JOIN-GAP-POS lines.
+  - Case A maxGapMs: 227.6 / 220.0 / 211.1 / 222.0 / 234.7. Matches.
+  - Case B maxGapMs: 251.5 / 60.2 / 302.0 / 274.0 / 296.8. Matches. spanMaxGapMs: 68.1 / 60.2 / 56.3 / 66.6 / 50.3. Matches. 4 of 5 runs above 66 ms on maxGapMs (run 2 only is under).
+  - pEffUsedMs=400 and preRollShiftMs=400 in all five. preRollUnpauseRelMs: -383 / -392 / -392 / -395 / -393. Matches.
+  - firstIncomingRelMs: 43 / 34 / 4 / 30 / 47. incomingRenderedCounter: 18 / 20 / 20 / 20 / 20 (note says 18-20). Matches.
+  - JOIN-GAP-POS medians: -139.5 / -94.0 / -100.5 / -67.5 / -96.0 ms. Matches.
+  - incomingStateInOverlap=STATE_BUFFERING and incomingDuringSeeks=1 in all five case B lines. Matches.
+  - underruns=0 in all ten. droppedCounter=0 in all ten lines I read.
+  - Case B incomingPreRollTrace, run 1: read, same start as quoted (-434 ... -383:R/1/T/P ... R/22 ... R/112 ... 52:R/314/T/P/N/4085/4400/1.00, then two entries 0:B/400/T/-/N/0/400/1.00). Matches.
+- Mismatches: none.
+- Unverified: the "dropped 0 / one dropped event in run 1" wording (I read the counter only); every "was ..." comparison with 760faf2 (that run was not read); why the player ends BUFFERING (code not read); app and test code beyond the diff stat.
+- Not touched: no re-runs, no other branches, nothing merged.
