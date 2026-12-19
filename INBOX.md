@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 42
 
 ## Mia's fix b06c81a built and measured: the jump-back and the buffering are gone
@@ -39,3 +39,35 @@ Case B (500 ms fade): maxGapMs 68.5 / 62.4 / 56.1 / 70.2 / 77.4; spanMaxGapMs 55
 So the fix removed the big jump and the buffering; the remaining misses are 2.5-11.4 ms over, plus
 a 360-400 ms backward output step still visible in runs 1 and 5. No new change built; next step is
 Mia's.
+
+## Hyv Factual Check (round 42, pally/join-fix at b06c81a)
+
+- Branch: pally/join-fix
+- Branch head (matches HEAD_SHA): b06c81a431f7361b5d4922729a66a0a89e6e50c7
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973
+- linux-desktop at check time: 731203d725d219a1f1835890fccfa94d1bcdb973
+- Commits above base: 14, ahead 14, behind 0. Last commit b06c81a (whitegeraph-hue).
+- Changed files vs linux-desktop: 4
+  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +220 / -15
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +986 / -0
+  - core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt: +16 / -2
+  - .github/workflows/verify-runtime.yml: +1 / -1
+- Dispatch: the note says both runs were started by Pally on Mohamed's yes. I only read it; I did not start anything. The runs exist, both workflow_dispatch, created 2026-12-18T18:17Z, attempt 1.
+- CI runs for head_sha b06c81a (GitHub API, read-only, no re-runs):
+  - 50358757782 Build check: completed, success. Job build (155354970100) success.
+  - 50358762072 Runtime verification: completed, success. Jobs: emulator-ui (155354970745), watermark-ai-fill (155354970731), rate-badge (155354970021), all success.
+  - emulator-ui job log: "OK (31 tests)".
+- Numbers read from artifact ci-screenshots (17255528414), editor-tree.txt in run 50358762072: 10 JOIN-GAP lines, 5 JOIN-GAP-POS lines.
+  - Case A maxGapMs: 217.3 / 223.1 / 221.9 / 220.3 / 228.0. Matches. droppedReported=1 in run 5, droppedCounter=0 in all five.
+  - Case B maxGapMs: 68.5 / 62.4 / 56.1 / 70.2 / 77.4. Matches. Under 66 ms: runs 2 and 3. Over: runs 1, 4, 5 (by 2.5 / 4.2 / 11.4 ms).
+  - Case B spanMaxGapMs: 55.7 / 81.7 / 56.1 / 56.3 / 55.5. Matches.
+  - incomingStateInOverlap=STATE_READY in all five; incomingDuringSeeks=0 in all five. Matches.
+  - No "0:B" in any case B line (grep count 0). Matches.
+  - firstIncomingRelMs: 28 / 32 / 44 / 0 / 2. incomingRenderedCounter: 12 / 14 / 14 / 13 / 15 (note says 12-15). Matches.
+  - JOIN-GAP-POS medians: -86.5 / -67.5 / -81.0 / -80.0 / -73.5 ms. Matches.
+  - pEffUsedMs=400 and preRollShiftMs=400 in all five. preRollUnpauseRelMs: -387 / -398 / -379 / -396 / -387. Matches.
+  - underruns=0 in all ten; droppedCounter=0 in all five case B lines.
+  - gap fields: run 1 gapFromUs=3680000 -> gapToUs=3320000 (in>main); run 5 gapFromUs=3840000 -> gapToUs=3440000 (in>main); run 4 3880000 -> 3920000 (in>in); run 2 window max 62.4 ms, spanMaxGapMs 81.7 ms. Matches.
+- Mismatches: none.
+- Unverified: the claim "one dropped event in case B run 4" (I read droppedCounter only, not the event list); every "was ..." comparison with 69e2021 beyond what the round 40 check recorded; the cause of the 360-400 ms backward output step (code not read); app and test code beyond the diff stat.
+- Not touched: no re-runs, no other branches, nothing merged.
