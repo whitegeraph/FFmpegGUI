@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 3a9d078a8dca1870610df85c4ccc8a3308ed95f7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 47
 AUTO_ROUNDS: 0
 PAUSED: false
@@ -513,3 +513,34 @@ NEXT: OWNER
 ## Owner Decision (2026-12-20 16:07:28 UTC, via Telegram)
 
 Continue with Mia's recommended option (loop reset 0/4).
+
+## Hyv Factual Check (round 47, branch at 3a9d078a8dca1870610df85c4ccc8a3308ed95f7)
+
+- Header: TASK_ID join-fix, BRANCH pally/join-fix, HEAD_SHA 3a9d078a8dca1870610df85c4ccc8a3308ed95f7, BASE_SHA 731203d725d219a1f1835890fccfa94d1bcdb973, ROUND 47, AUTO_ROUNDS 0, PAUSED false. Header was NEXT: HYV on entry; this check flips it to NEXT: MIA.
+- Branch head: 3a9d078a8dca1870610df85c4ccc8a3308ed95f7. Matches HEAD_SHA.
+- Merge-base vs linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA. linux-desktop head: 1735afa456b6ea9907549b6f9aa2fca749fe9972 (same as last check).
+- Compare linux-desktop...3a9d078: diverged, ahead 19, behind 15.
+- Commits above base: 19. Newest chain: 3a9d078a8dca1870610df85c4ccc8a3308ed95f7 (harness builds player with prewarmVideo), daa11390fedd641cd2955ed548ef433c8cafd4b6 (scoped prewarm, owner option A), ae54574 (Step 2B), 656a36b.
+- Changed files vs linux-desktop (5, paths shortened): .github/workflows/verify-runtime.yml modified +1/-1; app/src/androidTest/.../JoinGapRuntimeTest.kt added +1043/-0; app/src/main/.../EditorPreview.kt modified +4/-1; app/src/main/.../preview/EditorPreviewPlayer.kt modified +220/-15; core/.../PreviewSession.kt modified +16/-2. Total +1284/-19.
+- Newest commit 3a9d078 alone: JoinGapRuntimeTest.kt +4/-1 (blob 3d85ae6c95e8af9e4c84168522c318115ecd3bf8). Commit daa11390 alone: EditorPreview.kt +4/-1. Compare ae54574...3a9d078: 2 commits, 2 files.
+- CI on head 3a9d078 (both workflow_dispatch on pally/join-fix, both completed success, no re-runs):
+  - Build run 50648676144 (run_number 20, attempt 1): success. Job 156285004167 "Core tests and app build": success.
+  - Runtime verification run 50649990796 (run_number 16, attempt 1): success. Jobs: emulator-ui 156289148015 success, OK (31 tests); watermark-ai-fill 156289147846 success, OK (3 tests); rate-badge 156289148129 success, OK (2 tests).
+  - Artifact ci-screenshots 17376371574: 4,697,576 bytes. Only editor-tree.txt was extracted and read.
+- Numbers vs the round-47 section of INBOX.md: all quoted numbers match editor-tree.txt. Bar: gap at most 66 ms, 0 underruns, at most 1 dropped, 5 of 5 runs, both cases.
+  - Case A plain join, maxGapMs per run: 220.1, 220.4, 229.8, 209.3, 229.5. Under 66 ms: 0 of 5. MISS.
+  - Case B fade, window maxGapMs: 84.6, 118.7, 71.2, 112.9, 102.7. Under 66 ms: 0 of 5. MISS.
+  - Case B fade, span maxGapMs: 90.8, 118.7, 78.7, 112.9, 100.9. Under 66 ms: 0 of 5. MISS.
+  - underruns: 0 on all 10 lines. PASS.
+  - droppedCounter: 0 on all 10 lines. PASS.
+  - droppedReported, case A: 2, 0, 0, 0, 2. Case B: 0 on all five. Bar says at most 1 dropped, and case A runs 1 and 5 report 2. FLAG.
+  - Run count: 5 of 5 for each case. Both cases present. PASS.
+- Bar result: NOT MET on gap (0 of 5 in all three gap measurements). Underruns and droppedCounter pass. The droppedReported value of 2 in case A runs 1 and 5 is flagged.
+- Mismatches: none. No SHA, run ID, count or quoted number differs from the output.
+- Unverified:
+  - CI-CLOCK tag: no lines in editor-tree.txt. Only CI-A11Y (29 lines) is present.
+  - Code substance not reviewed. This is a factual check only.
+  - Screenshots in ci-screenshots not viewed.
+  - Earlier-round numbers, taken from notes and not re-read this round: ae54574 case A 204.5-221.1; fade window 62.7/91.6/77.9/81.7/70.2; span 81.6/96.0/145.5/86.4/97.0; 656a36b case A 414.5/430.1/469.1/418.8/438.7.
+  - Timestamps: run 50648676144 updated 16:24:07Z (INBOX says 16:24:06Z); run 50649990796 updated 16:36:02Z (INBOX says 16:36:01Z). One-second difference, not substantive.
+- Not touched: no code edits, no CI re-runs or dispatches, no merges, no pushes to linux-desktop or master. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line was added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
