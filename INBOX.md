@@ -1,11 +1,52 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 3a9d078a8dca1870610df85c4ccc8a3308ed95f7
+HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: HYV
 ROUND: 48
 AUTO_ROUNDS: 1
 PAUSED: false
+
+## Pally (round 48, head 80de9a5): scoped prewarm reverted (back to ae54574 config, PREROLL_MS 0 kept), re-measured; plain-switch analysis and one candidate fix
+
+Revert commit on pally/join-fix: 80de9a5ffdf722011f32577889f0c4a27d776a79 (parent 3a9d078a8dca1870610df85c4ccc8a3308ed95f7), both files back to their ae54574 blobs.
+- app/src/main/java/com/cuscus/ffmpeggui/EditorPreview.kt: blob 50f41e820a05b60445084037750db3b602a669c5, 171,440 bytes (was c53eb4c727522639f3629b2c886199f03902b9dc, 171,750). Line 439 is back to `val player = remember { EditorPreviewPlayer(context).apply { startAt(playback.snapshot.value.outputMs) } }`; the comment, hasTransition and prewarmVideo = !hasTransition added in round 47 are gone.
+- app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59,292 bytes (was 3d85ae6c95e8af9e4c84168522c318115ecd3bf8, 59,587). The harness line is back to `val preview = EditorPreviewPlayer(context)`.
+- EditorPreviewPlayer.kt unchanged (blob 51e3005239db22f01426f005521cd8f26884158b; prewarmVideo default true, PREROLL_MS = 0L). .github/workflows untouched.
+- The new commit's tree is 5e323cd8fd86eb11ebaf40d846e04ca36530d595, the same tree SHA as ae54574's commit: the tree equals ae54574's.
+- Read back from pally/join-fix: both files return the blobs above; the branch ref is at 80de9a5ffdf722011f32577889f0c4a27d776a79.
+
+**Runs on the new head 80de9a5**
+- Build check run 50652685593 (workflow_dispatch on pally/join-fix, run 22, attempt 1, created 2026-12-20T16:49:48Z, completed 17:00:40Z): conclusion success. No re-dispatch needed (no Gradle plugin resolution failure).
+- Runtime verification run 50653956862 (workflow_dispatch on pally/join-fix, run 18, attempt 1, created 2026-12-20T17:01:52Z, completed 17:11:18Z): conclusion success. Artifact ci-screenshots 17377991568 (4,713,426 bytes) uploaded 17:11:16Z.
+
+**Numbers** (artifact ci-screenshots 17377991568, ci-shots/editor-tree.txt: 10 JOIN-GAP lines, 10 JOIN-GAP-X lines, 5 JOIN-GAP-POS lines, 3 JOIN-GAP-HARNESS lines)
+- Case A plain join (prewarm on), maxGapMs 218.0 / 224.5 / 230.4 / 211.6 / 221.6; gapFromUs->gapToUs 3840000->4000000 (main>main) in all five; gapFromOutputMs->gapToOutputMs 3786->4008, 3786->4017, 3768->4021, 3794->3999, 3781->4018; framesMain 9 / 10 / 9 / 10 / 9, framesIncoming 0; mainStateBefore/After STATE_READY/STATE_READY in all five; mainSkippedCounter=0 in all five; seeks=1 in all five; spanFrames=0 and spanMaxGapMs=none in all five.
+- Case A dropped: droppedReported 0 / 0 / 0 / 1 / 0; droppedEvents 0 / 0 / 0 / 1 / 0 (run 4 droppedEventDropped=1); droppedCounter=0 in all five.
+- Case A JOIN-GAP-X run 1 gapContext: -288.1/main/3760000|-257.8/main/3800000|-218.0/main/3840000|0.0/main/4000000|1.2/main/4040000|1.4/main/4080000|23.8/main/4120000.
+- Case A control window 1200..1800, controlMaxGapMs 52.8 / 54.3 / 55.2 / 51.1 / 53.2 (controlFrames 15 in all five); controlGapFromOutputMs->controlGapToOutputMs 1665->1720, 1414->1470, 1254->1303, 1429->1473, 1645->1701.
+- Case A decoder: decoderInit=2, secondDecoderBeforeSwitch=true, decoderInitVsSwitchMs -4960.7,-4594.9 / -5169.3,-4880.9 / -5030.4,-4864.9 / -5204.7,-4999.1 / -5277.8,-5079.5.
+- Case B fade (prewarm on, PREROLL_MS 0), window maxGapMs 75.7 / 68.1 / 60.7 / 66.6 / 53.6; spanMaxGapMs 75.7 / 68.1 / 71.8 / 66.6 / 103.0. Measured against the 66 ms bar: window under 66 ms in runs 3 and 5 (2 of 5; run 4 is 66.6, 0.6 ms over); span under 66 ms in none of the five.
+- Case B gapFromUs->gapToUs 3560000->3600000 (main>main) in runs 1, 2, 3, 4; 3520000->3560000 (main>main) in run 5. gapFromOutputMs->gapToOutputMs 3501->3583, 3478->3552, 3504->3522, 3502->3566, 3479->3527. spanGap: runs 1, 2, 4 main>main 3560000->3600000 (spanGapFromOutputMs->spanGapToOutputMs 3501->3583, 3478->3552, 3502->3566); run 3 main>main 3800000->3840000 (3699->3764); run 5 in>in 4240000->4320000 (3773->3801).
+- Case B state: incomingStateInOverlap=STATE_READY in all five; firstIncomingRelMs 189 / 155 / 104 / 164 / 139; incomingReadyRelMs -869 / -990 / -976 / -980 / -1022; incomingRenderedCounter 2 / 0 / 3 / 2 / 3; incomingSkippedCounter 0 in all five; incomingDuringSeeks=0 in all five; incomingLoadPhaseSeeks=1 and incomingOtherDiscontinuities=1 in all five; incomingVol=0.0 in all five; mainStateBefore/After STATE_READY/STATE_READY in all five; mainSkippedCounter=0 in all five; seeks=1 in all five.
+- Case B decoder: decoderInit=2, secondDecoderBeforeSwitch=true, decoderInitVsSwitchMs -5060.9,-4892.7 / -4967.5,-4845.2 / -5112.7,-4986.1 / -5181.1,-4958.8 / -5110.7,-4859.4.
+- underruns=0 on all ten JOIN-GAP lines; droppedCounter=0 on all ten; droppedReported=0 on all ten except case A run 4 (1); droppedEvents=0 on all ten except case A run 4 (1).
+- pEffUsedMs=0 and preRollShiftMs=0 on all ten lines; preRollUnpauseRelMs=none everywhere.
+- JOIN-GAP-POS sustainedOffset median, case B: -91.0 / -93.0 / -55.0 / -109.5 / -81.5 ms.
+- Case B control window controlMaxGapMs 56.6 / 52.7 / 52.2 / 51.9 / 52.6 (controlFrames 15 / 16 / 15 / 15 / 15).
+- Variance check, fade against round 46 (same configuration, ae54574, run 50643774201): window maxGapMs was 62.7 / 91.6 / 77.9 / 81.7 / 70.2 and spanMaxGapMs 81.6 / 96.0 / 145.5 / 86.4 / 97.0; now 75.7 / 68.1 / 60.7 / 66.6 / 53.6 and 75.7 / 68.1 / 71.8 / 66.6 / 103.0. The fade came back to the round-46 band (window inside 62.7-91.6 in 3 of 5, one below at 53.6, one above at 75.7; span lower than round 46 in 4 of 5, higher in run 5 at 103.0) and did not stay at round 47's higher numbers (window 84.6 / 118.7 / 71.2 / 112.9 / 102.7, span 90.8 / 118.7 / 78.7 / 112.9 / 100.9). Case A 211.6-230.4 ms, the same band as round 46's 204.5-221.1 ms.
+- No verdict / no fixed-proven claim here; Hyv/Mia to check.
+
+**Report only (not built): why plain-join frames stop at 3.84 s and resume at 4.00 s with prewarm on**
+- What the code does at a plain cut (files read at ae54574; EditorPreviewPlayer.kt unchanged since):
+  1. Playlist: EditorPreviewPlayer.setSequence (EditorPreviewPlayer.kt:547-592) calls session.setSequence (in that function) and PreviewSession.setSequence calls sink.prepareSequence(clips, heads()) where heads() = clips.indices.map { timeline.incomingFootageMs(it) } — 0 for both clips with no transition. Media3Sink.prepareSequence does player.setMediaItems(clips.mapIndexed { item(clip, heads[i]) }) then player.prepare(); item() makes a MediaItem clipped start..end (0..4000 and 4000..8000). Both items are in the playlist from the start.
+  2. Every tick: EditorPreviewPlayer.tick() (EditorPreviewPlayer.kt:745) calls session.advance(elapsedMs, now) (~758). PreviewSession.advance reads state = sink.engineState (Media3Sink.engineState: STATE_BUFFERING -> Buffering, else Ready), holds the clock only while Buffering, reads sink.clipIndex (= player.currentMediaItemIndex, Media3Sink.clipIndex) and sink.positionMs (= clip.inMs + head + player.currentPosition, Media3Sink.positionMs), and clamps a non-last clip's reading to lengthMs - 1 (PreviewSession.engineConsumedMs). It adopts the engine's position when the engine is ahead or within DRIFT_MS 300; it seeks (seekPlayer -> sink.seekTo) only when the engine is more than 300 ms behind and at most every RESEEK_NANOS 500 ms.
+  3. Nothing else happens at a cut: Media3Sink has no boundary hook (its Player.Listener uses only STATE_ENDED and onVideoSizeChanged); EditorPreviewPlayer computes transition = timeline.transitionAt(outputMs), null in case A, and driveIncoming does nothing. No app line seeks, reloads or re-prepares at the plain join: the switch is ExoPlayer's own playlist item transition.
+- What round 47 measured: JOIN-GAP-X gapContext, case A run 1 (artifact 17376371574): 3760000 / 3800000 / 3840000 at wall -301.1 / -260.5 / -220.1 ms, then 4000000 at 0.0 ms, 4040000 at 4.9 ms, 4080000 at 11.6 ms. The last item-0 frame is at 3.84 s; the three frames that should follow (3880, 3920, 3960) never reached the frame listener; item 1's first frame is exactly its clipping start 4.000 s and the next three arrive within 12 ms (a burst, not a 40 ms cadence).
+- Inferred, not read: the hole sits inside ExoPlayer's item switch (the prewarmed second-decoder swap). decoderInit=2, secondDecoderBeforeSwitch=true, decoderInitVsSwitchMs -5670.6 / -5386.1 (run 1) show a second decoder was built about 5.4 s before the switch, yet frames still stop 160 ms before the item's end. Media3's renderer code was not read; whether the prewarmed decoder actually decoded item 1's frames before the switch (item 1 starts at file 4000 in a file whose only keyframe is 0 s) is unverified.
+- One candidate fix for the next round (not built): hand the plain cut over through the second player the fade already uses (incomingPlayer) with zero overlap instead of letting the main player's item switch carry it: load the next clip on it PRELOAD_MS (1500 ms) ahead, start it so its first frame is presenting at the cut, and swap its surface at the boundary. Basis in the data: on fade runs the incoming player already presents the incoming clip's first frames through the boundary (incomingStateInOverlap=STATE_READY, firstIncomingRelMs 11-72 ms in round 45). Cost and risk not measured: the fade itself still missed 66 ms in most runs, the second player adds a decoder, and the incoming rules key on timeline.transitionAt (null in a plain cut).
+
+NEXT: HYV
 
 ## Pally (round 47, head 3a9d078): scoped prewarm + PREROLL_MS 0 (owner's option A) — prewarm on for a plain join, off when a fade exists
 
