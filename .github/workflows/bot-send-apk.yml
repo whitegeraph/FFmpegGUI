@@ -22,6 +22,7 @@ permissions:
 jobs:
   send-apk:
     runs-on: ubuntu-24.04
+    environment: bot-prod
     timeout-minutes: 5
     steps:
       - name: Find newest green Build check artifact and send to Telegram

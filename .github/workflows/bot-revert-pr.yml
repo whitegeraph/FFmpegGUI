@@ -1,0 +1,102 @@
+name: Bot create Revert PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Merged PR number to revert'
+        type: string
+        required: true
+      merge_sha:
+        description: 'Merge commit SHA on linux-desktop'
+        type: string
+        required: true
+      pr_title:
+        description: 'Original PR title'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  revert:
+    runs-on: ubuntu-24.04
+    environment: bot-prod
+    timeout-minutes: 5
+    steps:
+      - name: Checkout linux-desktop full history
+        uses: actions/checkout@v5
+        with:
+          ref: linux-desktop
+          fetch-depth: 0
+
+      - name: Create clean revert branch and PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_ALERT_BOT_TOKEN: ${{ secrets.TG_ALERT_BOT_TOKEN }}
+          TG_OWNER_CHAT_ID: ${{ secrets.TG_OWNER_CHAT_ID }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          MERGE_SHA: ${{ inputs.merge_sha }}
+          PR_TITLE: ${{ inputs.pr_title }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import html, json, os, subprocess, time, urllib.request
+
+          repo = os.environ["REPO"]
+          pr_num = os.environ["PR_NUMBER"].strip()
+          merge_sha = os.environ["MERGE_SHA"].strip()
+          pr_title = os.environ.get("PR_TITLE", "").strip() or f"PR #{pr_num}"
+          token = os.environ["TG_ALERT_BOT_TOKEN"].strip()
+          chat_id = os.environ["TG_OWNER_CHAT_ID"].strip()
+
+          def tg_send(text, markup=None):
+              body = {"chat_id": chat_id, "text": text[:3950], "parse_mode": "HTML", "disable_web_page_preview": True}
+              if markup:
+                  body["reply_markup"] = markup
+              req = urllib.request.Request(
+                  f"https://api.telegram.org/bot{token}/sendMessage",
+                  data=json.dumps(body).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+              )
+              urllib.request.urlopen(req, timeout=20).read()
+
+          def run(cmd, check=True):
+              return subprocess.run(cmd, capture_output=True, text=True, check=check)
+
+          branch = f"revert/pr-{pr_num}-{int(time.time()) % 10000}"
+          run(["git", "config", "user.name", "FFmpegGUI Bot"])
+          run(["git", "config", "user.email", "actions@users.noreply.github.com"])
+          run(["git", "checkout", "-b", branch, "linux-desktop"])
+
+          parents = run(["git", "rev-list", "--parents", "-n", "1", merge_sha]).stdout.strip().split()
+          rev_cmd = ["git", "revert", "--no-edit", "-m", "1", merge_sha] if len(parents) > 2 else ["git", "revert", "--no-edit", merge_sha]
+          proc = run(rev_cmd, check=False)
+          if proc.returncode != 0:
+              err = (proc.stderr or proc.stdout or "conflict")[:500]
+              tg_send(
+                  f"<b>⚙️ #SYSTEM — ⚠️ Revert Conflict on PR #{html.escape(pr_num)}</b>\n"
+                  f"Could not auto-revert <code>{html.escape(merge_sha[:7])}</code> cleanly:\n"
+                  f"<blockquote expandable><code>{html.escape(err)}</code></blockquote>"
+              )
+              raise SystemExit(1)
+
+          run(["git", "push", "-u", "origin", branch])
+          title = f"Revert #{pr_num}: {pr_title}"[:120]
+          body = f"Clean automated revert of PR #{pr_num} (`{merge_sha}`), triggered from Telegram Command Center."
+          pr_url = run(["gh", "pr", "create", "-R", repo, "--base", "linux-desktop", "--head", branch, "--title", title, "--body", body]).stdout.strip()
+          new_num = pr_url.rstrip("/").split("/")[-1]
+          tg_send(
+              f"<b>⚙️ #SYSTEM — ⏪ Revert PR #{html.escape(new_num)} Ready</b>\n"
+              f"Reverts <code>#{html.escape(pr_num)}</code> ({html.escape(pr_title)})\n"
+              f"Tap below to merge cleanly into <code>linux-desktop</code>:",
+              {
+                  "inline_keyboard": [
+                      [{"text": f"🔀 Merge Revert #{new_num}", "callback_data": f"m:ask:{new_num}"}, {"text": "✖ Close", "callback_data": "act:close"}]
+                  ]
+              },
+          )
+          print(f"Created Revert PR #{new_num}: {pr_url}")
+          PY

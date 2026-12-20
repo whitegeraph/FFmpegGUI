@@ -1,17 +1,12 @@
 name: Agent inbox Telegram trigger
 
 on:
-  push:
-    branches:
-      - agent-inbox
-    paths:
-      - 'INBOX.md'
   workflow_dispatch:
     inputs:
       dry_run:
         description: 'Validate without sending Telegram messages'
         type: boolean
-        default: true
+        default: false
       force:
         description: 'Ignore duplicate guard against previous commit'
         type: boolean
@@ -35,11 +30,17 @@ concurrency:
 jobs:
   dispatch:
     runs-on: ubuntu-24.04
+    environment: bot-prod
     timeout-minutes: 7
     steps:
-      - name: Checkout agent-inbox history
+      - name: Checkout trusted scripts (protected linux-desktop)
+        uses: actions/checkout@v5
+
+      - name: Checkout agent-inbox data only
         uses: actions/checkout@v5
         with:
+          ref: agent-inbox
+          path: inbox-data
           fetch-depth: 25
 
       - name: Set up Python
@@ -63,11 +64,9 @@ jobs:
           INPUT_TEST_ALERT: ${{ inputs.test_alert }}
           INPUT_WAKE_TARGET: ${{ inputs.wake_target }}
         run: |
-          ARGS="--inbox INBOX.md --max-auto-rounds 4"
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ "$INPUT_DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
-            if [ "$INPUT_FORCE" = "true" ]; then ARGS="$ARGS --force"; fi
-            if [ "$INPUT_TEST_ALERT" = "true" ]; then ARGS="$ARGS --test-alert"; fi
-            if [ -n "$INPUT_WAKE_TARGET" ]; then ARGS="$ARGS --wake-target $INPUT_WAKE_TARGET"; fi
-          fi
+          ARGS="--inbox inbox-data/INBOX.md --max-auto-rounds 4"
+          if [ "$INPUT_DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ "$INPUT_FORCE" = "true" ]; then ARGS="$ARGS --force"; fi
+          if [ "$INPUT_TEST_ALERT" = "true" ]; then ARGS="$ARGS --test-alert"; fi
+          if [ -n "$INPUT_WAKE_TARGET" ]; then ARGS="$ARGS --wake-target $INPUT_WAKE_TARGET"; fi
           python .github/scripts/inbox_dispatch.py $ARGS

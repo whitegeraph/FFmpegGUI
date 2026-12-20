@@ -1,9 +1,6 @@
 name: Bot delayed agent question watcher
 
 on:
-  schedule:
-    # Every 5 minutes — silently checks Pally & Hyv for delayed QUESTION FOR YOU replies
-    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -25,12 +22,11 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-24.04
+    environment: bot-prod
     timeout-minutes: 3
     steps:
-      - name: Checkout agent-inbox
+      - name: Checkout trusted scripts (protected linux-desktop)
         uses: actions/checkout@v5
-        with:
-          ref: agent-inbox
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -40,7 +36,7 @@ jobs:
       - name: Install Telethon
         run: python -m pip install --quiet telethon==1.46.0
 
-      - name: Check for delayed agent questions
+      - name: Check for delayed agent questions & late direct replies
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_API_ID: ${{ secrets.TG_API_ID }}

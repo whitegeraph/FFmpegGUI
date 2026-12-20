@@ -2,8 +2,8 @@ name: Backup mirror to GitLab
 
 on:
   push:
-  schedule:
-    - cron: '0 2 * * *'
+    branches:
+      - linux-desktop
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,7 @@ concurrency:
 jobs:
   mirror:
     runs-on: ubuntu-24.04
+    environment: bot-prod
     timeout-minutes: 15
     steps:
       - name: Check backup secrets

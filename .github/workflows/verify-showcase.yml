@@ -13,6 +13,8 @@ on:
       - '.github/workflows/bot-*.yml'
       - '.github/workflows/backup-gitlab.yml'
       - '.github/workflows/agent-inbox-trigger.yml'
+      - '.github/scripts/**'
+      - 'tools/telegram-bot-worker/**'
   workflow_dispatch:
 
 permissions:
