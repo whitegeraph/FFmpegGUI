@@ -26,7 +26,7 @@ BOT_MAP = {
     "PALLY": ("@PallyAI_bot", "🟣 #PALLY"),
     "HYV": ("@usehyvbot", "🔵 #HYV"),
 }
-MIA_TAG = "🟢 #MIA"
+MIA_TAG = "🟡 #MIA"
 SYS_TAG = "⚙️ #SYSTEM"
 
 
@@ -69,8 +69,8 @@ def split_tagged_message(text: str, max_len: int = 3900) -> list[str]:
     first_nl = text.find("\n")
     tag_line = text[:first_nl].strip() if first_nl != -1 else ""
     body = text[first_nl + 1 :] if first_nl != -1 else text
-    prefix = f"{tag_line} (cont.)\n" if tag_line.startswith(("🟣", "🔵", "🟢", "⚙️")) else ""
-    first_prefix = f"{tag_line}\n" if tag_line.startswith(("🟣", "🔵", "🟢", "⚙️")) else ""
+    prefix = f"{tag_line} (cont.)\n" if tag_line.startswith(("🟣", "🔵", "🟡", "⚙️")) else ""
+    first_prefix = f"{tag_line}\n" if tag_line.startswith(("🟣", "🔵", "🟡", "⚙️")) else ""
 
     chunks: list[str] = []
     remaining = body
