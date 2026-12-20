@@ -190,26 +190,7 @@ def evaluate_stalls(
                 alerts.append((msg, {"inline_keyboard": rows}))
                 new_state["inbox_sha"] = sha
 
-    # 2. Check CHAT-MIA.md
-    if mia_text and mia_commit:
-        hdr = parse_headers(mia_text)
-        status = hdr.get("STATUS", "").upper()
-        sha, ts = mia_commit
-        age_min = max(0, (now_ts - ts) // 60)
-        if status == "WAITING_FOR_MIA" and age_min >= threshold_minutes:
-            if state.get("mia_sha") != sha:
-                msg_id = hdr.get("MSG_ID", "unknown")
-                msg = (
-                    f"<b>{esc(SYS_TAG)} — ⏰ Mia Chat Waiting ({esc(format_age(age_min))})</b>\n"
-                    f"<code>CHAT-MIA.md</code> is still waiting on <b>🟡 #MIA</b> (sent <code>{esc(msg_id)}</code>).\n"
-                    f"<i>Her scheduled watcher may have paused.</i>"
-                )
-                markup = {
-                    "inline_keyboard": [[{"text": "📄 View CHAT-MIA.md", "callback_data": "r:a:CHAT-MIA.md"}]]
-                }
-                alerts.append((msg, markup))
-                new_state["mia_sha"] = sha
-
+    # Note: CHAT-MIA.md moved to isolated private repo whitegeraph/owner-chat (has its own watchdog).
     return alerts, new_state
 
 

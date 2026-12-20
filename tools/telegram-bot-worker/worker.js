@@ -1,14 +1,15 @@
-// FFmpegGUI Telegram Command Center v6 — Complete Mobile Control Edition (Cloudflare Worker)
-// - Single In-Place Control Panel (tabs, Status, Digest, CI, PRs, Reports, YT, Labs, Health edit ONE panel + [✖ Close])
-// - Screenshots & Media: caption @agent or drop unlabelled for 1-tap picker (Mia saves to PRIVATE labs repo!)
+// FFmpegGUI Telegram Command Center v7 — Isolated owner-chat Private Channel Edition (Cloudflare Worker)
+// - Single In-Place Control Panel + reaction receipts (⚡/👀) + 7-command slim slash menu
+// - Isolated Private Channel: all Mia chats, screenshots & files live in whitegeraph/owner-chat (ZERO Pally/Hyv access!)
+// - Screenshots, PDFs & Media: caption @agent or drop unlabelled for 1-tap picker
 // - Team Huddle (/discuss) + 1-tap [🚀 Start Task from Huddle] + swipe-reply /task with active-task safety guard
-// - Swipe-to-Forward: swipe-reply any bubble + @pally/@hyv/@mia/@all to forward that quoted message
-// - YouTube & Labs Quick Ideas (/idea): 1-tap picker -> private IDEAS.md + notifies Mia
-// - 45-min Daytime Stall Watchdog recovery buttons (wake:PALLY/HYV) + 1-tap 🩺 Health Check (/health)
+// - Swipe-to-Forward + YouTube & Labs Quick Ideas (/idea) + 45-min Stall Watchdog + 1-tap 🩺 Health Check (/health)
 
 const DEFAULT_OWNER = "whitegeraph";
 const MAIN_REPO = "FFmpegGUI";
+const OWNER_CHAT_REPO = "owner-chat";
 const ALL_REPOS = ["FFmpegGUI", "labs", "yt-channels"];
+const FILE_REPOS = ["FFmpegGUI", "owner-chat", "labs", "yt-channels"];
 const PROTECTED_BRANCHES = new Set(["linux-desktop", "master", "agent-inbox"]);
 const IDEA_TARGETS = {
   ar: { repo: "yt-channels", path: "arabic-with-mohamed/IDEAS.md", label: "Arabic with Mohamed (YT)" },
@@ -227,7 +228,7 @@ export function menuView(tab = "home") {
         "<b>⚙️ #SYSTEM — 👥 Agents</b>\n" +
         "<blockquote expandable>" +
         "• <b>🟣 Ask Pally / 🔵 Ask Hyv</b> — opens reply box for text or voice note\n" +
-        "• <b>🟡 Ask Mia</b> — queues a text question in <code>CHAT-MIA.md</code>\n" +
+        "• <b>🟡 Ask Mia</b> — private <code>owner-chat/CHAT-MIA.md</code> (zero Pally/Hyv access)\n" +
         "• <b>📢 Ask All</b> — broadcasts to all 3 agents at once\n" +
         "• <b>💬 Team Huddle</b> — Pally &amp; Hyv debate your topic automatically (+ Mia)\n" +
         "• <b>Swipe-to-Forward</b> — swipe-reply any bubble + <code>@pally</code>/<code>@hyv</code>/<code>@mia</code>\n" +
@@ -499,8 +500,8 @@ async function handleAskPrompt(chatId, c, kind) {
       reply_markup: { force_reply: true, input_field_placeholder: "Message or voice note for Hyv..." },
     });
   } else if (kind === "MIA") {
-    await c.tgSend(chatId, "<b>🟡 #MIA</b> ↩️ Type (or keyboard mic) for <code>CHAT-MIA.md</code>:", {
-      reply_markup: { force_reply: true, input_field_placeholder: "Question for Mia..." },
+    await c.tgSend(chatId, "<b>🟡 #MIA</b> ↩️ Type (or keyboard mic) for private <code>owner-chat</code>:", {
+      reply_markup: { force_reply: true, input_field_placeholder: "Private message for Mia..." },
     });
   } else if (kind === "ALL") {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #ALL_PROMPT ↩️ Broadcast to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA:", {
@@ -671,7 +672,7 @@ async function handleCiAction(chatId, c, cbId, action, runId) {
 }
 
 async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Direct chat to Mia") {
-  const existing = await c.getRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md");
+  const existing = await c.getRepoFile(OWNER_CHAT_REPO, "main", "CHAT-MIA.md");
   const msgId = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
   let priorBlock = "";
   if (existing && /^STATUS:\s*WAITING_FOR_MIA\b/im.test(existing.text)) {
@@ -687,8 +688,8 @@ async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Dir
   const miaDoc =
     `STATUS: WAITING_FOR_MIA\nMSG_ID: ${msgId}\nFROM: OWNER\n\n` +
     `${priorBlock}## ${sectionTitle} (${msgId})\n\n${sectionBody}\n\n` +
-    `Mia: replace STATUS with REPLIED_BY_MIA and write your plain-English reply below (3-line BRIEF first), then push CHAT-MIA.md to agent-inbox.\n`;
-  await c.putRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `${commitPrefix} (${msgId})`);
+    `Mia: replace STATUS with REPLIED_BY_MIA, write your plain-English reply under \`## Mia Reply\` (3-line BRIEF first), and push CHAT-MIA.md to ${c.owner}/${OWNER_CHAT_REPO} (main).\n`;
+  await c.putRepoFile(OWNER_CHAT_REPO, "main", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `${commitPrefix} (${msgId})`);
   return msgId;
 }
 
@@ -744,12 +745,12 @@ async function handlePhotoSend(chatId, c, target, fileId, caption = "", ackMsgId
   if (target === "MIA" || target === "ALL") {
     const { bytes, ext } = await c.tgDownloadFile(fileId);
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
-    miaMediaPath = `inbox-media/${stamp}.${ext}`;
-    await c.putRepoBytes("labs", "main", miaMediaPath, bytes, null, `Private screenshot for Mia (${stamp})`);
+    miaMediaPath = `media/${stamp}.${ext}`;
+    await c.putRepoBytes(OWNER_CHAT_REPO, "main", miaMediaPath, bytes, null, `Private screenshot for Mia (${stamp})`);
     await appendToMiaChat(
       c,
       "Private Screenshot from Mohamed",
-      `Saved privately in \`${c.owner}/labs\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this screenshot.)"}`,
+      `Saved privately in \`${c.owner}/${OWNER_CHAT_REPO}\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this screenshot.)"}`,
       "Private screenshot for Mia"
     );
   }
@@ -772,9 +773,9 @@ async function handlePhotoSend(chatId, c, target, fileId, caption = "", ackMsgId
   const emoji = target === "MIA" ? "👀" : "⚡";
   const reacted = await c.tgReact(chatId, ackMsgId, emoji);
   if (cbId) {
-    await c.tgToast(cbId, target === "MIA" ? "👀 Saved privately in labs for Mia" : `⚡ Screenshot sent to ${target}`);
+    await c.tgToast(cbId, target === "MIA" ? "👀 Saved privately in owner-chat for Mia" : `⚡ Screenshot sent to ${target}`);
   } else if (!reacted) {
-    await c.tgSend(chatId, target === "MIA" ? `<b>⚙️ #SYSTEM</b> · 📷 Saved privately in <code>labs/${esc(miaMediaPath)}</code> for 🟡 #MIA.` : `<i>📷 Screenshot → ${esc(target)}…</i>`);
+    await c.tgSend(chatId, target === "MIA" ? `<b>⚙️ #SYSTEM</b> · 📷 Saved privately in <code>owner-chat/${esc(miaMediaPath)}</code> for 🟡 #MIA.` : `<i>📷 Screenshot → ${esc(target)}…</i>`);
   }
 }
 
@@ -797,12 +798,12 @@ async function handleDocumentSend(chatId, c, target, fileId, rawFileName, fileSi
     } else {
       const { bytes } = await c.tgDownloadFile(fileId);
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
-      miaMediaPath = `inbox-media/${stamp}-${safeName}`;
-      await c.putRepoBytes("labs", "main", miaMediaPath, bytes, null, `Private file for Mia (${safeName})`);
+      miaMediaPath = `media/${stamp}-${safeName}`;
+      await c.putRepoBytes(OWNER_CHAT_REPO, "main", miaMediaPath, bytes, null, `Private file for Mia (${safeName})`);
       await appendToMiaChat(
         c,
         "Private File from Mohamed",
-        `Saved privately in \`${c.owner}/labs\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this file.)"}`,
+        `Saved privately in \`${c.owner}/${OWNER_CHAT_REPO}\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this file.)"}`,
         `Private file for Mia (${safeName})`
       );
     }
@@ -826,9 +827,9 @@ async function handleDocumentSend(chatId, c, target, fileId, rawFileName, fileSi
   const emoji = target === "MIA" ? "👀" : "⚡";
   const reacted = await c.tgReact(chatId, ackMsgId, emoji);
   if (cbId) {
-    await c.tgToast(cbId, target === "MIA" ? `👀 Saved ${safeName} privately in labs for Mia` : `⚡ Sent ${safeName} to ${target}`);
+    await c.tgToast(cbId, target === "MIA" ? `👀 Saved ${safeName} privately in owner-chat for Mia` : `⚡ Sent ${safeName} to ${target}`);
   } else if (!reacted) {
-    await c.tgSend(chatId, target === "MIA" ? `<b>⚙️ #SYSTEM</b> · 📎 Saved privately in <code>labs/${esc(miaMediaPath)}</code> for 🟡 #MIA.` : `<i>📎 ${esc(safeName)} → ${esc(target)}…</i>`);
+    await c.tgSend(chatId, target === "MIA" ? `<b>⚙️ #SYSTEM</b> · 📎 Saved privately in <code>owner-chat/${esc(miaMediaPath)}</code> for 🟡 #MIA.` : `<i>📎 ${esc(safeName)} → ${esc(target)}…</i>`);
   }
 }
 
@@ -871,13 +872,14 @@ async function handleIdeaSave(chatId, c, key, rawIdea, ackMsgId = null, cbId = n
 }
 
 async function handleHealth(chatId, c, editMsgId = null) {
-  const [rateRes, rMain, rLabs, rYt, inboxC, miaC, bMain, bLabs, bYt] = await Promise.all([
+  const [rateRes, rMain, rOwnerChat, rLabs, rYt, inboxC, miaC, bMain, bLabs, bYt] = await Promise.all([
     c.gh("/rate_limit"),
     c.gh(`/repos/${c.owner}/FFmpegGUI`),
+    c.gh(`/repos/${c.owner}/${OWNER_CHAT_REPO}`),
     c.gh(`/repos/${c.owner}/labs`),
     c.gh(`/repos/${c.owner}/yt-channels`),
     c.gh(`/repos/${c.owner}/${MAIN_REPO}/commits?sha=agent-inbox&path=INBOX.md&per_page=1`),
-    c.gh(`/repos/${c.owner}/${MAIN_REPO}/commits?sha=agent-inbox&path=CHAT-MIA.md&per_page=1`),
+    c.gh(`/repos/${c.owner}/${OWNER_CHAT_REPO}/commits?sha=main&path=CHAT-MIA.md&per_page=1`),
     c.gh(`/repos/${c.owner}/FFmpegGUI/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
     c.gh(`/repos/${c.owner}/labs/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
     c.gh(`/repos/${c.owner}/yt-channels/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
@@ -908,13 +910,13 @@ async function handleHealth(chatId, c, editMsgId = null) {
 
   const lines = [
     "<b>⚙️ #SYSTEM — 🩺 Health Check</b>",
-    `• <b>Worker:</b> v6.1 ✅`,
+    `• <b>Worker:</b> v7 ✅`,
     `• <b>GitHub PAT:</b> ${rateRes.ok ? `✅ (${rem ?? "?"} req left)` : `❌ HTTP ${rateRes.status}`}`,
-    `• <b>Repos:</b> FFmpeg ${repoOk(rMain)} · labs ${repoOk(rLabs)} · yt ${repoOk(rYt)}`,
+    `• <b>Repos:</b> FFmpeg ${repoOk(rMain)} · owner-chat ${repoOk(rOwnerChat)} · labs ${repoOk(rLabs)} · yt ${repoOk(rYt)}`,
     `• <b>Spare Telegram:</b> ${tgCheck.ok ? "⏳ verifying (~10s)…" : `❌ dispatch ${tgCheck.status}`}`,
     "<blockquote expandable>" +
       `• <b>INBOX.md updated:</b> ${esc(ageOf(inboxC))}\n` +
-      `• <b>CHAT-MIA.md updated:</b> ${esc(ageOf(miaC))}\n` +
+      `• <b>owner-chat/CHAT-MIA.md:</b> ${esc(ageOf(miaC))}\n` +
       `• <b>GitLab backups:</b> ${fmtB("FFmpeg", bMain)} · ${fmtB("labs", bLabs)} · ${fmtB("yt", bYt)}` +
       "</blockquote>",
   ];
@@ -1357,6 +1359,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       else if (data.startsWith("m:no:")) await handlePrs(chatId, c, msgId);
       else if (data.startsWith("d:y:")) await handleRepoBrowser(chatId, c, "yt-channels", "y", data.slice(4), msgId);
       else if (data.startsWith("d:l:")) await handleRepoBrowser(chatId, c, "labs", "l", data.slice(4), msgId);
+      else if (data.startsWith("r:o:")) await handleFileDownload(chatId, c, OWNER_CHAT_REPO, "main", data.slice(4));
       else if (data.startsWith("r:a:")) await handleFileDownload(chatId, c, MAIN_REPO, "agent-inbox", data.slice(4));
       else if (data.startsWith("r:c:")) await handleFileDownload(chatId, c, MAIN_REPO, "agent-inbox", `docs/context/${data.slice(4)}`);
       else if (data.startsWith("r:h:")) await handleFileDownload(chatId, c, MAIN_REPO, "linux-desktop", `docs/handoff/${data.slice(4)}`);
@@ -1539,7 +1542,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     else if (cmd === "/report" || cmd === "/reports") await handleReportsList(chatId, c, null);
     else if (cmd === "/file") {
       if (!arg) await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>/file CONSTRAINTS.md</code> or <code>/file yt-channels Arabic-with-Mohamed.md</code>");
-      else if (ALL_REPOS.includes(rest[0]) && rest.length >= 2) {
+      else if (FILE_REPOS.includes(rest[0]) && rest.length >= 2) {
         await handleFileDownload(chatId, c, rest[0], rest[0] === MAIN_REPO ? "linux-desktop" : "main", rest.slice(1).join(" "));
       } else await handleFileDownload(chatId, c, MAIN_REPO, "linux-desktop", arg);
     } else if (cmd === "/apk") {
@@ -1575,7 +1578,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: "6.1" }), {
+      return new Response(JSON.stringify({ ok: true, version: 7 }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });

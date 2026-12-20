@@ -618,18 +618,12 @@ async def _run_team_huddle(
                 {"inline_keyboard": [[{"text": "💬 Check Pally Reply", "callback_data": "cr:PALLY"}]]},
             )
 
-        if not skip_mia:
-            ok, detail = mia_publisher(clean_topic, pally_1, hyv_2, pally_3)
-            if ok:
-                sender(
-                    [f"<b>{esc(SYS_TAG)}</b> · ✅ Huddle done — both views queued for 🟡 #MIA (<code>CHAT-MIA.md</code>)."],
-                    None,
-                )
-            else:
-                sender(
-                    [f"<b>{esc(SYS_TAG)}</b> · ✅ Huddle done (couldn't queue 🟡 #MIA: <code>{esc(detail)}</code>)."],
-                    None,
-                )
+        # Team Huddle stays strictly on FFmpegGUI (Pally <-> Hyv); Mohamed can swipe-reply @mia
+        # on any bubble to route into his isolated private whitegeraph/owner-chat repo.
+        sender(
+            [f"<b>{esc(SYS_TAG)}</b> · ✅ Huddle done — tap <b>Start Task</b> above, or swipe-reply <code>@mia</code> for Mia's view."],
+            None,
+        )
         return 0, "Completed Team Huddle."
     finally:
         if client is not None:
