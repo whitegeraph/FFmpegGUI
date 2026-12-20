@@ -27,8 +27,8 @@ jobs:
           RESP=$(curl -sS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/setMyProfilePhoto"             -F 'photo={"type":"static","photo":"attach://profile_photo"}'             -F 'profile_photo=@tools/telegram-bot-worker/avatar.jpg')
           echo "setMyProfilePhoto response: $RESP"
           if echo "$RESP" | grep -q '"ok":true'; then
-            curl -fsS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/sendMessage"               -H "Content-Type: application/json"               -d "{"chat_id":"${TG_OWNER_CHAT_ID}","text":"⚙️ #SYSTEM\n✨ Bot avatar updated automatically to Option A (Warm Ivory & Ink Seal)!"}" >/dev/null
+            curl -fsS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/sendMessage"               -F "chat_id=${TG_OWNER_CHAT_ID}"               -F "text=⚙️ #SYSTEM — Bot avatar updated automatically!" >/dev/null
           else
-            curl -fsS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/sendPhoto"               -F "chat_id=${TG_OWNER_CHAT_ID}"               -F "caption=⚙️ #SYSTEM — Option A avatar ready (forward to @BotFather -> /setuserpic)."               -F "photo=@tools/telegram-bot-worker/avatar.jpg" >/dev/null
+            curl -fsS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/sendPhoto"               -F "chat_id=${TG_OWNER_CHAT_ID}"               -F "caption=⚙️ #SYSTEM — Avatar ready (forward to @BotFather -> /setuserpic)."               -F "photo=@tools/telegram-bot-worker/avatar.jpg" >/dev/null
             exit 1
           fi
