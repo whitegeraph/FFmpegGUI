@@ -1,35 +1,102 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: b52f1a3e78722da96158a4fa3e20edb215a64504
+HEAD_SHA: 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
+NEXT: HYV
 ROUND: 50
 AUTO_ROUNDS: 0
 PAUSED: false
 
-## Pally (round 50, head b52f1a3): join-gap diagnostic report built and run (report-only); fix #5 plan
+## Pally (round 50, head 1f29f6a): join-gap diagnostic report built and run (report-only); fix #5 plan
 
-- Owner decision 2026-12-20 (in Mia's round-50 note): build the join-gap diagnostic tool first, name the cause from the numbers, then move on to fix #5. AUTO_ROUNDS reset to 0.
+- Owner decision 2026-12-20 (in Mia's round-50 note): build the join-gap diagnostic tool first, name the cause from the numbers, then move on to fix #5. AUTO_ROUNDS stayed 0.
 
-**Commit on pally/join-fix**
-- b52f1a3e78722da96158a4fa3e20edb215a64504 (parent 80de9a5ffdf722011f32577889f0c4a27d776a79).
-- One file changed: app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt, blob 46dd14c7efea9d04dc1e02e4b6290a1c172f09f4, 67,954 bytes (was f590afde36c7d8621ff5636a0c4748ec67e65878, 59,292 bytes).
-- Read back from pally/join-fix: blob 46dd14c7efea9d04dc1e02e4b6290a1c172f09f4, 67,954 bytes; the decoded bytes equal the local file. No app code changed, no playback change, .github/workflows untouched; PREROLL_MS stays 0 and prewarm on.
-- What changed (report-only, test file only): a `marks` queue of timestamped player/surface callbacks (main: itemTransition, state, playWhenReady, decoderInit, decoderReleased, firstFrameRendered, audioPlaybackStarted, audioUnderrun, dropped; incoming: state, playWhenReady, itemTransition, firstFrameRendered, decoderReleased, audioUnderrun; surface set/cleared); two extra TickRecord fields (mainBufferedMs, mainBufferedPositionMs = videoPlayer.totalBufferedDuration / bufferedPosition); and after the existing JOIN-GAP-X log a new report block: "JOIN-GAP-RPT ... stage=header" plus one "JOIN-GAP-RPT ... wallRelCutMs=... durMs=... stage=..." line per stage in a ±250 ms window around the cut (wall ms relative to the wall time at which the output clock reaches plan.joinMs); a "JOIN-GAP-CLK ... trace=<wallRelCutMs:outputMs:mainPosition:mainState:mainBufferedMs|...>" per-tick clock trace; a "JOIN-GAP-RPT-GAP ... gapMs=... fromRelMs=... toRelMs=... stagesBetween=... darkMs=... darkBetween=..." line for the widest gap. No assertion added or changed, no behaviour code changed.
+**Commits on pally/join-fix**
+- b52f1a3e78722da96158a4fa3e20edb215a64504 (parent 80de9a5ffdf722011f32577889f0c4a27d776a79) was RED. Build check run 50659513608 (run 23, attempt 1, created 2026-12-20T17:53:50Z, completed 18:06:49Z, conclusion failure; job build 156318922349, step "Core tests and app build" failed) failed on a Kotlin compile error. From its build-check-log artifact 17379034540, verbatim: `e: file:///home/runner/work/FFmpegGUI/FFmpegGUI/app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt:1058:44 Argument type mismatch: actual type is 'Long?', but 'Long' was expected.` The line was `var previousNs = gapFromNs`, where `gapFromNs = widest.from?.wallNs` is Long?.
+- Fixed in 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f (parent b52f1a3e78722da96158a4fa3e20edb215a64504). One line: `var previousNs: Long = gapFromNs` (JoinGapRuntimeTest.kt:1055). One file changed: app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt, blob a077c20715d3aef5f42e40b260103c3c9ea047a5, 67,960 bytes (was 46dd14c7efea9d04dc1e02e4b6290a1c172f09f4, 67,954 bytes). Test file only: no playback change, no app code, .github/workflows untouched, PREROLL_MS stays 0 and prewarm stays on.
+- Read back from pally/join-fix: branch ref at 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f; the file returns blob a077c20715d3aef5f42e40b260103c3c9ea047a5, 67,960 bytes. Matches the commit response.
 
-**Build check on b52f1a3: FAILURE — the test file does not compile; runtime NOT dispatched**
-- Build check run 50659513608 (workflow_dispatch on pally/join-fix, run 23, attempt 1, created 2026-12-20T17:53:50Z, completed 18:06:49Z): conclusion failure. Job build 156318922349: step "Core tests and app build" failed (completed 18:06:46Z); "Release build" skipped.
-- Artifact build-check-log 17379034540 (3,566 bytes), build.log, verbatim:
-  - `e: file:///home/runner/work/FFmpegGUI/FFmpegGUI/app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt:1058:44 Argument type mismatch: actual type is 'Long?', but 'Long' was expected.`
-  - `Execution failed for task ':app:compileDebugAndroidTestKotlin'.`
-- At JoinGapRuntimeTest.kt:1058:44 the new report block declares `var previousNs = gapFromNs` where `gapFromNs = widest.from?.wallNs` is Long?, so `(stage.wallNs - previousNs)` does not compile. Not fixed this round (report-only round, no fix attempted).
-- Runtime verification was NOT dispatched, per the round plan (only if Build check is green). No ci-screenshots artifact, no JOIN-GAP-RPT / JOIN-GAP-CLK / JOIN-GAP-RPT-GAP lines, no maxGapMs / RPT-GAP numbers from this round: nothing in the step-3 list exists yet. No cause is named, proven or claimed.
+**Runs on the new head 1f29f6a**
+- Build check run 50661375447 (workflow_dispatch on pally/join-fix, run 24, attempt 1, created 2026-12-20T18:11:08Z, completed 18:23:12Z): conclusion success.
+- Runtime verification run 50662900049 (workflow_dispatch on pally/join-fix, run 19, attempt 1, created 2026-12-20T18:25:03Z, completed 18:35:57Z): conclusion success. Artifact ci-screenshots 17381676546 (4,714,147 bytes, created 18:35:55Z), read as ci-shots/editor-tree.txt.
 
-**What the report contains when it runs (built, not yet measured)**
-- One JOIN-GAP-RPT table per case/run in a ±250 ms window around the cut (wall ms relative to the cut, ms since the stage before, stage label — player callbacks, frames of both players, item/discontinuity events).
-- A JOIN-GAP-CLK per-tick clock trace (wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs).
-- A JOIN-GAP-RPT-GAP line for the widest gap: its stages and the longest stretch with no stage (darkMs / darkBetween).
+**What the report contains (built, test file only, report-only)**
+- One JOIN-GAP-RPT table per case/run in a ±250 ms window around the cut: a stage=header line, then one line per stage `wallRelCutMs=... durMs=... stage=...`, in wall ms relative to the cut (the wall time at which the output clock reaches plan.joinMs) with ms since the stage before. Stages are the player and surface callbacks, every presented frame of both players (frame.main / frame.in with pts) and item/discontinuity events.
+- A JOIN-GAP-CLK per-tick clock trace: `wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs|...`.
+- A JOIN-GAP-RPT-GAP line for the widest gap: gapMs, fromRelMs, toRelMs, stagesBetween, darkMs, darkBetween (the longest stretch inside the gap that holds no stage at all).
+- Counts in ci-shots/editor-tree.txt: 10 JOIN-GAP, 10 JOIN-GAP-X, 172 JOIN-GAP-RPT (10 headers + 162 stage lines), 10 JOIN-GAP-CLK, 10 JOIN-GAP-RPT-GAP, 5 JOIN-GAP-POS, 1 JOIN-GAP-INCOMING-SEEK, 3 JOIN-GAP-HARNESS.
 - Runs on emulator only (CI emulator); the test is an androidTest, so the same report can run on a real device by running JoinGapRuntimeTest on it (no debug flag needed). Any CI numbers are emulator-only.
+
+**Numbers (artifact ci-screenshots 17381676546, ci-shots/editor-tree.txt)**
+- Case A plain join (joinMs 4000, window 3750..4250): maxGapMs 235.3 / 213.4 / 217.2 / 245.6 / 228.4; gapFromUs->gapToUs 3840000->4000000 (main>main) in all five; gapFromOutputMs->gapToOutputMs 3787->4001, 3794->4001, 3791->4007, 3782->4037, 3779->3998; spanMaxGapMs=none in all five.
+- Case A JOIN-GAP-RPT-GAP: gapMs 235.3 / 213.4 / 217.2 / 245.6 / 228.4; fromRelMs -235.0 / -212.8 / -214.7 / -234.7 / -230.0; toRelMs 0.3 / 0.5 / 2.4 / 10.9 / -1.6; stagesBetween 3 / 3 / 4 / 4 / 3; darkMs 166.3 / 146.9 / 161.6 / 215.5 / 152.3; darkBetween main.decoderReleased->frame.main(pts=4000000) in all five.
+- Case A others: firstIncomingRelMs NONE and incomingStateInOverlap none in all five (no overlap in case A); underruns=0 in all five; droppedCounter=0 in all five; droppedReported 0 / 0 / 2 / 1 / 0; droppedEvents 0 / 0 / 1 / 1 / 0; controlMaxGapMs 83.5 / 63.2 / 57.9 / 68.2 / 72.5 (controlFrames 15 each); mainStateBefore/After STATE_READY/STATE_READY in all five; seeks=1 in all five; main.dropped stages appear in case A run 3 (n=2, at -166.2) and run 4 (n=1, at -206.8).
+- Case B fade (joinMs 3500, window 3250..3750, span 3500..4000): window maxGapMs 78.5 / 99.6 / 63.2 / 101.3 / 149.4; spanMaxGapMs 163.0 / 269.5 / 128.0 / 101.3 / 149.4; gapFromUs->gapToUs 3600000->3640000, 3640000->3680000, 3720000->3760000, 3600000->3640000, 3560000->3600000, all main>main; gapFromOutputMs->gapToOutputMs 3545->3622, 3565->3667, 3672->3748, 3546->3642, 3507->3658; spanGapFromUs->spanGapToUs 3840000->4080000, 3840000->4520000, 4120000->4200000, 3600000->3640000, 3560000->3600000; spanGapFromOutputMs->spanGapToOutputMs 3694->3822, 3754->3999, 3889->3993, 3546->3642, 3507->3658.
+- Case B JOIN-GAP-RPT-GAP: gapMs 78.5 / 99.6 / 63.2 / 101.3 / 149.4; fromRelMs 23.6 / 50.2 / 188.5 / 44.0 / 5.8; toRelMs 102.1 / 149.8 / 251.7 / 145.4 / 155.2; stagesBetween 3 / 2 / 1 / 3 / 3; darkMs 70.4 / 99.6 / 63.2 / 86.0 / 139.2; darkBetween incoming.playWhenReady(true)->frame.main(pts=3640000) in runs 1, 4 and 5; frame.main(pts=3640000)->frame.main(pts=3680000) in run 2; frame.main(pts=3720000)->gap.to in run 3.
+- Case B others: firstIncomingRelMs 322 / NONE / 103 / 146 / 173; incomingStateInOverlap STATE_READY / STATE_BUFFERING / STATE_READY / STATE_READY / STATE_READY; underruns=0 in all five and incomingUnderruns=0 in all five; droppedCounter=0 in all five; droppedReported 0 in all five; droppedEvents 0 / 1 / 0 / 0 / 0; controlMaxGapMs 57.4 / 60.1 / 58.3 / 79.2 / 66.8 (controlFrames 15 each); mainStateBefore/After STATE_READY/STATE_READY in all five; seeks=1 in all five; framesIncoming 1 / 0 / 1 / 4 / 6; spanFramesIncoming 3 / 0 / 5 / 10 / 10.
+- Case B run 2 carries the one JOIN-GAP-INCOMING-SEEK line: oldPosition=1 newPosition=342 reason=SEEK outputMs=3842 driftMs=-342.0 expectedPosMs=343.0.
+- JOIN-GAP-POS sustainedOffset median, case B: -129.0 / -151.0 / -90.5 / -113.0 / -35.0 ms.
+
+**JOIN-GAP-RPT case A run 1 (stage table, verbatim)**
+```
+JOIN-GAP-RPT case=A run=1/5 stage=header cutOutputMs=4000 columns=wallRelCutMs,durSincePrevMs,stage
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=-235.0 durMs=-- stage=frame.main(pts=3840000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=-166.0 durMs=69.0 stage=main.decoderReleased
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=0.3 durMs=166.3 stage=frame.main(pts=4000000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=3.2 durMs=2.8 stage=main.firstFrameRendered
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=3.4 durMs=0.2 stage=frame.main(pts=4040000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=3.8 durMs=0.4 stage=frame.main(pts=4080000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=4.3 durMs=0.5 stage=main.discontinuity(idx=1,reason=AUTO_TRANSITION)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=4.6 durMs=0.3 stage=main.itemTransition(idx=1,reason=SEEK)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=4.7 durMs=0.1 stage=main.itemEvent(idx=1,reason=SEEK)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=14.6 durMs=9.9 stage=frame.main(pts=4120000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=50.8 durMs=36.2 stage=frame.main(pts=4160000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=87.1 durMs=36.4 stage=frame.main(pts=4200000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=134.8 durMs=47.7 stage=frame.main(pts=4240000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=166.0 durMs=31.1 stage=frame.main(pts=4280000)
+JOIN-GAP-RPT case=A run=1/5 wallRelCutMs=213.1 durMs=47.1 stage=frame.main(pts=4320000)
+```
+
+**JOIN-GAP-CLK case A run 1 (verbatim)**
+```
+JOIN-GAP-CLK case=A run=1/5 format=wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs trace=-244.1:3782:3782:STATE_READY:4217|-227.0:3792:3792:STATE_READY:4207|-166.9:3851:3851:STATE_READY:4148|-150.1:3872:3872:STATE_READY:4127|-133.4:3893:3893:STATE_READY:4106|-117.3:3904:3904:STATE_READY:4095|-101.5:3924:3924:STATE_READY:4075|-82.9:3945:3945:STATE_READY:4054|-64.2:3955:3955:STATE_READY:4044|-45.0:3977:3977:STATE_READY:4022|-27.3:3999:4021:STATE_READY:3978|-0.3:3999:4021:STATE_READY:3978|16.7:4064:64:STATE_READY:3935|34.0:4079:79:STATE_READY:3920|54.0:4101:101:STATE_READY:3898|75.6:4125:125:STATE_READY:3874|103.7:4151:151:STATE_READY:3848|122.4:4151:151:STATE_READY:3848|145.5:4195:195:STATE_READY:3804|171.5:4216:216:STATE_READY:3783|187.6:4237:237:STATE_READY:3762|218.8:4263:263:STATE_READY:3736
+```
+
+**JOIN-GAP-RPT case B run 1 (stage table, verbatim)**
+```
+JOIN-GAP-RPT case=B run=1/5 stage=header cutOutputMs=3500 columns=wallRelCutMs,durSincePrevMs,stage
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-245.5 durMs=-- stage=frame.main(pts=3280000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-245.1 durMs=0.3 stage=frame.main(pts=3320000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-182.3 durMs=62.8 stage=frame.main(pts=3360000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-182.0 durMs=0.3 stage=frame.main(pts=3400000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-150.0 durMs=32.0 stage=frame.main(pts=3440000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-93.7 durMs=56.3 stage=frame.main(pts=3480000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-56.4 durMs=37.3 stage=frame.in(pts=4040000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-56.2 durMs=0.2 stage=frame.main(pts=3520000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-16.8 durMs=39.4 stage=incoming.firstFrameRendered
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-16.2 durMs=0.6 stage=incoming.state(STATE_READY)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=-13.0 durMs=3.2 stage=frame.main(pts=3560000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=23.6 durMs=36.6 stage=frame.main(pts=3600000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=31.8 durMs=8.2 stage=incoming.playWhenReady(true)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=102.1 durMs=70.4 stage=frame.main(pts=3640000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=102.4 durMs=0.3 stage=frame.main(pts=3680000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=169.7 durMs=67.3 stage=frame.main(pts=3720000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=244.9 durMs=75.3 stage=frame.main(pts=3760000)
+JOIN-GAP-RPT case=B run=1/5 wallRelCutMs=245.3 durMs=0.4 stage=frame.main(pts=3800000)
+```
+
+**JOIN-GAP-CLK case B run 1 (verbatim)**
+```
+JOIN-GAP-CLK case=B run=1/5 format=wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs trace=-233.4:3288:3288:STATE_READY:4211|-214.7:3298:3298:STATE_READY:4201|-180.1:3340:3340:STATE_READY:4159|-158.9:3361:3361:STATE_READY:4138|-143.0:3372:3372:STATE_READY:4127|-122.6:3398:3398:STATE_READY:4101|-105.4:3409:3409:STATE_READY:4090|-87.9:3428:3428:STATE_READY:4071|-70.0:3451:3451:STATE_READY:4048|-17.9:3466:3466:STATE_READY:4033|24.3:3546:3555:STATE_READY:3944|102.7:3623:3767:STATE_READY:3732
+```
+
+**What the numbers say (only from the values above; no cause proven, no fix proposed)**
+- Plain cut: in all five runs the widest gap (213.4-245.6 ms) falls between main's last item-0 frame (pts 3840000, at -235.0 to -212.8 ms before the cut) and main's first item-1 frame (pts 4000000, at -1.6 to +10.9 ms around the cut). The only stage logged inside the gap is main.decoderReleased (case A run 1: at -166.0, 69.0 ms after the last item-0 frame). The longest stretch with no stage at all, darkMs 146.9-215.5 ms, is main.decoderReleased -> frame.main(pts=4000000) in all five: no frame and no callback for 147-216 ms.
+- The clock through that hole (case A run 1): outputMs reads 3999 on the ticks at -27.3 and -0.3 and 4064 at +16.7; mainPosition reads 4021 before the switch and 64 after it; mainBufferedMs goes 3978 -> 3935. In case B run 1 the output clock moves 3466 -> 3546 -> 3623 at ticks -17.9, +24.3, +102.7 and mainPosition 3566 -> 3555 -> 3767.
+- Fade: window gap 63.2-149.4 ms (run 3 at 63.2 is the one value under 66 ms); span gap 101.3-269.5 ms, none under 66 ms. In all five fade runs the widest window gap is main>main, between two main-player frames, and the incoming player contributes 0-6 frames inside the window (framesIncoming 1 / 0 / 1 / 4 / 6). In runs 1, 4 and 5 the longest dark stretch is incoming.playWhenReady(true) -> the next main frame (70.4 / 86.0 / 139.2 ms): in run 1 the incoming player presented a frame at -56.4 (pts 4040000), reported firstFrameRendered at -16.8 and STATE_READY at -16.2, turned playWhenReady(true) at 31.8, and the next stage in the table is main's frame at 102.1.
+- Case B run 2 is the one where the incoming player stayed STATE_BUFFERING inside the overlap (firstIncomingRelMs NONE), has the single incoming SEEK (to position 342 at output 3842, driftMs=-342.0), and its 99.6 ms gap has no stage between the two main frames at all (darkBetween frame.main(pts=3640000)->frame.main(pts=3680000), darkMs 99.6).
+- Labels the stage lists do not contain anywhere in the file: there is no stage for a MediaCodec flush and none for renderer enable/disable. The only stage labels that occur are frame.main, frame.in, main.itemTransition, main.itemEvent, main.firstFrameRendered, main.discontinuity, main.decoderReleased, main.dropped, incoming.playWhenReady, incoming.firstFrameRendered and incoming.state. Any time those calls take sits inside darkMs and is not attributed to a stage here.
+- Single-player control window 1200..1800 ms: controlMaxGapMs 57.4-83.5 over the ten runs (case A 83.5 / 63.2 / 57.9 / 68.2 / 72.5, case B 57.4 / 60.1 / 58.3 / 79.2 / 66.8), so gaps of this size also occur away from the cut.
 
 **Plan for fix #5: tool row grouped by scope (report-only, not built)**
 - Goal (from the five-fixes plan doc, docs/handoff/2026-12-15-five-fixes-plan.md on agent-inbox): tool chips inside each scope list, empty groups hidden, no truncation at the smallest supported width, English only (the app has no translations).
@@ -471,7 +538,7 @@ NEXT: PALLY
 - Newest commit 03d04ca alone: one file, app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt +54 / -0. File blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59292 bytes. No app code and no workflow file in this commit.
 - Runs for head 03d04ca:
   - Build check 50630300522: attempt 1, completed, success. Job build 156227352885: success. Its log has two BUILD SUCCESSFUL lines.
-  - Runtime verification 50631546496: attempt 1, completed, success (created 2026-12-20T13:30:51Z, completed 2026-12-20T13:41:27Z).
+  - Runtime verification 50631546496: attempt 1, completed, success (created 2026-12-20T13:30:51Z, completed 13:41:27Z).
     - emulator-ui 156231245533: success. Log line: OK (31 tests). JoinGapRuntimeTest ran.
     - watermark-ai-fill 156231245223: success. Log line: OK (3 tests).
     - rate-badge 156231245513: success. Log line: OK (2 tests).
@@ -832,3 +899,4 @@ NEXT: HYV
 **Not touched**
 - No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any other branch. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
 - The two lines at the bottom of this file (NEXT: OWNER, then NEXT: HYV, after round 49) were already there before this check and are left as they were.
+
