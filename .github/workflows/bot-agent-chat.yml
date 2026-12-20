@@ -18,6 +18,10 @@ on:
         description: 'Message text (for send mode)'
         type: string
         default: ''
+      voice_file_id:
+        description: 'Optional Telegram voice note file_id (zero-key forward)'
+        type: string
+        default: ''
       wait_seconds:
         description: 'Seconds to wait for reply (for send mode)'
         type: string
@@ -60,11 +64,12 @@ jobs:
           CHAT_MODE: ${{ inputs.mode }}
           CHAT_TARGET: ${{ inputs.target }}
           CHAT_MESSAGE: ${{ inputs.message }}
+          CHAT_VOICE: ${{ inputs.voice_file_id }}
           CHAT_WAIT: ${{ inputs.wait_seconds }}
           CHAT_COUNT: ${{ inputs.count }}
         run: |
           if [ "$CHAT_MODE" = "fetch" ]; then
             python .github/scripts/agent_chat.py fetch --target "$CHAT_TARGET" --count "$CHAT_COUNT"
           else
-            python .github/scripts/agent_chat.py send --target "$CHAT_TARGET" --message "$CHAT_MESSAGE" --wait-seconds "$CHAT_WAIT"
+            python .github/scripts/agent_chat.py send --target "$CHAT_TARGET" --message "$CHAT_MESSAGE" --voice-file-id "$CHAT_VOICE" --wait-seconds "$CHAT_WAIT"
           fi

@@ -12,6 +12,12 @@ on:
       # The watermark box's own branch, until it is merged into the one above.
       - watermark-removal
       - watermark-proof-and-labels
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.github/workflows/bot-*.yml'
+      - '.github/workflows/backup-gitlab.yml'
+      - '.github/workflows/agent-inbox-trigger.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,9 +27,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -63,7 +69,7 @@ jobs:
       # The compiler's own words, as a file: the log itself cannot be read from here.
       - name: Keep the build log when it fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: build-check-log
           path: build.log
@@ -75,7 +81,7 @@ jobs:
       # failed and on what assertion.
       - name: Keep the core test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: core-test-results
           path: core/build/test-results/
@@ -89,7 +95,7 @@ jobs:
         run: ./gradlew :app:assembleRelease --stacktrace -Dorg.gradle.jvmargs=-Xmx4g
 
       # Kept a few days so a built APK can be fetched after a green run.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: success()
         with:
           name: app-debug-apk
@@ -98,7 +104,7 @@ jobs:
 
       # The release build, unsigned: it is what a signed build for a phone is
       # made from, and it is the size that matters for a download.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: success()
         with:
           name: app-release-apk
@@ -114,7 +120,7 @@ jobs:
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
           ls -la apks
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: success()
         with:
           name: app-apks

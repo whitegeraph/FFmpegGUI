@@ -15,7 +15,7 @@ FFmpeg comes from [FFmpegKitNext](https://github.com/arthenica/ffmpeg-kit-next),
 ## 1. Get the sources
 
 ```bash
-git clone https://github.com/whitegeraph-hue/FFmpegGUI
+git clone https://github.com/whitegeraph/FFmpegGUI
 cd FFmpegGUI
 ./scripts/fetch-sherpa-onnx.sh   # the speech recognition AAR, if app/libs does not have it
 ```

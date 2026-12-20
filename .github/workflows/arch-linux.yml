@@ -10,8 +10,8 @@ jobs:
   app-image:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -20,7 +20,7 @@ jobs:
           gradle-version: '8.14.3'
       - run: gradle -p desktop createDistributable --console=plain
       - run: python3 desktop/scripts/package-arch.py --image desktop/build/compose/binaries/main/app/ffmpeggui-linux --output desktop/build/arch-stage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: arch-package-input
           path: desktop/build/arch-stage/*
@@ -32,8 +32,8 @@ jobs:
     steps:
       - name: Update rolling Arch and install runtime and test tools
         run: pacman -Syu --noconfirm python git
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: arch-package-input
           path: /tmp/arch-stage
@@ -74,7 +74,7 @@ jobs:
           test ! -e /opt/ffmpeggui-linux
           test ! -e /usr/bin/ffmpeggui-linux
           test ! -e /usr/share/applications/ffmpeggui-linux.desktop
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: arch-linux-proof

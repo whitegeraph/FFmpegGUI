@@ -15,6 +15,12 @@ on:
   push:
     branches:
       - linux-desktop
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.github/workflows/bot-*.yml'
+      - '.github/workflows/backup-gitlab.yml'
+      - '.github/workflows/agent-inbox-trigger.yml'
   workflow_dispatch:
 
 permissions:
@@ -25,9 +31,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -59,7 +65,7 @@ jobs:
 
       - name: Keep the build log when it fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playback-clock-build-log
           path: build.log
@@ -86,7 +92,7 @@ jobs:
           disable-linux-hw-accel: false
           script: mkdir -p ci-shots; failed=0; for i in 1 2 3; do adb logcat -c; ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.cuscus.ffmpeggui.PlaybackAdvancesRuntimeTest --stacktrace > run-$i-gradle.txt 2>&1; rc=$?; echo "run $i exit $rc" >> ci-shots/summary.txt; [ $rc -ne 0 ] && failed=1; adb logcat -d -s CI-CLOCK CI-RATE > ci-shots/run-$i-log.txt; adb pull /sdcard/ci-shots/ ci-shots/run-$i-shots/ > /dev/null 2>&1 || true; cp run-$i-gradle.txt ci-shots/; done; exit $failed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: playback-clock-repeat
