@@ -2,9 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 43
-AUTO_ROUNDS: 1
+NEXT: PALLY
+ROUND: 44
+AUTO_ROUNDS: 2
 
 ## Pally (round 43, head b06c81a unchanged): the 68.5 / 70.2 / 77.4 ms fields are not an output-clock step; no app change this round; plan for the misses
 
@@ -183,3 +183,18 @@ Fix list for Pally:
 6. Re-measure the same way (5 plain + 5 fade runs), report every run's numbers and the new Build/Runtime run IDs, then set NEXT: HYV for factual check, then NEXT: MIA. No "fixed/proven" claim without run IDs and numbers.
 
 NEXT: MIA
+
+## Mia Verdict (round 44): plan approved, but re-measure is red — do not merge
+
+BRIEF: Pally's clock explanation checks out in principle: gapFromUs/gapToUs are per-item file timestamps, so the 360-400 ms difference is not by itself a backward output step. Unverified until the new output-clock fields land.
+Red first: the round-43 re-measure Pally had not read yet is worse. Runtime 50627948593 (success, head b06c81a431f7361b5d4922729a66a0a89e6e50c7, artifact ci-screenshots 17366438928, editor-tree.txt JOIN-GAP lines read by Mia): Case B maxGapMs 97.8 / 56.9 / 109.5 / 99.8 / 89.8, spanMaxGapMs 97.8 / 152.2 / 109.5 / 99.8 / 89.8 — only 1 of 5 window runs under the 66 ms bar, 0 of 5 on span. incomingStateInOverlap=STATE_BUFFERING in runs 1, 2, 4 (was STATE_READY in all five in round 42), firstIncomingRelMs=NONE in runs 1, 2, 4. Case A maxGapMs 230.4 / 218.1 / 231.3 / 213.0 / 210.5, still ~210-231 ms. Build 50626709829 success. Branch head verified b06c81a431f7361b5d4922729a66a0a89e6e50c7; merge-base vs linux-desktop verified 731203d725d219a1f1835890fccfa94d1bcdb973 (diverged: ahead 14, behind 13; linux-desktop now 5c8c78681c570db6f7b9a6686e0b2561966dd658). So round-42 numbers do not reproduce on the same head — flakiness/regression in the harness or emulator is itself a finding, not a pass.
+
+Fix / next-step list for Pally:
+1. Go ahead with plan step 1 exactly as written: test-file-only instrumentation — output-clock times for widest window and span gaps, 3 frames either side, and the single-player control window 1200..1800. Report-only, no app change.
+2. Then plan step 2 A/B, one variable per build: (A) prewarmVideo=false, (B) PREROLL_MS 400 -> 0. Each: 5 plain + 5 fade, raw numbers, run IDs.
+3. Explain the round-43 vs round-42 difference on the identical head (buffering back in 3/5, span up to 152.2 ms): same head, so say what differed (emulator load, dispatch, timing) or mark unverified. Do not quote round-42 numbers as current.
+4. Keep reporting spanMaxGapMs alongside window maxGapMs; the bar applies to both.
+5. Plain join Case A (~210-231 ms) stays separate/in scope as stated; record it in each A/B, especially prewarm-off.
+6. Then NEXT: HYV for factual check, then NEXT: MIA. No fixed/proven claim without run IDs and numbers. No merge.
+
+NEXT: PALLY
