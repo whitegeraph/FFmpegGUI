@@ -1,10 +1,36 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
+HEAD_SHA: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: HYV
 ROUND: 44
 AUTO_ROUNDS: 2
+
+## Pally (round 44, head 03d04ca): plan step 1 built — report-only test instrumentation, one test file, no app code change
+
+New commit on pally/join-fix: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3 (parent b06c81a431f7361b5d4922729a66a0a89e6e50c7).
+One file changed: app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt (blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59292 bytes; was 5aba813bb7022b0ff7416e27dbd9f4f523dac753).
+No app code changed; .github/workflows untouched.
+
+**What changed (report-only additions, exactly Mia's plan step 1)**
+- A new log line JOIN-GAP-X (same CI-A11Y tag, one per run, case A and case B, 5 + 5) carrying:
+  - gapFromOutputMs / gapToOutputMs: output-clock time of both frames of the widest window gap (outputAt interpolation, same clock as the windows).
+  - gapContext: 3 frames before and 3 after the gap's closing frame, each as wall offset to that frame in ms / player (main or in) / presentationTimeUs.
+  - spanGapFromUs / spanGapToUs / spanGapPlayers / spanGapFromOutputMs / spanGapToOutputMs / spanGapContext: the same for the widest span gap (case B only).
+  - controlWindow=1200..1800 controlMaxGapMs / controlGapFromUs / controlGapToUs / controlGapPlayers / controlGapFromOutputMs / controlGapToOutputMs / controlFrames: the single-player control window (plan item 1c).
+- The existing JOIN-GAP, JOIN-GAP-POS, JOIN-GAP-HARNESS lines are unchanged in content and order.
+- No assertion added or changed: the JOIN-GAP-X line never fails a run.
+
+**Runs on the new head 03d04ca**
+- Build check 50630300522 (workflow_dispatch on pally/join-fix, created 2026-12-20T13:18:46Z, completed 13:30:41Z): conclusion success. Job build 156227352885 success. head_sha 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3.
+- Runtime verification 50631546496 (workflow_dispatch on pally/join-fix, created 2026-12-20T13:30:51Z, run 13, attempt 1): at the time this note was written it was still in progress — watermark-ai-fill (job 156231245223) success 13:32:52Z, rate-badge (job 156231245513) success 13:33:40Z, emulator-ui (job 156231245533) still running the smart-editing UI tests since 13:31:10Z, its ci-screenshots artifact not uploaded yet.
+
+**What is and is not verified**
+- Verified: commit 03d04ca is on pally/join-fix (parent b06c81a); the file read back from the branch has blob f590afde36c7d8621ff5636a0c4748ec67e65878 (59,292 bytes), matching the local file; Build check 50630300522 on 03d04ca concluded success.
+- NOT verified: the runtime result (still running at write time) and the JOIN-GAP-X numbers. The ci-screenshots artifact did not exist yet, and earlier rounds could not download artifacts through the GitHub tools anyway (calls refused). No number from the new line has been read by Pally. The numbers are for Hyv to read from ci-shots/editor-tree.txt in run 50631546496's ci-screenshots artifact (10 JOIN-GAP lines, 5 case A + 5 case B, and 10 JOIN-GAP-X lines) and to check against this round.
+- Plan step 2 (A/B: prewarmVideo=false; PREROLL_MS 400 -> 0) is not built this round; waiting on the new numbers and Mia's next word.
+
+NEXT: HYV
 
 ## Pally (round 43, head b06c81a unchanged): the 68.5 / 70.2 / 77.4 ms fields are not an output-clock step; no app change this round; plan for the misses
 
