@@ -163,7 +163,7 @@ data class PreviewSnapshot(
  * All methods must be called from the main thread.
  */
 @OptIn(UnstableApi::class)
-class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = false) {
+class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
 
     /** The effects on the final sound, heard on every player, and its level. */
     val liveAudio = LiveAudio()
@@ -1496,7 +1496,7 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = false) {
         const val PRELOAD_MS = 1_500L
 
         /** Experiment: longest pre-roll the incoming player may run before a fade, output ms. */
-        const val PREROLL_MS = 400L
+        const val PREROLL_MS = 0L
 
         /** Output ms of jank margin on the incoming player's capped audio buffer. */
         const val PREROLL_BUFFER_MARGIN_MS = 250L
