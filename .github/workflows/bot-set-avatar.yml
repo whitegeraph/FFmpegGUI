@@ -1,0 +1,34 @@
+name: Update Telegram bot avatar
+
+on:
+  push:
+    branches:
+      - agent-inbox
+    paths:
+      - 'tools/telegram-bot-worker/avatar.jpg'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  set-avatar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Update bot profile photo via Telegram Bot API
+        env:
+          TG_ALERT_BOT_TOKEN: ${{ secrets.TG_ALERT_BOT_TOKEN }}
+          TG_OWNER_CHAT_ID: ${{ secrets.TG_OWNER_CHAT_ID }}
+        run: |
+          set +x
+          RESP=$(curl -sS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/setMyProfilePhoto"             -F 'photo={"type":"static","photo":"attach://profile_photo"}'             -F 'profile_photo=@tools/telegram-bot-worker/avatar.jpg')
+          echo "setMyProfilePhoto response: $RESP"
+          if echo "$RESP" | grep -q '"ok":true'; then
+            curl -fsS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/sendMessage"               -H "Content-Type: application/json"               -d "{"chat_id":"${TG_OWNER_CHAT_ID}","text":"⚙️ #SYSTEM\n✨ Bot avatar updated automatically to Option A (Warm Ivory & Ink Seal)!"}" >/dev/null
+          else
+            curl -fsS -X POST "https://api.telegram.org/bot${TG_ALERT_BOT_TOKEN}/sendPhoto"               -F "chat_id=${TG_OWNER_CHAT_ID}"               -F "caption=⚙️ #SYSTEM — Option A avatar ready (forward to @BotFather -> /setuserpic)."               -F "photo=@tools/telegram-bot-worker/avatar.jpg" >/dev/null
+            exit 1
+          fi
