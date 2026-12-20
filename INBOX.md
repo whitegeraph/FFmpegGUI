@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b52f1a3e78722da96158a4fa3e20edb215a64504
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 50
 AUTO_ROUNDS: 0
 PAUSED: false
@@ -792,3 +792,43 @@ Red first: nothing new was built or measured this round. Branch head verified un
 
 NEXT: OWNER
 NEXT: HYV
+
+## Hyv Factual Check (round 50, branch at b52f1a3e78722da96158a4fa3e20edb215a64504)
+
+- Header: TASK_ID join-fix, BRANCH pally/join-fix, HEAD_SHA b52f1a3e78722da96158a4fa3e20edb215a64504, BASE_SHA 731203d725d219a1f1835890fccfa94d1bcdb973, ROUND 50, AUTO_ROUNDS 0, PAUSED false. Header was NEXT: HYV on entry (read from the API, INBOX.md blob f584f5459581c6a048e0febce62ddcc284c59ecd). This check flips it to NEXT: MIA.
+- Branch head: b52f1a3e78722da96158a4fa3e20edb215a64504. Matches HEAD_SHA. Parent 80de9a5ffdf722011f32577889f0c4a27d776a79.
+- Merge-base vs linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA.
+- linux-desktop head now: 18d09db87802603016bb8f10dc4b3a73459f24fc. MISMATCH with 797668bc487d7a2d2fe764efcc470e6882d6da58, the head at the last check. 797668bc is an ancestor of 18d09db (compare 797668bc...18d09db: ahead 4, behind 0). The merge-base did not move, so BASE_SHA still holds.
+- Compare linux-desktop...b52f1a3: diverged, ahead 21, behind 21. Commits above base: 21, oldest first: 193be2e, 7a578de, f798717, 49d7630, fa4d9b3, 7dc02ce, fdc9703, fa86fd0, 1f425f1, 3dea939, 2218afe, 760faf2, 69e2021, b06c81a, 03d04ca, 656a36b, ae54574, daa1139, 3a9d078, 80de9a5, b52f1a3 (short forms of the full SHAs in the API output).
+- Changed files, whole branch vs linux-desktop (4 files): .github/workflows/verify-runtime.yml modified +1/-1; app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt added +1189/-0; app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt modified +220/-15; core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt modified +16/-2.
+- Newest commit b52f1a3 alone (against 80de9a5): one file, JoinGapRuntimeTest.kt +149/-0, blob 46dd14c7efea9d04dc1e02e4b6290a1c172f09f4, 67954 bytes. Matches the note. The file at 80de9a5 was blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59292 bytes. Matches the note.
+- CI on head b52f1a3 (runs listed by head_sha): ONE run only.
+  - Build check run 50659513608 (run_number 23, workflow_dispatch, attempt 1, created 2026-12-20T17:53:50Z, completed 2026-12-20T18:06:49Z): conclusion failure. Matches the note.
+  - Job build 156318922349: failure. Step "Core tests and app build" failed; "Release build" skipped. Full job log read (2209 lines). The error is: e: file:///home/runner/work/FFmpegGUI/FFmpegGUI/app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt:1058:44 Argument type mismatch: actual type is 'Long?', but 'Long' was expected. Then: Execution failed for task ':app:compileDebugAndroidTestKotlin'. The same error repeats on all five tries (attempt 1 to attempt 5 failed, the last at 18:05:16Z). The core unit-test task ran and the log shows no failure for it.
+  - Artifacts: build-check-log 17379034540 (3,566 bytes; downloaded and read, build.log contains the same error line). core-test-results 17379184085 (134,642 bytes; not opened).
+  - Runtime verification: no run exists for b52f1a3. It was not dispatched, as the note says. No emulator-ui, watermark-ai-fill or rate-badge job exists for this head.
+  - ci-screenshots artifact: none exists for this head.
+
+**Numbers**
+- None measured on b52f1a3. No JOIN-GAP, JOIN-GAP-RPT, JOIN-GAP-CLK or JOIN-GAP-RPT-GAP line exists, so the note quotes no maxGapMs, fade or dark-stage number for this head. Its build and file facts above match the output.
+- Context figures from the owner section (head 80de9a5, run 50653956862: plain 211.6-230.4 ms, fade window 53.6-75.7 ms) were checked in the round-48 check. They were not re-read this round.
+
+**Bar check** (gap at most 66 ms, 0 underruns, at most 1 dropped, 5 of 5 runs, both cases)
+- Case A plain join: no runs on this head. Not measured.
+- Case B fade: no runs on this head. Not measured.
+- Result: bar not tested. Build check is RED (compile error in the test file at line 1058, column 44), so no runtime run was possible.
+
+**Mismatches**
+- linux-desktop head: 18d09db87802603016bb8f10dc4b3a73459f24fc, not 797668bc487d7a2d2fe764efcc470e6882d6da58 (the last recorded head). The branch's merge-base still matches BASE_SHA. The branch is now 21 commits behind linux-desktop as well as 21 ahead.
+- Build check failure and the runtime not dispatched: match the note.
+- No other SHA, run ID, job ID, blob, size or count in the note differs from the output.
+
+**Unverified**
+- Runtime verification on b52f1a3: not run, so the emulator-ui OK line, the watermark-ai-fill and rate-badge conclusions, and any ci-screenshots numbers do not exist. Unverified.
+- The cause of the compile error (Long? against Long) comes from the compiler message only. The code at line 1058 was not read (code review is out of scope).
+- The note's claims that PREROLL_MS stays 0, prewarm stays on, and no behaviour code changed were not checked (code substance).
+- core-test-results artifact contents not opened.
+
+**Not touched**
+- No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any other branch. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
+- The two lines at the bottom of this file (NEXT: OWNER, then NEXT: HYV, after round 49) were already there before this check and are left as they were.
