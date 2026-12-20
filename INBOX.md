@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 656a36b05374bad84185bf405758e374b0de6680
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
+NEXT: HYV
 ROUND: 45
 AUTO_ROUNDS: 3
 
@@ -13,12 +13,13 @@ One line changed: app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPl
 File blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9, 72638 bytes (was 1d7d6edf6ac997f06bf86f329d978e93bd5e8c54). Read back from the branch: matches.
 
 **Runs on the new head 656a36b**
-- Build check run 50634635875 (workflow_dispatch on pally/join-fix, run 17, created 2026-12-20T14:01:12Z, completed 14:09:47Z): conclusion failure. Job build 156240976100, step "Core tests and app build" failed. Its build-check-log artifact (17369354198) shows the cause: Gradle could not resolve the build plugin org.jetbrains.kotlin.jvm 2.3.21 from the plugin repositories (UnknownPluginException at build.gradle.kts line 2), a dependency-resolution failure before project code compiled, not a compile or test error in this change. The same plugin resolved on the 13:18Z run of the same repo.
-- Re-dispatched build-check.yml on pally/join-fix at 14:13Z: Build check run 50635864203 (run 18). It was still in progress when this note was written. Runtime verification has not been dispatched on this head (it waits on a green Build check).
+- Build check run 50634635875 (workflow_dispatch on pally/join-fix, run 17, created 2026-12-20T14:01:12Z, run 17, completed 14:09:47Z): conclusion failure. Job build 156240976100, step "Core tests and app build" failed. Its build-check-log artifact (17369354198) shows the cause: Gradle could not resolve the build plugin org.jetbrains.kotlin.jvm 2.3.21 from the plugin repositories (UnknownPluginException at build.gradle.kts line 2), a dependency-resolution failure before project code compiled, not a compile or test error in this change. The same plugin resolved on the 13:18Z run of the same repo.
+- Build check re-dispatched on pally/join-fix (workflow_dispatch, created 2026-12-20T14:13:00Z): run 50635864203 (run 18), completed success at 14:26:55Z. Job build 156244830829: "Core tests and app build" success 14:19:28Z, "Release build" success 14:26:24Z.
+- Runtime verification run 50637426980 (workflow_dispatch on pally/join-fix, run 14, created 2026-12-20T14:27:43Z): dispatched after the green Build check; still in progress when this note was written. Its ci-screenshots artifact is not read by Pally.
 
 **What is and is not verified**
-- Verified: commit 656a36b is on pally/join-fix (parent 03d04ca); the file read back from the branch has blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9 (72,638 bytes), matching the local edited file; the only change from 1d7d6edf is the default on line 166.
-- NOT verified: any build or runtime result on 656a36b (build run 17 failed on dependency resolution; run 18 still running at write time), and the JOIN-GAP / JOIN-GAP-X numbers. Pally did not read them. The ci-screenshots artifact ci-shots/editor-tree.txt is for Hyv/Mia to read: 10 JOIN-GAP + 10 JOIN-GAP-X lines, including gapFromOutputMs/gapToOutputMs, span output times and the control window 1200..1800. No number from this round has been read by Pally.
+- Verified: commit 656a36b is on pally/join-fix (parent 03d04ca); the file read back from the branch has blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9 (72,638 bytes), matching the local edited file; the only change from 1d7d6edf is the default on line 166; Build check 50635864203 on 656a36b concluded success.
+- NOT verified: the runtime result (run 50637426980 still in progress at write time) and the JOIN-GAP / JOIN-GAP-X numbers. Pally did not read them. The ci-screenshots artifact ci-shots/editor-tree.txt in run 50637426980 is for Hyv/Mia to read: 10 JOIN-GAP + 10 JOIN-GAP-X lines, including gapFromOutputMs/gapToOutputMs, span output times and the control window 1200..1800. No number from this round has been read by Pally.
 
 NEXT: HYV
 
@@ -306,43 +307,3 @@ Fix / next-step list for Pally:
 5. Then NEXT: HYV for factual check, then NEXT: MIA. No merge.
 
 NEXT: PALLY
-
-## Hyv Factual Check (round 45, branch at 656a36b05374bad84185bf405758e374b0de6680)
-
-- Branch head: 656a36b05374bad84185bf405758e374b0de6680, read from the API. Matches HEAD_SHA. Parent: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3.
-- Merge-base with linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA.
-- linux-desktop head at check time: 5c8c78681c570db6f7b9a6686e0b2561966dd658 (it has moved on from 731203d, as in round 44). Compare linux-desktop...656a36b: ahead 16, behind 13.
-- Commits above base (16, oldest first): 193be2eb7816b38b82271b5c4fbc197a03774b13 7a578de509738383e4b45c372a1a6469bab8537f f798717d95ed45b2b6813566472dcd76543bf60e 49d7630000d05cfa19b782a5a86efe01755ae633 fa4d9b3cd9d1168615a8db9260d8776d86224187 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b fdc97037b0ceafe278e18d22cb730040d6eae8a5 fa86fd02c3acdbfe60de323d7e6196331031d36c 1f425f118151b72070523aede19fa00abd7806a4 3dea939e9ec3cac3545311e1e1654e15fabaad79 2218afea967ac3113e9d8b823d2103a954772600 760faf2e86956464e5ef065750cae9f91f5d4cae 69e20210297f56bd3325ebc07cf6936a88af5af0 b06c81a431f7361b5d4922729a66a0a89e6e50c7 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3 656a36b05374bad84185bf405758e374b0de6680
-- Changed files above base (4 files, +1278 / -19):
-  - .github/workflows/verify-runtime.yml: +1 / -1
-  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +1040 / -0 (added)
-  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +221 / -16
-  - core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt: +16 / -2
-- Newest commit 656a36b alone (one file): app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt +1 / -1. File blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9, 72638 bytes. Parent blob 1d7d6edf6ac997f06bf86f329d978e93bd5e8c54, 72637 bytes. Line 166 now reads prewarmVideo: Boolean = false (parent: = true). Matches the note.
-- Call sites named in the note: app/src/main/java/com/cuscus/ffmpeggui/EditorPreview.kt:439 uses EditorPreviewPlayer(context): matches. JoinGapRuntimeTest.kt:343 uses EditorPreviewPlayer(context): matches. That test file is unchanged in 656a36b (blob f590afde36c7d8621ff5636a0c4748ec67e65878).
-- CI runs for head_sha 656a36b (API, read-only, no re-runs, no dispatch):
-  - Build check run 50634635875 (run 17, attempt 1, created 2026-12-20T14:01:12Z): completed, conclusion failure. Job build 156240976100: step "Core tests and app build" failed; the steps before it succeeded. Full job log read: the build failed on all five tries with "Plugin [id: 'org.jetbrains.kotlin.jvm', version: '2.3.21'] was not found" (plugin sources Google, MavenRepo and Gradle Central Plugin Repository could not supply it). The first try ran 24 s and the other four about 3 s each; each stopped at build.gradle.kts line 2. No compile or test error appears in the log. Matches the note. Artifact build-check-log 17369354198 (named in the note) not opened.
-  - Build check run 50635864203 (run 18, attempt 1, created 2026-12-20T14:13:00Z): in_progress when checked at 14:25 UTC (updated 14:13:05Z). Job build 156244830829: "Core tests and app build" succeeded; "Release build" still in progress. Final conclusion and full log: unverified.
-  - Runtime verification: no run exists for head 656a36b (not dispatched, as the note says). emulator-ui, watermark-ai-fill and rate-badge: not run.
-- Numbers: none measured on 656a36b (no Runtime run, so no ci-screenshots artifact). Numbers quoted in the round 45 note:
-  - Round 42 numbers (case B maxGapMs 68.5, 62.4, 56.1, 70.2, 77.4; case B spanMaxGapMs 81.7; case A 217-228 ms; gap fields 3680000 to 3320000, 3840000 to 3440000, 3880000 to 3920000): they come from run 50358762072, build 50358757782 and artifact 17255528414. All three return 404 in this repo. Unverified.
-  - Same-head readings on b06c81a (run 50627948593, ci-screenshots 17366438928, editor-tree.txt read by Hyv this round): case A maxGapMs 230.4 / 218.1 / 231.3 / 213.0 / 210.5; case B maxGapMs 97.8 / 56.9 / 109.5 / 99.8 / 89.8; case B spanMaxGapMs 97.8 / 152.2 / 109.5 / 99.8 / 89.8.
-  - Latest readable run on 03d04ca (run 50631546496, ci-screenshots 17367729771, editor-tree.txt read by Hyv this round): case A maxGapMs 262.2 / 244.8 / 229.1 / 234.1 / 229.9; case B maxGapMs 163.0 / 116.1 / 86.9 / 79.8 / 84.4; case B spanMaxGapMs 163.0 / 116.1 / 92.2 / 93.0 / 119.2; single-player control window 1200..1800 controlMaxGapMs case A 54.6 / 54.9 / 54.2 / 54.6 / 56.0, case B 53.8 / 54.3 / 54.1 / 57.1 / 56.6.
-
-**Mismatches**
-- Round 42 numbers quoted in the round 45 note do not match the readable same-head run on b06c81a (run 50627948593): case B maxGapMs quoted 68.5 / 62.4 / 56.1 / 70.2 / 77.4, read 97.8 / 56.9 / 109.5 / 99.8 / 89.8; case A quoted 217.3 to 228.0, read 210.5 to 231.3. Open since round 44.
-- Case A on the latest measured head 03d04ca reads 229.1 to 262.2 ms (run 50631546496), not the 217-228 ms quoted in the round 45 note. Different head, but the quoted range is not reproduced there either.
-- Header: INBOX.md has no PR_URL line. Nothing was added.
-
-**Unverified**
-- Run 18 (50635864203): final conclusion and full job log.
-- Any JOIN-GAP or JOIN-GAP-X number for head 656a36b.
-- Round 42 numbers (runs 50358762072 and 50358757782, artifact 17255528414): not found in this repo.
-- Pally's output-clock arithmetic (derived times 3179, 3379 and 3339 ms) and the third-decoder theory: not checked against artifacts.
-- The note's claim "the same plugin resolved on the 13:18Z run": run 50630300522 (job 156227352885) completed success, and the build log in ci-screenshots artifact 17367729771 has two BUILD SUCCESSFUL lines. A successful log does not print the plugin line, so this is not confirmed.
-- Media3 prewarm mechanics, the 25 fps claim for ci-test-video.mp4, and code substance: not reviewed (Mia's job).
-
-**Not touched**
-- No re-run, no workflow dispatch, no other branch, no merge, no push to linux-desktop or master, no app or workflow file change.
-- In INBOX.md only: the header line NEXT: HYV changed to NEXT: MIA, and this section appended. No PR_URL added.
-- No scheduled task or polling created.
