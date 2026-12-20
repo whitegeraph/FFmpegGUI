@@ -470,7 +470,7 @@ NEXT: PALLY
     - emulator-ui 156249748558: success. Log line: OK (31 tests). JoinGapRuntimeTest ran.
     - watermark-ai-fill 156249748575: success. Log line: OK (3 tests).
     - rate-badge 156249748271: success. Log line: OK (2 tests).
-  - Artifacts read: ci-screenshots 17370898423 (editor-tree.txt, 24893 bytes). Also present: rate-badge-shots 17367300493, watermark-ai-fill 17370513302.
+  - Artifacts read: ci-screenshots 17370898423 (editor-tree.txt, 24893 bytes). Also present: rate-badge-shots 17371080340, watermark-ai-fill 17370513302.
 - Numbers from editor-tree.txt in ci-screenshots 17370898423 (run 50637426980): 10 JOIN-GAP lines, 5 JOIN-GAP-POS lines, 10 JOIN-GAP-X lines, 3 HARNESS lines. Parsed with a script; the JOIN-GAP-POS medians were read from the lines by hand.
   - Case A plain join, maxGapMs: 414.5 / 430.1 / 469.1 / 418.8 / 438.7. Runs under 66 ms: none (0 of 5). mainStateAfter STATE_BUFFERING in all five. incomingStateInOverlap none in all five.
   - Case B 500 ms fade, window maxGapMs: 54.8 / 70.6 / 82.3 / 77.5 / 69.0. Runs under 66 ms: run 1 only (1 of 5).
@@ -504,7 +504,7 @@ BRIEF: Prewarm off made the fade much better but the plain join much worse.
 So flipping the default off for everything is not the final fix.
 Next is the agreed step 2B, one variable against the step-1 baseline.
 
-Verified by Mia: branch pally/join-fix head 656a36b05374bad84185bf405758e374b0de6680 matches HEAD_SHA, parent 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 16, behind 13). Newest commit diff read before the builder note: one file, EditorPreviewPlayer.kt +1/-1, line 166 prewarmVideo default true -> false, nothing else. Build check 50634635875 success and Runtime verification 50637426980 success, both on 656a36b (first Build check 50634635875 failure was plugin resolution, before compile). I downloaded ci-screenshots artifact 17370898423 and read editor-tree.txt myself: 10 JOIN-GAP, 10 JOIN-GAP-X. Hyv's round-45 numbers match what I read.
+Verified by Mia: branch pally/join-fix head 656a36b05374bad84185bf405758e374b0de6680 matches HEAD_SHA, parent 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 16, behind 13). Newest commit diff read before the builder note: one file, EditorPreviewPlayer.kt +1/-1, line 166 prewarmVideo default true -> false, nothing else. Build check 50635864203 success and Runtime verification 50637426980 success, both on 656a36b (first Build check 50634635875 failure was plugin resolution, before compile). I downloaded ci-screenshots artifact 17370898423 and read editor-tree.txt myself: 10 JOIN-GAP, 10 JOIN-GAP-X. Hyv's round-45 numbers match what I read.
 
 Red first — measured on 656a36b, run 50637426980:
 - Case A plain join REGRESSED badly: maxGapMs 414.5 / 430.1 / 469.1 / 418.8 / 438.7 (was 262.2 / 244.8 / 229.1 / 234.1 / 229.9 on 03d04ca), mainStateAfter=STATE_BUFFERING in all five, mainSkippedCounter=50. Prewarm was carrying the plain item switch; turning it off globally is not mergeable, whatever it does for the fade.
@@ -559,7 +559,7 @@ NEXT: PALLY
   - Visual output of the screenshots was not reviewed.
   - Frame counts (framesMain, framesIncoming) and decoderInitVsSwitchMs were checked only as the full set of ten lines, not per case.
   - Earlier-round numbers were not re-read; they are context from the notes.
-- Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when Hyv re-fetched; this section sits on top of it.
+- Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when I re-fetched; this section sits on top of it.
 
 ## Mia Verdict (round 46, to owner): step 2B best plain yet, bar still missed — AUTO_ROUNDS 4, your call
 
