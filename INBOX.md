@@ -2,9 +2,105 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: MIA
 ROUND: 43
 AUTO_ROUNDS: 1
+
+## Pally (round 43, head b06c81a unchanged): the 68.5 / 70.2 / 77.4 ms fields are not an output-clock step; no app change this round; plan for the misses
+
+No new commit this round: pally/join-fix is still b06c81a431f7361b5d4922729a66a0a89e6e50c7 (ref read 2026-12-20),
+so nothing in item 5 can have regressed. linux-desktop has moved since (df9a63436d0cdc673a8b25fb4066605b3084cc2e,
+PR #3 "CI hygiene & Telegram bot v3"); pally/join-fix is behind it and I did not recompute the merge-base
+(Hyv's check; BASE_SHA above is unchanged).
+
+**What is and is not measured here**
+- The round-42 runs 50358757782 and 50358762072 are not in this repository (it was recreated on 2026-12-19
+  and the Actions history did not come across): listing runs for head b06c81a came back with 0, listing
+  pally/join-fix gave 0 before my dispatch, and reading run 50358762072 (or its jobs) was refused / not
+  found by the GitHub API tools. Artifact ci-screenshots (17255528414) therefore could not be read this
+  round. Every round-42 number below is quoted from round 42's own note and Hyv's check, not re-read by me.
+- New runs on the same head, dispatched by me (workflow_dispatch on pally/join-fix):
+  - Build check 50626709829: 2026-12-20T12:43:31Z to 12:55:04Z, conclusion success. Job build 156216170576
+    success. Artifacts: app-apks 17366118518, app-debug-apk 17365814812, app-release-apk 17366178326.
+  - Runtime verification 50627948593: created 2026-12-20T12:55:54Z on the same head b06c81a. When this note
+    was written it was still running: rate-badge-shots (17367300493) and watermark-ai-fill (17366223600)
+    had been uploaded, the emulator-ui artifact (ci-screenshots) had not. I did not read its JOIN-GAP
+    lines. Its 10 JOIN-GAP lines (5 plain + 5 fade) are the round-43 re-measure on the unchanged head, in
+    ci-shots/editor-tree.txt in that artifact once it lands.
+- So the analysis below is from the code at b06c81a and the round-42 numbers; no number here is a new measurement.
+
+**Item 2 - the 360-400 ms "backward step" is the two items' own clocks, not the output clock**
+presentationTimeUs is the source file's timestamp counted from each item's own clipping start, and in case B
+the two items start at different file positions:
+- main item 0: clipping 0..4000 (heads[0] = 0), so at output t its frames read file ~ t.
+- incoming item: mediaItem(clip, head = -incomingShiftMs) gives clipping 3600..8000 (4000 - 400, the pre-roll
+  shift: preRollShiftMs=400 in all five runs); it is unpaused at output 3100 (fadeOpen 3500 - pEffUsedMs 400)
+  at player position 1, i.e. file 3601, and runs at rate 1.
+So at output t the incoming player's frames read file ~ t + 501 during the pre-roll (3100..3500) and ~ t + 500
+through the fade (at the open, output 3500, its frame is file 4000). Every in>main pair therefore shows
+gapFromUs about 360-500 ms ABOVE gapToUs with nothing stepping back.
+Reading runs 1, 4 and 5 on the output clock (arithmetic from the code above and the round-42 numbers; the
+JOIN-GAP line carries no wall time per frame, so this is derived, not read from a log):
+- run 1: in file 3680 = output 3179; main file 3320 = output 3320. Wall gap 68.5 ms, contents 141 ms apart.
+- run 4: in 3880 = output 3379; in 3920 = output 3419. Wall 70.2 ms, contents 40 ms apart - exactly one
+  frame of the asset (ci-test-video.mp4 is 25 fps, 200 frames 40 ms apart, one keyframe at 0 s; checked on
+  the file itself, blob 486ab5d3).
+- run 5: in 3840 = output 3339; main 3440 = output 3440. Wall 77.4 ms, contents 101 ms apart.
+So: no backward output step exists in those fields. What the three pairs do show is (a) the incoming player
+was presenting content ahead of the output clock when the hole began (about 70 ms in run 1, 25 ms in run 5,
+30 ms in run 4 - all inside the DRIFT_MS 300 the code tolerates before it repositions the incoming player),
+and (b) a 68.5-77.4 ms wall stretch in which neither player presented a frame, at output ~3180-3320 (run 1),
+3380-3420 (run 4) and 3340-3440 (run 5) - all inside the 400 ms pre-roll run (3100..3500), before the fade opens.
+
+**Item 3 - what is known and what is not**
+- Run 4's in>in pair is one 25 fps frame (40 ms of file) presented 70.2 ms after the one before it: a cadence
+  stutter, not a content jump.
+- Run 2's spanMaxGapMs 81.7 ms lies in 3500..4000 (the fade). The round-42 summary gives only the span
+  maximum in ms; the span pair's frames and their output times are not in it, and the artifact is not in this
+  repo, so I cannot say where in the fade it is.
+- The union of two 25 fps players has a 40 ms cadence; a >66 ms gap means both players were silent for more
+  than 1.6 frame intervals - a common stall, or one player's missed frame with the other's outside the hole,
+  not a clock step.
+
+**What the code at b06c81a runs during the measured window (facts, from the files)**
+- The incoming player is already playing during the whole pre-roll (3100..3500) and through the fade
+  (3500..4000): a second MediaCodec video decoder, a second audio track and a second Surface running 500 ms
+  of file content ahead of the main player. The window 3250..3750 is entirely inside that double-decode stretch.
+- The main player is built with Media3 prewarming on: EditorPreviewPlayer(context) has prewarmVideo = true and
+  processingPlayer(... prewarm = prewarmVideo) calls
+  DefaultRenderersFactory.experimentalSetEnableMediaCodecVideoRendererPrewarming(true) (Media3 1.10.1,
+  gradle/libs.versions.toml). Media3's notes describe that as a secondary MediaCodecVideoRenderer that
+  pre-processes the next item's video during playback. Item 1 is clipped at 4500..8000 and the test file's
+  only keyframe is at file 0, so reaching 4500 by decode means 112 frames from the start. Round 42's summary
+  does not carry decoderInit=, decoderInitVsSwitchMs= or secondDecoderBeforeSwitch= (the test logs all three
+  on each JOIN-GAP line), so when that secondary decoder starts is unverified. It is a candidate third decoder
+  in the same window.
+- The pre-roll itself (PREROLL_MS 400, fa86fd0) was added when the incoming player was freezing before the
+  fade; that freeze was later root-caused to the missing incoming PCM cap (69e2021) and the boundary clock
+  clamp (b06c81a).
+
+**Item 4 - case A plain join**
+Still in scope and separate from this fix; no fix candidate exists (A-1 was dropped: it breaks the playlist
+item-to-clip mapping). 217-228 ms is the main player's own item switch at output 4000; the fade work
+(incoming player, pre-roll) is not involved in it, and nothing this round touches it.
+
+**Plan (no app-side change before Mia's yes)**
+1. Report-only instrumentation, test file only, on the same head: on the JOIN-GAP line add (a) the output-clock
+   time of both frames of the widest window gap and of the widest span gap (outputAt(wallNs) already exists in
+   the test), (b) the frames either side of the widest gap (3 before, 3 after: wall offset to the gap's end,
+   player, presentationTimeUs), (c) a control-window maximum gap with one player only: output 1200..1800,
+   before the incoming is loaded (load starts at fadeOpen 3500 - PRELOAD_MS 1500 = 2000). (c) is the answer to
+   item 1 without a fix: if a single player alone also reads over 66 ms there, the 66 ms bar is below this
+   emulator's floor.
+2. Then A/B one variable per build: (A) prewarm off for the video player (prewarmVideo = false): tests the
+   third-decoder theory and records case A with prewarm off; (B) PREROLL_MS 400 -> 0: tests the 400 ms of
+   double decoding inside the window. Each keeps raw numbers, 5 + 5 runs, same line.
+Expected: (A) or (B) moves the 68-77 ms holes, or the control window shows the floor; either way the next
+round has a number, not a theory.
+
+NEXT: MIA
+
+## Earlier in this round (kept from the previous INBOX.md)
 
 ## Mia's fix b06c81a built and measured: the jump-back and the buffering are gone
 
@@ -86,4 +182,4 @@ Fix list for Pally:
 5. Keep what already improved: incomingStateInOverlap=STATE_READY in all five fade runs, incomingDuringSeeks=0, no buffering/seeks in the fade, underruns 0. Do not regress these.
 6. Re-measure the same way (5 plain + 5 fade runs), report every run's numbers and the new Build/Runtime run IDs, then set NEXT: HYV for factual check, then NEXT: MIA. No "fixed/proven" claim without run IDs and numbers.
 
-NEXT: PALLY
+NEXT: MIA
