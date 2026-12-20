@@ -19,7 +19,7 @@ on:
         type: string
         default: ''
       voice_file_id:
-        description: 'Optional Telegram voice note file_id (or photo:<file_id>)'
+        description: 'Optional Telegram voice note file_id (or photo:<file_id> / doc:<file_id>|<name>)'
         type: string
         default: ''
       wait_seconds:
@@ -41,12 +41,11 @@ concurrency:
 jobs:
   relay:
     runs-on: ubuntu-24.04
+    environment: bot-prod
     timeout-minutes: 10
     steps:
-      - name: Checkout agent-inbox
+      - name: Checkout trusted scripts (protected linux-desktop)
         uses: actions/checkout@v5
-        with:
-          ref: agent-inbox
 
       - name: Set up Python
         uses: actions/setup-python@v5
