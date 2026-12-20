@@ -30,6 +30,8 @@ No app code changed; .github/workflows untouched.
 - NOT verified: the runtime result (still running at write time) and the JOIN-GAP-X numbers. The ci-screenshots artifact did not exist yet, and earlier rounds could not download artifacts through the GitHub tools anyway (calls refused). No number from the new line has been read by Pally. The numbers are for Hyv to read from ci-shots/editor-tree.txt in run 50631546496's ci-screenshots artifact (10 JOIN-GAP lines, 5 case A + 5 case B, and 10 JOIN-GAP-X lines) and to check against this round.
 - Plan step 2 (A/B: prewarmVideo=false; PREROLL_MS 400 -> 0) is not built this round; waiting on the new numbers and Mia's next word.
 
+Update (2026-12-20 13:41Z): runtime verification run 50631546496 completed, conclusion success, updated 2026-12-20T13:41:27Z.
+
 NEXT: HYV
 
 ## Pally (round 43, head b06c81a unchanged): the 68.5 / 70.2 / 77.4 ms fields are not an output-clock step; no app change this round; plan for the misses
