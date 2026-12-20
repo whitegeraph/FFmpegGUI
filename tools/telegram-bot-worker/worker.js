@@ -1,8 +1,10 @@
-// FFmpegGUI Telegram Command Center v4 — Clean Visual Edition (Cloudflare Worker)
+// FFmpegGUI Telegram Command Center v5 — Team Huddle & Swipe-to-Forward Edition (Cloudflare Worker)
 // - Single In-Place Control Panel (tabs, Status, Digest, CI, PRs, Reports, YT, Labs edit ONE panel + [✖ Close])
 // - Clean HTML typography (<b>bold</b> headers, <code>chips</code>) preserving familiar emojis & #PALLY/#HYV/#MIA/#SYSTEM
 // - Quiet toast feedback (answerCallbackQuery) instead of noisy "Working / Sent" bubbles
 // - Whisper-clean agent bubbles + auto-deletes temporary ForceReply prompts after you reply
+// - Team Huddle (/discuss): Pally -> Hyv -> Pally controlled debate (+ Mia recap in CHAT-MIA.md)
+// - Swipe-to-Forward: swipe-reply any bubble + @pally/@hyv/@mia/@all to forward that quoted message
 // - Zero-key voice-note forwarding to Pally & Hyv, 1-tap CI rerun/cancel, 2-tap Merge (auto-deletes branch), PR changes
 
 const DEFAULT_OWNER = "whitegeraph";
@@ -12,6 +14,7 @@ const PROTECTED_BRANCHES = new Set(["linux-desktop", "master", "agent-inbox"]);
 
 const BOT_COMMANDS = [
   { command: "menu", description: "Open single in-place Command Center" },
+  { command: "discuss", description: "Team Huddle: Pally & Hyv debate (+ Mia)" },
   { command: "status", description: "Live pinnable dashboard (refresh in place)" },
   { command: "digest", description: "24-hour 3-line summary across all 3 repos" },
   { command: "ci", description: "CI runs: folded error logs, 1-tap rerun, cancel" },
@@ -66,12 +69,43 @@ export function detectReplyRoute(replyToText) {
   const isPrompt = s.includes("↩️");
   const prMatch = /#PR_CHANGES_(\d+)/.exec(s);
   if (prMatch) return { kind: "pr_changes", prNum: prMatch[1], isPrompt: true };
+  if (s.includes("#DISCUSS_PROMPT")) return { kind: "discuss", isPrompt: true };
   if (s.includes("#NEW_TASK")) return { kind: "new_task", isPrompt: true };
   if (s.includes("#ALL_PROMPT")) return { kind: "agent", target: "ALL", isPrompt: true };
   if (s.includes("#PALLY")) return { kind: "agent", target: "PALLY", isPrompt };
   if (s.includes("#HYV")) return { kind: "agent", target: "HYV", isPrompt };
   if (s.includes("#MIA")) return { kind: "agent", target: "MIA", isPrompt };
   return null;
+}
+
+export function formatForwardedMessage(quotedMsg, userNote = "") {
+  const rawQuote = String(quotedMsg?.text || quotedMsg?.caption || "").trim();
+  if (!rawQuote) return null;
+  let fromName = "previous message";
+  let fromBadge = "💬 quote";
+  if (rawQuote.includes("#PALLY")) {
+    fromName = "Pally";
+    fromBadge = "🟣 #PALLY";
+  } else if (rawQuote.includes("#HYV")) {
+    fromName = "Hyv";
+    fromBadge = "🔵 #HYV";
+  } else if (rawQuote.includes("#MIA")) {
+    fromName = "Mia";
+    fromBadge = "🟡 #MIA";
+  } else if (rawQuote.includes("#SYSTEM")) {
+    fromName = "System";
+    fromBadge = "⚙️ #SYSTEM";
+  }
+  const trimmed = rawQuote.length > 2400 ? `${rawQuote.slice(0, 2385).trimEnd()}\n…[truncated]` : rawQuote;
+  const note = String(userNote || "").trim();
+  const header = note
+    ? `[Forwarded from ${fromName} by Mohamed]\nMohamed's note: ${note}`
+    : `[Forwarded from ${fromName} by Mohamed]\nMohamed forwarded this message from ${fromName} for your input/review:`;
+  return {
+    text: `${header}\n\n--- Quoted from ${fromName} ---\n${trimmed}`,
+    fromName,
+    fromBadge,
+  };
 }
 
 export function parseInbox(text) {
@@ -195,12 +229,15 @@ export function menuView(tab = "home") {
         "• <b>🟣 Ask Pally / 🔵 Ask Hyv</b> — opens reply box for text or voice note\n" +
         "• <b>🟡 Ask Mia</b> — queues a text question in <code>CHAT-MIA.md</code>\n" +
         "• <b>📢 Ask All</b> — broadcasts to all 3 agents at once\n" +
+        "• <b>💬 Team Huddle</b> — Pally &amp; Hyv debate your topic automatically (+ Mia)\n" +
+        "• <b>Swipe-to-Forward</b> — swipe-reply any bubble + <code>@pally</code>/<code>@hyv</code>/<code>@mia</code>\n" +
         "• <b>💬 Check Reply</b> — pulls latest 3 replies from Pally or Hyv" +
         "</blockquote>",
       reply_markup: {
         inline_keyboard: [
           [{ text: "🟣 Ask Pally", callback_data: "ask:PALLY" }, { text: "🔵 Ask Hyv", callback_data: "ask:HYV" }],
           [{ text: "🟡 Ask Mia", callback_data: "ask:MIA" }, { text: "📢 Ask All", callback_data: "ask:ALL" }],
+          [{ text: "💬 Team Huddle (Pally ↔ Hyv + Mia)", callback_data: "ask:DISCUSS" }],
           [{ text: "💬 Check Pally", callback_data: "cr:PALLY" }, { text: "💬 Check Hyv", callback_data: "cr:HYV" }],
           [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
         ],
@@ -270,9 +307,9 @@ export function menuView(tab = "home") {
   return {
     text:
       "<b>⚙️ #SYSTEM — Command Center</b>\n" +
-      "Pick a group below — or type <code>@pally</code> <code>@hyv</code> <code>@mia</code> <code>@all</code>, or swipe-reply any agent bubble.\n" +
+      "Pick a group — or type <code>@pally</code> <code>@hyv</code> <code>@mia</code> <code>/discuss</code>, or swipe-reply any bubble to reply or forward.\n" +
       "<blockquote expandable>" +
-      "• <b>👥 Agents</b> — talk to Pally, Hyv (text/voice), Mia, or check replies\n" +
+      "• <b>👥 Agents</b> — chat, voice notes, Team Huddle debate &amp; swipe-forward\n" +
       "• <b>📊 Status &amp; CI</b> — live card, digest, CI logs/reruns, PRs, APK\n" +
       "• <b>📂 Files &amp; YT</b> — inbox, reports, YouTube playbooks &amp; labs\n" +
       "• <b>🛡️ Controls</b> — new task, pause/resume/reset, backup all 3 repos" +
@@ -426,6 +463,10 @@ async function handleAskPrompt(chatId, c, kind) {
   } else if (kind === "ALL") {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #ALL_PROMPT ↩️ Broadcast to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA:", {
       reply_markup: { force_reply: true, input_field_placeholder: "Broadcast to all 3..." },
+    });
+  } else if (kind === "DISCUSS") {
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #DISCUSS_PROMPT ↩️ What topic should 🟣 #PALLY &amp; 🔵 #HYV discuss together?", {
+      reply_markup: { force_reply: true, input_field_placeholder: "Topic for Team Huddle..." },
     });
   } else if (kind === "TASK") {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #NEW_TASK ↩️ Describe the result you want Pally to build:", {
@@ -583,10 +624,10 @@ async function handleCiAction(chatId, c, cbId, action, runId) {
   }
 }
 
-async function handleAgentSend(chatId, c, target, text, voiceFileId = "") {
+async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwardedFrom = "") {
   const clean = String(text || "").trim();
   if (!clean && !voiceFileId) {
-    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>@pally</code>, <code>@hyv</code>, <code>@mia</code>, or <code>@all</code> followed by your message.");
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>@pally</code>, <code>@hyv</code>, <code>@mia</code>, or <code>@all</code> followed by your message (or swipe-reply any bubble).");
     return;
   }
   if (voiceFileId && (target === "MIA" || target === "ALL")) {
@@ -596,9 +637,20 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "") {
   if (!voiceFileId && (target === "MIA" || target === "ALL")) {
     const existing = await c.getRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md");
     const msgId = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
+    let priorBlock = "";
+    if (existing && /^STATUS:\s*WAITING_FOR_MIA\b/im.test(existing.text)) {
+      const idx = existing.text.indexOf("##");
+      if (idx !== -1) {
+        const cleanedPrior = existing.text
+          .slice(idx)
+          .replace(/\n*Mia:\s*replace STATUS with REPLIED_BY_MIA[\s\S]*$/i, "")
+          .trim();
+        if (cleanedPrior) priorBlock = `${cleanedPrior}\n\n---\n\n`;
+      }
+    }
     const miaDoc =
       `STATUS: WAITING_FOR_MIA\nMSG_ID: ${msgId}\nFROM: OWNER\n\n` +
-      `## Message from Mohamed\n\n${clean}\n\n` +
+      `${priorBlock}## Message from Mohamed (${msgId})\n\n${clean}\n\n` +
       `Mia: replace STATUS with REPLIED_BY_MIA and write your plain-English reply below (3-line BRIEF first), then push CHAT-MIA.md to agent-inbox.\n`;
     await c.putRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `Direct chat to Mia (${msgId})`);
   }
@@ -616,15 +668,46 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "") {
       return;
     }
   }
-  // Keep chat ultra-clean: short quiet receipt only for Mia/All; for Pally/Hyv reply lands automatically!
   if (target === "MIA") {
-    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> · Queued for 🟡 #MIA (<code>CHAT-MIA.md</code>).");
+    await c.tgSend(
+      chatId,
+      forwardedFrom
+        ? `<b>⚙️ #SYSTEM</b> · ↪️ Forwarded ${esc(forwardedFrom)} → 🟡 #MIA (<code>CHAT-MIA.md</code>).`
+        : "<b>⚙️ #SYSTEM</b> · Queued for 🟡 #MIA (<code>CHAT-MIA.md</code>)."
+    );
   } else if (target === "ALL") {
-    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> · Broadcast sent to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA.");
+    await c.tgSend(
+      chatId,
+      forwardedFrom
+        ? `<b>⚙️ #SYSTEM</b> · ↪️ Forwarded ${esc(forwardedFrom)} → all 3 agents.`
+        : "<b>⚙️ #SYSTEM</b> · Broadcast sent to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA."
+    );
   } else {
     const badge = target === "PALLY" ? "🟣 #PALLY" : "🔵 #HYV";
-    await c.tgSend(chatId, `<i>${voiceFileId ? "🎤 Voice" : "📤 Sent"} → ${badge}…</i>`);
+    const prefix = forwardedFrom ? `↪️ Forwarded ${esc(forwardedFrom)}` : voiceFileId ? "🎤 Voice" : "📤 Sent";
+    await c.tgSend(chatId, `<i>${prefix} → ${badge}…</i>`);
   }
+}
+
+async function handleDiscuss(chatId, c, topic) {
+  const clean = String(topic || "").trim();
+  if (!clean) {
+    await handleAskPrompt(chatId, c, "DISCUSS");
+    return;
+  }
+  const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ref: "agent-inbox",
+      inputs: { mode: "send", target: "HUDDLE", message: clean, voice_file_id: "", wait_seconds: "120", count: "2" },
+    }),
+  });
+  if (!r.ok) {
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not start Team Huddle (HTTP ${r.status}).`);
+    return;
+  }
+  await c.tgSend(chatId, "<i>💬 Team Huddle started → 🟣 #PALLY → 🔵 #HYV → 🟣 #PALLY (+ 🟡 #MIA)…</i>");
 }
 
 async function handleCheckReply(chatId, c, cbId, actorRaw) {
@@ -1003,11 +1086,25 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
   if (!msg.text) return { ignored: true, reason: "no_text" };
   const raw = msg.text.trim();
 
-  // 1. Direct @mention routing
+  // 1. Direct @mention routing (including Swipe-to-Forward when replying to any bubble!)
   const mention = parseMention(raw);
   if (mention) {
     try {
-      await handleAgentSend(chatId, c, mention.target, mention.text);
+      let bodyToSend = mention.text;
+      let forwardedFrom = "";
+      if (msg.reply_to_message) {
+        const quotedRaw = String(msg.reply_to_message.text || msg.reply_to_message.caption || "");
+        if (quotedRaw.includes("↩️")) {
+          await c.tgDelete(chatId, msg.reply_to_message.message_id);
+        } else {
+          const fwd = formatForwardedMessage(msg.reply_to_message, mention.text);
+          if (fwd) {
+            bodyToSend = fwd.text;
+            forwardedFrom = fwd.fromBadge;
+          }
+        }
+      }
+      await handleAgentSend(chatId, c, mention.target, bodyToSend, "", forwardedFrom);
     } catch (err) {
       await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
     }
@@ -1021,6 +1118,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
       try {
         if (route.kind === "agent") await handleAgentSend(chatId, c, route.target, raw);
+        else if (route.kind === "discuss") await handleDiscuss(chatId, c, raw);
         else if (route.kind === "new_task") await handleNewTask(chatId, c, raw);
         else if (route.kind === "pr_changes") await handlePrRequestChangesSubmit(chatId, c, route.prNum, raw);
       } catch (err) {
@@ -1040,6 +1138,13 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       await c.tg("setMyCommands", { commands: BOT_COMMANDS }).catch(() => {});
       const v = menuView("home");
       await c.tgSend(chatId, v.text, { reply_markup: v.reply_markup });
+    } else if (cmd === "/discuss" || cmd === "/huddle") {
+      let topic = arg;
+      if (msg.reply_to_message && !String(msg.reply_to_message.text || msg.reply_to_message.caption || "").includes("↩️")) {
+        const fwd = formatForwardedMessage(msg.reply_to_message, arg);
+        if (fwd) topic = fwd.text;
+      }
+      await handleDiscuss(chatId, c, topic);
     } else if (cmd === "/status") await handleStatus(chatId, c, null);
     else if (cmd === "/digest") await handleDigest(chatId, c, null);
     else if (cmd === "/ci") await handleCiList(chatId, c, null);
@@ -1080,7 +1185,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: 4 }), {
+      return new Response(JSON.stringify({ ok: true, version: 5 }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });

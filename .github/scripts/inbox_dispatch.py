@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Dispatch agent-inbox handoffs from GitHub Actions to Telegram.
+"""Dispatch agent-inbox handoffs from GitHub Actions to Telegram (v5 Clean HTML).
 
 Supports:
 - PAUSED: true header (freezes auto-wakes until resumed)
 - Explicit --wake-target PALLY|HYV override for /wake commands from Telegram
 - Duplicate guard including AUTO_ROUNDS and PAUSED state
 - Dual 4-round circuit breaker (AUTO_ROUNDS header + git log backstop)
-- Inline tap-buttons on owner alerts (Merge PR, Get APK, Full Inbox, Status, Reset)
+- Clean HTML owner alerts with collapsible <blockquote expandable> summaries
+  and inline tap-buttons (Merge PR, Changes, Get APK, Full Inbox, Status, Reset)
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import os
 import re
@@ -28,7 +30,12 @@ BOT_TARGETS = {
     "PALLY": "@PallyAI_bot",
     "HYV": "@usehyvbot",
 }
+SYS_TAG = "⚙️ #SYSTEM"
 DEFAULT_REPO = "whitegeraph/FFmpegGUI"
+
+
+def esc(s: str) -> str:
+    return html.escape(s or "", quote=False)
 
 
 @dataclass(frozen=True)
@@ -80,7 +87,7 @@ def parse_inbox(text: str) -> InboxHeader:
         if not s or s.startswith("#") or s == "---":
             continue
         summary.append(s)
-        if len(summary) >= 3:
+        if len(summary) >= 5:
             break
 
     auto_raw = fields.get("AUTO_ROUNDS", "0")
@@ -180,7 +187,12 @@ def build_owner_alert_markup(hdr: InboxHeader, tripped: bool = False) -> dict:
         m = PR_NUM_RE.search(hdr.pr_url)
         if m:
             pr_num = m.group(1)
-            rows.append([{"text": f"🔀 Merge PR #{pr_num}", "callback_data": f"m:ask:{pr_num}"}])
+            rows.append(
+                [
+                    {"text": f"🔀 Merge PR #{pr_num}", "callback_data": f"m:ask:{pr_num}"},
+                    {"text": f"💬 Changes #{pr_num}", "callback_data": f"pr:chg:{pr_num}"},
+                ]
+            )
     if tripped:
         rows.append([{"text": "🔄 Reset Rounds (0/4) & Continue", "callback_data": "act:reset"}])
     rows.append(
@@ -202,19 +214,24 @@ def build_owner_alert_message(hdr: InboxHeader, repo: str, reason: str | None = 
     short_sha = hdr.head_sha[:7] if hdr.head_sha != "unknown" else "unknown"
     inbox_url = f"https://github.com/{repo}/blob/agent-inbox/INBOX.md"
     if reason:
-        header = f"🛑 Safety stop on {repo}\nReason: {reason}"
+        title = f"<b>{esc(SYS_TAG)} — 🛑 Safety Stop</b>\nReason: {esc(reason)}"
     else:
-        header = f"🔔 Your turn on {repo} (NEXT: OWNER)"
-    parts = [
-        header,
-        f"Task: {hdr.task_id} | Branch: {hdr.branch} | Head: {short_sha} | Round: {hdr.round_num}",
+        title = f"<b>{esc(SYS_TAG)} — 🔔 Your Turn (NEXT: OWNER)</b>"
+
+    top = [
+        title,
+        f"Task: <code>{esc(hdr.task_id)}</code> · Branch: <code>{esc(hdr.branch)}</code> (<code>{esc(short_sha)}</code>) · Round {esc(hdr.round_num)}",
     ]
     if hdr.pr_url:
-        parts.append(f"PR: {hdr.pr_url}")
+        top.append(f"PR: {esc(hdr.pr_url)}")
+
+    details: list[str] = []
     if hdr.summary_lines:
-        parts.append("Summary:\n" + "\n".join(f"- {line[:180]}" for line in hdr.summary_lines))
-    parts.append(f"Inbox: {inbox_url}")
-    return "\n".join(parts)
+        for line in hdr.summary_lines:
+            details.append(f"• {esc(line[:220])}")
+    details.append(f"Inbox: {esc(inbox_url)}")
+
+    return "\n".join(top) + f"\n<blockquote expandable>{chr(10).join(details)}</blockquote>"
 
 
 def send_botfather_alert(
@@ -231,6 +248,7 @@ def send_botfather_alert(
     body_obj: dict = {
         "chat_id": cid,
         "text": text[:4000],
+        "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
     if reply_markup:
@@ -292,7 +310,7 @@ def dispatch(
     alert_sender=send_botfather_alert,
 ) -> tuple[int, str]:
     if test_alert:
-        msg = f"✅ Test alert from {repo} GitHub Actions — your owner alert bot is connected."
+        msg = f"<b>{esc(SYS_TAG)}</b>\n✅ Test alert from <code>{esc(repo)}</code> — your owner alert bot is connected."
         if dry_run:
             return 0, f"[DRY RUN] Would send test alert: {msg}"
         alert_sender(msg, None)
@@ -310,7 +328,7 @@ def dispatch(
             telethon_sender(target, wake_msg)
             return 0, f"Force-woke {target} for task={hdr.task_id}."
         except Exception as exc:
-            err_msg = f"⚠️ Manual wake to {target} failed ({type(exc).__name__}: {exc}). Tap {target} once."
+            err_msg = f"<b>{esc(SYS_TAG)}</b>\n⚠️ Manual wake to <code>{esc(target)}</code> failed (<code>{esc(type(exc).__name__)}</code>: {esc(str(exc))})."
             try:
                 alert_sender(err_msg, None)
             except Exception:
@@ -344,9 +362,9 @@ def dispatch(
             return 0, f"Woke {target} for task={hdr.task_id} round={hdr.round_num}."
         except Exception as exc:
             err_msg = (
-                f"⚠️ Auto-wake to {target} failed on {repo} ({type(exc).__name__}: {exc}).\n"
-                f"Task: {hdr.task_id} | Round: {hdr.round_num}\n"
-                f"Tap {target} once and send 'check INBOX.md'."
+                f"<b>{esc(SYS_TAG)}</b>\n"
+                f"⚠️ Auto-wake to <code>{esc(target)}</code> failed (<code>{esc(type(exc).__name__)}</code>: {esc(str(exc))}).\n"
+                f"Task: <code>{esc(hdr.task_id)}</code> · Round {esc(hdr.round_num)}"
             )
             try:
                 alert_sender(err_msg, None)
@@ -368,7 +386,7 @@ def dispatch(
     if hdr.next_actor == "NONE":
         return 0, f"NEXT: NONE (task={hdr.task_id}) — idle."
 
-    unknown_msg = f"⚠️ Unknown NEXT value in {repo} INBOX.md: '{hdr.next_actor}' (task={hdr.task_id})."
+    unknown_msg = f"<b>{esc(SYS_TAG)}</b>\n⚠️ Unknown NEXT value in <code>INBOX.md</code>: <code>{esc(hdr.next_actor)}</code> (task=<code>{esc(hdr.task_id)}</code>)."
     if dry_run:
         return 0, f"[DRY RUN] {unknown_msg}"
     alert_sender(unknown_msg, None)
