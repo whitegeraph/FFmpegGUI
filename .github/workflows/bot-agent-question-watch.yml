@@ -1,0 +1,57 @@
+name: Bot delayed agent question watcher
+
+on:
+  schedule:
+    # Every 5 minutes — silently checks Pally & Hyv for delayed QUESTION FOR YOU replies
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check without forwarding or updating cursor'
+        type: boolean
+        default: false
+      replay_latest:
+        description: 'Also inspect latest message on initial bootstrap'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tg-spare-session-lock
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout agent-inbox
+        uses: actions/checkout@v5
+        with:
+          ref: agent-inbox
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Telethon
+        run: python -m pip install --quiet telethon==1.46.0
+
+      - name: Check for delayed agent questions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_STRING_SESSION: ${{ secrets.TG_STRING_SESSION }}
+          TG_ALERT_BOT_TOKEN: ${{ secrets.TG_ALERT_BOT_TOKEN }}
+          TG_OWNER_CHAT_ID: ${{ secrets.TG_OWNER_CHAT_ID }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          REPLAY_LATEST: ${{ inputs.replay_latest || 'false' }}
+        run: |
+          ARGS=""
+          if [ "$DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ "$REPLAY_LATEST" = "true" ]; then ARGS="$ARGS --replay-latest"; fi
+          python3 .github/scripts/tg_question_watch.py $ARGS

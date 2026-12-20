@@ -27,7 +27,7 @@ from pathlib import Path
 
 HEADER_RE = re.compile(r"^([A-Z_]+)\s*:\s*(.*)$")
 PR_NUM_RE = re.compile(r"/pull/(\d+)")
-DETAILS_SPLIT_RE = re.compile(r"\n+(?=(?:#+\s*)?details\b[:.\s]*)", re.I)
+DETAILS_SPLIT_RE = re.compile(r"\n+(?=(?:#+\s*)?details\b[:.\s(]*)", re.I)
 QUESTION_LINE_RE = re.compile(r"^\s*(?:[-*#>]\s*)*[*_`]*question\s+for\s+you[*_`]*\s*:\s*(.*)$", re.I)
 NONE_ANSWER_RE = re.compile(r"^(?:none|no|n/a|nothing)\b[\s.!—–-]*$", re.I)
 APPROVAL_PHRASE_RE = re.compile(r"\b(?:approve the card|approval card|need(?:s)? your (?:approval|go))\b", re.I)
@@ -336,8 +336,8 @@ async def _telethon_send_and_listen_async(
     api_id: int,
     api_hash: str,
     session_str: str,
-    wait_seconds: int = 180,
-) -> tuple[str | None, str]:
+    wait_seconds: int = 90,
+) -> tuple[str | None, str, int]:
     """Send wake message via spare Telegram account, then listen for any QUESTION FOR YOU reply."""
     from telethon import TelegramClient
     from telethon.sessions import StringSession
@@ -359,7 +359,7 @@ async def _telethon_send_and_listen_async(
         await client.send_message(target, text)
 
         if wait_seconds <= 0:
-            return None, ""
+            return None, "", 0
 
         deadline = time.monotonic() + wait_seconds
         seen_first_at: float | None = None
@@ -371,36 +371,37 @@ async def _telethon_send_and_listen_async(
                 continue
             if seen_first_at is None:
                 seen_first_at = time.monotonic()
-            # Let a multi-bubble burst finish settling for 6s before classifying
             if time.monotonic() - seen_first_at < 6 and time.monotonic() < deadline - 3:
                 continue
 
             combined = "\n\n".join((m.text or "").strip() for m in incoming if (m.text or "").strip())
             ts = incoming[-1].date.strftime("%H:%M UTC") if incoming[-1].date else ""
+            newest_id = incoming[-1].id
             verdict = classify_agent_reply(combined)
             if verdict == "question":
-                return combined, ts
+                return combined, ts, newest_id
             if verdict == "routine_done":
-                return None, ""
+                return None, "", newest_id
 
-            # Interim progress bubble (e.g. "Checking...") — advance watermark and keep waiting!
-            last_id = incoming[-1].id
+            last_id = newest_id
             seen_first_at = None
 
-        # Final check right at deadline
         msgs = await client.get_messages(target, min_id=last_id, limit=10)
         incoming = [m for m in reversed(msgs) if not m.out]
         if incoming:
             combined = "\n\n".join((m.text or "").strip() for m in incoming if (m.text or "").strip())
             ts = incoming[-1].date.strftime("%H:%M UTC") if incoming[-1].date else ""
+            newest_id = incoming[-1].id
             if classify_agent_reply(combined) == "question":
-                return combined, ts
-        return None, ""
+                return combined, ts, newest_id
+            if classify_agent_reply(combined) == "routine_done":
+                return None, "", newest_id
+        return None, "", 0
     finally:
         await client.disconnect()
 
 
-def send_spare_telegram_message(target: str, text: str, wait_seconds: int = 180) -> tuple[str | None, str]:
+def send_spare_telegram_message(target: str, text: str, wait_seconds: int = 90) -> tuple[str | None, str, int]:
     api_id_raw = os.environ.get("TG_API_ID", "").strip()
     api_hash = os.environ.get("TG_API_HASH", "").strip()
     session_str = os.environ.get("TG_STRING_SESSION", "").strip()
@@ -409,10 +410,28 @@ def send_spare_telegram_message(target: str, text: str, wait_seconds: int = 180)
     return asyncio.run(_telethon_send_and_listen_async(target, text, int(api_id_raw), api_hash, session_str, wait_seconds))
 
 
+def _record_seen_cursor(actor: str, msg_id: int) -> None:
+    if not msg_id or not os.environ.get("GITHUB_TOKEN"):
+        return
+    try:
+        import tg_question_watch
+
+        tg_question_watch.update_seen_state_via_api({actor: msg_id})
+    except Exception:
+        pass
+
+
 def _forward_if_question(actor: str, result, alert_sender) -> bool:
     if not result:
         return False
-    reply_text, ts = result if isinstance(result, tuple) else (str(result), "")
+    if isinstance(result, tuple):
+        reply_text = result[0]
+        ts = result[1] if len(result) > 1 else ""
+        msg_id = result[2] if len(result) > 2 else 0
+    else:
+        reply_text, ts, msg_id = str(result), "", 0
+    if msg_id:
+        _record_seen_cursor(actor, msg_id)
     if reply_text and classify_agent_reply(reply_text) == "question":
         for chunk in render_question_html(actor, reply_text, ts):
             alert_sender(chunk, None)
@@ -427,7 +446,7 @@ def dispatch(
     *,
     repo: str = DEFAULT_REPO,
     max_auto_rounds: int = 4,
-    wait_seconds: int = 180,
+    wait_seconds: int = 90,
     dry_run: bool = False,
     force: bool = False,
     test_alert: bool = False,
@@ -528,7 +547,7 @@ def main() -> int:
     parser.add_argument("--inbox", default="INBOX.md", help="Path to INBOX.md")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", DEFAULT_REPO))
     parser.add_argument("--max-auto-rounds", type=int, default=4)
-    parser.add_argument("--wait-seconds", type=int, default=180)
+    parser.add_argument("--wait-seconds", type=int, default=90)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--test-alert", action="store_true")

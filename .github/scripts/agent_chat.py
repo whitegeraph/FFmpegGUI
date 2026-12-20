@@ -720,6 +720,7 @@ async def _run_telethon_send(
             first_seen_at: dict[str, float] = {}
             deadline = time.monotonic() + wait_seconds
 
+            delivered_ids: dict[str, int] = {}
             while pending and time.monotonic() < deadline:
                 await asyncio.sleep(3)
                 for actor in list(pending):
@@ -732,6 +733,7 @@ async def _run_telethon_send(
                         first_seen_at[actor] = time.monotonic()
                     if time.monotonic() - first_seen_at[actor] >= 6 or time.monotonic() >= deadline - 3:
                         await _deliver_incoming_burst(client, tag, incoming, sender=sender, media_sender=media_sender)
+                        delivered_ids[actor] = incoming[-1].id
                         pending.remove(actor)
 
             for actor in list(pending):
@@ -740,7 +742,17 @@ async def _run_telethon_send(
                 incoming = [m for m in reversed(msgs) if not m.out]
                 if incoming:
                     await _deliver_incoming_burst(client, tag, incoming, sender=sender, media_sender=media_sender)
+                    delivered_ids[actor] = incoming[-1].id
                     pending.remove(actor)
+
+            if delivered_ids and os.environ.get("GITHUB_TOKEN"):
+                try:
+                    sys.path.insert(0, str(Path(__file__).resolve().parent))
+                    import tg_question_watch
+
+                    tg_question_watch.update_seen_state_via_api(delivered_ids)
+                except Exception:
+                    pass
 
             if pending:
                 names = ", ".join(sorted(pending))

@@ -26,10 +26,10 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: agent-inbox-trigger
+  group: tg-spare-session-lock
   cancel-in-progress: false
 
 jobs:
@@ -52,6 +52,7 @@ jobs:
 
       - name: Dispatch handoff notification
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_STRING_SESSION: ${{ secrets.TG_STRING_SESSION }}
