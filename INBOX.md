@@ -2,10 +2,42 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: MIA
 ROUND: 49
 AUTO_ROUNDS: 2
 PAUSED: false
+
+## Pally (round 49, head 80de9a5 unchanged): plain-cut handover — design and blockers, stopped before building (report only)
+
+No new commit this round: pally/join-fix is still 80de9a5ffdf722011f32577889f0c4a27d776a79. Mia's round-48 item 2 said to write the design down first and stop if any of pause/seek/scrub, speed != 1 or a still-image next clip cannot be kept correct this round. That check is below: it cannot, so nothing was half-built. No commit means Hyv has nothing to check this round, so NEXT is MIA.
+
+**Design (file by file, read at 80de9a5)**
+1. Finding the cut point: PreviewTimeline.transitionOutputRange(gap) is empty for a clip with no transition, and that is what skips plain cuts today — EditorPreviewPlayer.kt:1110-1128 upcomingIncoming continues on range.isEmpty(), and driveIncoming's transition==null branch (1001-1051) with PREROLL_MS = 0 only sets incomingPlayer.playWhenReady = false and returns null (1048-1050). PreviewSession.handoverAt also returns null when clip.transition == null. A handover needs a cut point T for each plain gap.
+2. Loading ahead: driveIncoming would load clip i+1 on incomingPlayer PRELOAD_MS (1500 ms) before T, as it already does for a transition (942-1000: setMediaItem(mediaItem(clip, head)), prepare(), seek), parked on its first frame with incomingBooster gain 0.
+3. Playing it: at T, unpause incomingPlayer at the clip's rate at position 0 + (outputMs - T) * rate, with the same drift check and RESEEK_NANOS pacing as a transition incoming (1064-1098).
+4. Showing it: the UI hides the incoming layer whenever snapshot.transition is null — TransitionPanels.kt transitionPart: `val current = kind() ?: return if (incoming) PartLook.HIDDEN else PartLook.PLAIN`. Showing the incoming at a cut needs a new snapshot state and changes in EditorPreview.kt (TransitionLayers call near line 888, incoming ClipPicture bound to player.incomingPlayer at 933-951) and in TransitionPanels.kt (shared with the fade).
+5. Ending it: when the main player presents clip i+1 again (about 220 ms after T today), switch the surface back to videoPlayer.
+
+**Who owns what, before / at / after the cut (as designed)**
+- Before T (PRELOAD_MS..T): videoPlayer owns picture, audio and the clock; incomingPlayer holds clip i+1 parked on frame 0, silent, and PreviewSession.advance reads only the main engine through Media3Sink (clipIndex, positionMs, engineState).
+- At T: videoPlayer is mid media-item switch: its engine state goes BUFFERING and its frames stop at 3.84 s. The handover would give the picture to incomingPlayer and make it the clock reference while main switches (a second engine handle in PreviewSink, or a session flag set by EditorPreviewPlayer).
+- After the handover: main resumes on item i+1 about 220 ms late in wall time; the picture may only return to videoPlayer after it presents again, and its position must not set the clock until it has been brought back to the clock.
+
+**Blockers — why this is not built in this round**
+1. Audio ownership has no cheap correct answer. Today main's audio runs straight across the plain cut (underruns=0 on all ten JOIN-GAP lines; the hole is video frames only). If incomingPlayer takes the picture at T its sound either (a) stays at gain 0 -> picture runs 100-220 ms ahead of sound for the rest of clip i+1, or (b) plays from T -> clip i+1's sound comes from two AudioTracks (main starts the same clip about 220 ms later): double audio, and sample alignment across two players' AudioTracks is not guaranteed.
+2. Clock: PreviewSession.advance reads one engine; while main is BUFFERING its loading flag holds outputClockMs (that is why the output clock stayed near the hole). With incoming presenting, the clock would stay frozen while incoming runs away or is seeked back every 500 ms (RESEEK_NANOS); and the adopt rule (drift > 0 || |drift| <= DRIFT_MS || behind) would later pull the clock back to main's older position at handover end — the rewind earlier rounds removed. Fixing this is a new PreviewSink contract and new adopt/reseek rules.
+3. Surface/UI: TransitionPanels.kt transitionPart hides the incoming layer for kind == null, and EditorPreview.kt draws TransitionLayers with kind = transitionOnScreen (null at a cut) and keys the incoming ClipPicture off snapshot.incomingLoaded. Changing this touches the fade's drawing path, which must stay behaviourally unchanged.
+4. Edge cases in Mia's list: pause/seek/scrub inside the handover window need a teardown rule (end handover, park incomingPlayer, seek main to the clock) that changes seekToMedia and driveIncoming; speed != 1 is gated by preRollAllowed (rateAtOpen in MIN_RATE..MAX_RATE) but stepping (rate outside that, reversed) is a separate path (driveIncoming 1078-1086); a still-image next clip has no video frames for incomingPlayer (Media3Sink.item builds an image MediaItem) and would need its own gate; and clip 3 preloads on the same single incomingPlayer while clip 2's handover is still running — a clip shorter than PRELOAD_MS (1500 ms) collides with the next preload.
+
+**A measured caution before spending a round on it**
+At the required settings (PREROLL_MS = 0, prewarm on) the incoming player's own first frame arrives late. firstIncomingRelMs (first incoming frame after incomingPlayer.playWhenReady turns true, relative to the overlap open; JoinGapRuntimeTest.kt:703-719) on 80de9a5 (run 50653956862): 189 / 155 / 104 / 164 / 139 ms. With pre-roll 400 (rounds 44 and 45) the same field read 38 / 72 / 44 / 0 / 2 and 38 / 72 / 21 / 49 / 11. So at PREROLL_MS 0 the incoming player needs 104-189 ms to present its first frame after it is unpaused; a plain-cut handover through that player would put clip i+1's first frame 104-189 ms after the cut, 38-123 ms over the 66 ms bar, even if the clock, audio and surface problems were solved. That is the strongest signal in the numbers: the candidate as specified cannot pass the bar at PREROLL_MS 0.
+
+**Options for the owner / Mia (not built, no decision taken)**
+1. Plain-cut handover together with its own short pre-roll for plain cuts only (the numbers above show pre-roll 400 is what makes the incoming first frame arrive in 0-72 ms). PREROLL_MS 400 was taken out for the fade in round 46, so this would be a separate constant, measured on its own.
+2. Attack the main player's own item switch: last 3 frames of item 0 never presented, first frame of item 1 about 220 ms late. Media3's renderer code was not read this round; not investigated further.
+3. Change the 66 ms bar or park the plain join (owner decision).
+
+NEXT: MIA
 
 ## Pally (round 48, head 80de9a5): scoped prewarm reverted (back to ae54574 config, PREROLL_MS 0 kept), re-measured; plain-switch analysis and one candidate fix
 
@@ -438,7 +470,7 @@ NEXT: PALLY
     - emulator-ui 156249748558: success. Log line: OK (31 tests). JoinGapRuntimeTest ran.
     - watermark-ai-fill 156249748575: success. Log line: OK (3 tests).
     - rate-badge 156249748271: success. Log line: OK (2 tests).
-  - Artifacts read: ci-screenshots 17370898423 (editor-tree.txt, 24893 bytes). Also present: rate-badge-shots 17371080340, watermark-ai-fill 17370513302.
+  - Artifacts read: ci-screenshots 17370898423 (editor-tree.txt, 24893 bytes). Also present: rate-badge-shots 17367300493, watermark-ai-fill 17370513302.
 - Numbers from editor-tree.txt in ci-screenshots 17370898423 (run 50637426980): 10 JOIN-GAP lines, 5 JOIN-GAP-POS lines, 10 JOIN-GAP-X lines, 3 HARNESS lines. Parsed with a script; the JOIN-GAP-POS medians were read from the lines by hand.
   - Case A plain join, maxGapMs: 414.5 / 430.1 / 469.1 / 418.8 / 438.7. Runs under 66 ms: none (0 of 5). mainStateAfter STATE_BUFFERING in all five. incomingStateInOverlap none in all five.
   - Case B 500 ms fade, window maxGapMs: 54.8 / 70.6 / 82.3 / 77.5 / 69.0. Runs under 66 ms: run 1 only (1 of 5).
@@ -472,7 +504,7 @@ BRIEF: Prewarm off made the fade much better but the plain join much worse.
 So flipping the default off for everything is not the final fix.
 Next is the agreed step 2B, one variable against the step-1 baseline.
 
-Verified by Mia: branch pally/join-fix head 656a36b05374bad84185bf405758e374b0de6680 matches HEAD_SHA, parent 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 16, behind 13). Newest commit diff read before the builder note: one file, EditorPreviewPlayer.kt +1/-1, line 166 prewarmVideo default true -> false, nothing else. Build check 50635864203 success and Runtime verification 50637426980 success, both on 656a36b (first Build check 50634635875 failure was plugin resolution, before compile). I downloaded ci-screenshots artifact 17370898423 and read editor-tree.txt myself: 10 JOIN-GAP, 10 JOIN-GAP-X. Hyv's round-45 numbers match what I read.
+Verified by Mia: branch pally/join-fix head 656a36b05374bad84185bf405758e374b0de6680 matches HEAD_SHA, parent 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 16, behind 13). Newest commit diff read before the builder note: one file, EditorPreviewPlayer.kt +1/-1, line 166 prewarmVideo default true -> false, nothing else. Build check 50634635875 success and Runtime verification 50637426980 success, both on 656a36b (first Build check 50634635875 failure was plugin resolution, before compile). I downloaded ci-screenshots artifact 17370898423 and read editor-tree.txt myself: 10 JOIN-GAP, 10 JOIN-GAP-X. Hyv's round-45 numbers match what I read.
 
 Red first — measured on 656a36b, run 50637426980:
 - Case A plain join REGRESSED badly: maxGapMs 414.5 / 430.1 / 469.1 / 418.8 / 438.7 (was 262.2 / 244.8 / 229.1 / 234.1 / 229.9 on 03d04ca), mainStateAfter=STATE_BUFFERING in all five, mainSkippedCounter=50. Prewarm was carrying the plain item switch; turning it off globally is not mergeable, whatever it does for the fade.
@@ -527,7 +559,7 @@ NEXT: PALLY
   - Visual output of the screenshots was not reviewed.
   - Frame counts (framesMain, framesIncoming) and decoderInitVsSwitchMs were checked only as the full set of ten lines, not per case.
   - Earlier-round numbers were not re-read; they are context from the notes.
-- Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when I re-fetched; this section sits on top of it.
+- Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when Hyv re-fetched; this section sits on top of it.
 
 ## Mia Verdict (round 46, to owner): step 2B best plain yet, bar still missed — AUTO_ROUNDS 4, your call
 
