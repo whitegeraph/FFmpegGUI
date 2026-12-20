@@ -11,19 +11,19 @@ on:
           - fetch
         default: send
       target:
-        description: 'PALLY, HYV, or ALL'
+        description: 'PALLY, HYV, ALL, HUDDLE, or HEALTH'
         type: string
         default: PALLY
       message:
-        description: 'Message text (for send mode)'
+        description: 'Message text, photo caption, or Team Huddle topic'
         type: string
         default: ''
       voice_file_id:
-        description: 'Optional Telegram voice note file_id (zero-key forward)'
+        description: 'Optional Telegram voice note file_id (or photo:<file_id>)'
         type: string
         default: ''
       wait_seconds:
-        description: 'Seconds to wait for reply (for send mode)'
+        description: 'Seconds to wait per reply (for send / huddle mode)'
         type: string
         default: '120'
       count:
@@ -32,19 +32,21 @@ on:
         default: '3'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: bot-agent-chat-${{ inputs.target }}
+  group: bot-agent-chat
   cancel-in-progress: false
 
 jobs:
   relay:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - name: Checkout agent-inbox
         uses: actions/checkout@v5
+        with:
+          ref: agent-inbox
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -54,8 +56,9 @@ jobs:
       - name: Install Telethon
         run: python -m pip install --quiet telethon==1.46.0
 
-      - name: Run direct agent relay
+      - name: Run direct agent relay / Team Huddle / Health Check
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_STRING_SESSION: ${{ secrets.TG_STRING_SESSION }}
@@ -70,6 +73,10 @@ jobs:
         run: |
           if [ "$CHAT_MODE" = "fetch" ]; then
             python .github/scripts/agent_chat.py fetch --target "$CHAT_TARGET" --count "$CHAT_COUNT"
+          elif [ "$CHAT_TARGET" = "HEALTH" ]; then
+            python .github/scripts/agent_chat.py health
+          elif [ "$CHAT_TARGET" = "HUDDLE" ]; then
+            python .github/scripts/agent_chat.py discuss --topic "$CHAT_MESSAGE" --wait-seconds "$CHAT_WAIT"
           else
             python .github/scripts/agent_chat.py send --target "$CHAT_TARGET" --message "$CHAT_MESSAGE" --voice-file-id "$CHAT_VOICE" --wait-seconds "$CHAT_WAIT"
           fi

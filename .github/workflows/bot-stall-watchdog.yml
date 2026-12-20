@@ -1,0 +1,46 @@
+name: Bot daytime silent-stall watchdog
+
+on:
+  schedule:
+    # Every 30 minutes from 06:00 to 20:30 UTC (08:00 to 22:30 Cairo time; quiet overnight)
+    - cron: '*/30 6-20 * * *'
+  workflow_dispatch:
+    inputs:
+      threshold_minutes:
+        description: 'Minutes untouched before alerting'
+        type: string
+        default: '45'
+      dry_run:
+        description: 'Check without sending Telegram alerts'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-stall-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Checkout agent-inbox history
+        uses: actions/checkout@v5
+        with:
+          ref: agent-inbox
+          fetch-depth: 50
+
+      - name: Check for silent stalls
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_ALERT_BOT_TOKEN: ${{ secrets.TG_ALERT_BOT_TOKEN }}
+          TG_OWNER_CHAT_ID: ${{ secrets.TG_OWNER_CHAT_ID }}
+          THRESHOLD_MIN: ${{ inputs.threshold_minutes || '45' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          ARGS="--threshold-minutes $THRESHOLD_MIN"
+          if [ "$DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          python3 .github/scripts/stall_watchdog.py $ARGS
