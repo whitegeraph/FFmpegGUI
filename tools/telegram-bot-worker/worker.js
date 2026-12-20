@@ -65,6 +65,7 @@ export function detectReplyRoute(replyToText) {
   if (prMatch) return { kind: "pr_changes", prNum: prMatch[1], isPrompt: true };
   if (s.includes("#DISCUSS_PROMPT")) return { kind: "discuss", isPrompt: true };
   if (s.includes("#IDEA_PROMPT")) return { kind: "idea", isPrompt: true };
+  if (s.includes("#INBOX_REPLY")) return { kind: "inbox_reply", isPrompt: true };
   if (s.includes("#NEW_TASK")) return { kind: "new_task", isPrompt: true };
   if (s.includes("#ALL_PROMPT")) return { kind: "agent", target: "ALL", isPrompt: true };
   if (s.includes("#PALLY")) return { kind: "agent", target: "PALLY", isPrompt };
@@ -513,6 +514,10 @@ async function handleAskPrompt(chatId, c, kind) {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #IDEA_PROMPT ↩️ Drop your YouTube or Labs idea (you'll pick the channel next):", {
       reply_markup: { force_reply: true, input_field_placeholder: "Video idea, script note, or lab test..." },
     });
+  } else if (kind === "INBOX_REPLY") {
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #INBOX_REPLY ↩️ Type your choice (e.g. A, C, or custom note) to reset 0/4 &amp; wake 🟣 #PALLY:", {
+      reply_markup: { force_reply: true, input_field_placeholder: "Option A, C, or instructions for Pally..." },
+    });
   } else if (kind === "TASK") {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #NEW_TASK ↩️ Describe the result you want Pally to build:", {
       reply_markup: { force_reply: true, input_field_placeholder: "Describe what you want..." },
@@ -907,7 +912,7 @@ async function handleHealth(chatId, c, editMsgId = null) {
 
   const lines = [
     "<b>⚙️ #SYSTEM — 🩺 Health Check</b>",
-    `• <b>Worker:</b> v7.1 ✅`,
+    `• <b>Worker:</b> v7.2 ✅`,
     `• <b>GitHub PAT:</b> ${rateRes.ok ? `✅ (${rem ?? "?"} req left)` : `❌ HTTP ${rateRes.status}`}`,
     `• <b>Repos:</b> FFmpeg ${repoOk(rMain)} · owner-chat ${repoOk(rOwnerChat)} · labs ${repoOk(rLabs)} · yt ${repoOk(rYt)}`,
     `• <b>Spare Telegram:</b> ${tgCheck.ok ? "⏳ verifying (~10s)…" : `❌ dispatch ${tgCheck.status}`}`,
@@ -1167,18 +1172,51 @@ async function handleFileDownload(chatId, c, repo, branch, path) {
   await c.tgSendDoc(chatId, cleanPath.split("/").pop() || "file.txt", bytes, `<b>⚙️ #SYSTEM</b> · <code>${esc(repo)}/${esc(cleanPath)}</code>`);
 }
 
+async function handleInboxOwnerDecision(chatId, c, note, ackMsgId = null) {
+  const clean = String(note || "").trim();
+  if (!clean) return;
+  const inbox = await c.getInbox();
+  const nextRound = String((Number.parseInt(inbox.parsed.round, 10) || 0) + 1);
+  const stamp = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
+  const withHdr = updateInboxHeaders(inbox.text, {
+    NEXT: "PALLY",
+    ROUND: nextRound,
+    AUTO_ROUNDS: "0",
+    PAUSED: "false",
+  });
+  const updated = `${withHdr.replace(/\s*$/, "")}\n\n## Owner Decision (${stamp}, via Telegram)\n\n${clean}\n`;
+  await c.putInbox(updated, inbox.sha, `Owner decision -> NEXT: PALLY (round ${nextRound}, reset 0/4)`);
+  if (await c.tgReact(chatId, ackMsgId, "⚡")) return;
+  await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · ▶️ Sent your choice to 🟣 #PALLY (Round ${esc(nextRound)}, Auto 0/4).`);
+}
+
 async function handlePauseResumeReset(chatId, c, cbId, mode) {
   const inbox = await c.getInbox();
   let label = "";
+  const isWaitingOwner = inbox.parsed.next === "OWNER" || inbox.parsed.next === "NONE";
   if (mode === "pause") {
     await c.putInbox(updateInboxHeaders(inbox.text, { PAUSED: "true" }), inbox.sha, "Pause agent-inbox auto-loop from Telegram");
     label = `⏸ Loop PAUSED (was ${inbox.parsed.next})`;
+  } else if (mode === "reset" || (mode === "resume" && isWaitingOwner)) {
+    const nextRound = String((Number.parseInt(inbox.parsed.round, 10) || 0) + 1);
+    if (isWaitingOwner) {
+      const stamp = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
+      const withHdr = updateInboxHeaders(inbox.text, {
+        NEXT: "PALLY",
+        ROUND: nextRound,
+        AUTO_ROUNDS: "0",
+        PAUSED: "false",
+      });
+      const updated = `${withHdr.replace(/\s*$/, "")}\n\n## Owner Decision (${stamp}, via Telegram)\n\nContinue with Mia's recommended option (loop reset 0/4).\n`;
+      await c.putInbox(updated, inbox.sha, `Owner reset 0/4 & continue -> NEXT: PALLY (round ${nextRound})`);
+      label = `▶️ Reset 0/4 → waking 🟣 #PALLY (Round ${nextRound})!`;
+    } else {
+      await c.putInbox(updateInboxHeaders(inbox.text, { AUTO_ROUNDS: "0", PAUSED: "false" }), inbox.sha, "Reset AUTO_ROUNDS to 0 from Telegram");
+      label = `🔄 Reset to 0/4 (${inbox.parsed.next})`;
+    }
   } else if (mode === "resume") {
     await c.putInbox(updateInboxHeaders(inbox.text, { PAUSED: "false" }), inbox.sha, "Resume agent-inbox auto-loop from Telegram");
     label = `▶ Loop RESUMED (${inbox.parsed.next})`;
-  } else if (mode === "reset") {
-    await c.putInbox(updateInboxHeaders(inbox.text, { AUTO_ROUNDS: "0", PAUSED: "false" }), inbox.sha, "Reset AUTO_ROUNDS to 0 from Telegram");
-    label = `🔄 Reset to 0/4 (${inbox.parsed.next})`;
   }
   if (cbId) await c.tgToast(cbId, label, false);
   else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · ${esc(label)}`);
@@ -1501,6 +1539,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
         if (route.kind === "agent") await handleAgentSend(chatId, c, route.target, raw, "", "", msg.message_id);
         else if (route.kind === "discuss") await handleDiscuss(chatId, c, raw, msg.message_id);
         else if (route.kind === "idea") await handleIdeaPicker(chatId, c, msg.message_id, raw);
+        else if (route.kind === "inbox_reply") await handleInboxOwnerDecision(chatId, c, raw, msg.message_id);
         else if (route.kind === "new_task") await handleNewTask(chatId, c, raw);
         else if (route.kind === "pr_changes") await handlePrRequestChangesSubmit(chatId, c, route.prNum, raw);
       } catch (err) {
@@ -1575,7 +1614,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: "7.1" }), {
+      return new Response(JSON.stringify({ ok: true, version: "7.2" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });

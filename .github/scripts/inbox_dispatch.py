@@ -114,6 +114,7 @@ class InboxHeader:
     paused: bool = False
     pr_url: str = ""
     summary_lines: tuple[str, ...] = ()
+    question_lines: tuple[str, ...] = ()
 
     def dedupe_key(self) -> tuple[str, str, str, str, int, bool]:
         return (self.task_id, self.next_actor, self.head_sha, self.round_num, self.auto_rounds, self.paused)
@@ -154,6 +155,26 @@ def parse_inbox(text: str) -> InboxHeader:
         if len(summary) >= 5:
             break
 
+    # Extract the latest QUESTION FOR YOU block (e.g. Mia's A/B/C/D choices near the bottom of INBOX.md)
+    q_lines: list[str] = []
+    body_lines = lines[body_start:]
+    last_q_idx = -1
+    for i, raw in enumerate(body_lines):
+        if QUESTION_LINE_RE.match(raw):
+            last_q_idx = i
+    if last_q_idx != -1:
+        for raw in body_lines[last_q_idx : last_q_idx + 12]:
+            s = raw.strip()
+            if not s:
+                if len(q_lines) > 1:
+                    break
+                continue
+            if HEADER_RE.match(s) and not QUESTION_LINE_RE.match(s):
+                break
+            if s.startswith("#"):
+                break
+            q_lines.append(s)
+
     auto_raw = fields.get("AUTO_ROUNDS", "0")
     try:
         m_num = re.match(r"^\d+", auto_raw)
@@ -174,6 +195,7 @@ def parse_inbox(text: str) -> InboxHeader:
         paused=paused,
         pr_url=fields.get("PR_URL", ""),
         summary_lines=tuple(summary),
+        question_lines=tuple(q_lines),
     )
 
 
@@ -246,7 +268,12 @@ def build_agent_wake_message(hdr: InboxHeader, actor: str, repo: str, max_auto_r
 
 
 def build_owner_alert_markup(hdr: InboxHeader, tripped: bool = False) -> dict:
-    rows: list[list[dict[str, str]]] = []
+    rows: list[list[dict[str, str]]] = [
+        [
+            {"text": "▶️ Reset 0/4 & Continue → Pally", "callback_data": "act:reset"},
+            {"text": "💬 Pick Option", "callback_data": "ask:INBOX_REPLY"},
+        ]
+    ]
     if hdr.pr_url:
         m = PR_NUM_RE.search(hdr.pr_url)
         if m:
@@ -257,8 +284,6 @@ def build_owner_alert_markup(hdr: InboxHeader, tripped: bool = False) -> dict:
                     {"text": f"💬 Changes #{pr_num}", "callback_data": f"pr:chg:{pr_num}"},
                 ]
             )
-    if tripped:
-        rows.append([{"text": "🔄 Reset Rounds (0/4) & Continue", "callback_data": "act:reset"}])
     rows.append(
         [
             {"text": "📱 Get APK", "callback_data": "act:apk"},
@@ -288,10 +313,16 @@ def build_owner_alert_message(hdr: InboxHeader, repo: str, reason: str | None = 
     ]
     if hdr.pr_url:
         top.append(f"PR: {esc(hdr.pr_url)}")
+    if hdr.summary_lines:
+        top.append(esc(hdr.summary_lines[0][:240]))
 
     details: list[str] = []
-    if hdr.summary_lines:
-        for line in hdr.summary_lines:
+    if hdr.question_lines:
+        for line in hdr.question_lines:
+            details.append(esc(line[:260]))
+        details.append("")
+    if len(hdr.summary_lines) > 1:
+        for line in hdr.summary_lines[1:]:
             details.append(f"• {esc(line[:220])}")
     details.append(f"Inbox: {esc(inbox_url)}")
 
