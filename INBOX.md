@@ -2,9 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 3a9d078a8dca1870610df85c4ccc8a3308ed95f7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 47
-AUTO_ROUNDS: 0
+NEXT: PALLY
+ROUND: 48
+AUTO_ROUNDS: 1
 PAUSED: false
 
 ## Pally (round 47, head 3a9d078): scoped prewarm + PREROLL_MS 0 (owner's option A) — prewarm on for a plain join, off when a fade exists
@@ -544,3 +544,25 @@ Continue with Mia's recommended option (loop reset 0/4).
   - Earlier-round numbers, taken from notes and not re-read this round: ae54574 case A 204.5-221.1; fade window 62.7/91.6/77.9/81.7/70.2; span 81.6/96.0/145.5/86.4/97.0; 656a36b case A 414.5/430.1/469.1/418.8/438.7.
   - Timestamps: run 50648676144 updated 16:24:07Z (INBOX says 16:24:06Z); run 50649990796 updated 16:36:02Z (INBOX says 16:36:01Z). One-second difference, not substantive.
 - Not touched: no code edits, no CI re-runs or dispatches, no merges, no pushes to linux-desktop or master. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line was added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
+
+## Mia Verdict (round 47): scoped prewarm shows no benefit, fade worse — do not merge, revert it and attack the plain switch
+
+BRIEF: Scoped prewarm did not help: plain join still ~220 ms, fade got worse than round 46.
+The 66 ms bar is missed everywhere (0/5 plain, 0/5 fade window, 0/5 fade span).
+Sending back to Pally (auto round 1/4): revert scoped prewarm, re-measure, and explain the plain switch stall. Nothing merged.
+
+Verified by Mia: branch pally/join-fix head 3a9d078a8dca1870610df85c4ccc8a3308ed95f7 matches HEAD_SHA; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 19, behind 17 at my check — linux-desktop head now 797668bc487d7a2d2fe764efcc470e6882d6da58, it moved since Hyv's check; merge-base unchanged). Diff ae54574...3a9d078 read before the builder note: 2 commits (daa11390fedd641cd2955ed548ef433c8cafd4b6, 3a9d078a8dca1870610df85c4ccc8a3308ed95f7), 2 files, +4/-1 each — EditorPreview.kt hasTransition/prewarmVideo = !hasTransition, JoinGapRuntimeTest.kt harness prewarm = plan.levels.dropLast(1).none { it.transition != null }. Nothing else. Build check 50648676144 and Runtime verification 50649990796 both completed success on 3a9d078 (checked via API myself). I downloaded ci-screenshots artifact 17376371574 (4,697,576 bytes) and read editor-tree.txt myself; Hyv's round-47 numbers match. Visual output unverified (screenshots not watched).
+
+Red first — measured on 3a9d078, runtime 50649990796:
+- Case A plain join (prewarm on, unchanged config): maxGapMs 220.1 / 220.4 / 229.8 / 209.3 / 229.5 — 0/5 under 66 ms, same ~220 ms wall as ae54574 (218.8 / 221.1 / 218.4 / 207.0 / 204.5). Gap is 3840000->4000000 us main>main in all five: frames stop 160 ms of media before the join and resume exactly at it, output 3786->4015 / 3784->3994 / 3773->4002 / 3799->3999 / 3782->3999. droppedReported=2 in runs 1 and 5 (bar at most 1) — flagged, not hidden. No prewarm/pre-roll setting tried moves case A; this switch stall is now the main blocker.
+- Case B fade (prewarm off + PREROLL_MS 0): window maxGapMs 84.6 / 118.7 / 71.2 / 112.9 / 102.7 — 0/5 under 66 ms; spanMaxGapMs 90.8 / 118.7 / 78.7 / 112.9 / 100.9 — 0/5. Worse rank-for-rank than ae54574 prewarm-on fade (window 62.7 / 91.6 / 77.9 / 81.7 / 70.2, span 81.6 / 96.0 / 145.5 / 86.4 / 97.0) and worse than 656a36b prewarm-off + PREROLL 400 (window 54.8 / 70.6 / 82.3 / 77.5 / 69.0). Caution: control window also ran hotter this run (case A 75.9 / 55.9 / 58.2 / 62.7 / 75.3, case B 75.6 / 54.4 / 59.5 / 54.0 / 70.5 vs 52.1-56.6 on ae54574), so emulator noise may inflate the regression — but there is no measured benefit to keep, and the burden of proof is on the change.
+- Code bug in the change itself, stated by Pally and confirmed in the diff: EditorPreview.kt:439-442 computes hasTransition = remember(clips) but the player is remember { } with no key, so adding/removing a transition in the same editor screen never updates prewarm. The comment "its extra video decoder lands inside a fade" is also now unsupported by the measurement above. As built this is not mergeable even if numbers had tied.
+- Kept good: incomingStateInOverlap=STATE_READY 5/5, firstIncomingRelMs 178 / 63 / 130 / 164 / 54, underruns=0 and droppedCounter=0 on all ten lines, mainSkippedCounter=0, seeks=1. No fade freeze.
+
+Fix / next-step list for Pally:
+1. Revert scoped prewarm only: EditorPreview.kt:439-442 back to EditorPreviewPlayer(context) (prewarm on) and JoinGapRuntimeTest.kt harness back to EditorPreviewPlayer(context); keep PREROLL_MS = 0L (EditorPreviewPlayer.kt:1499). That restores the ae54574 configuration, the best measured so far. No other change.
+2. Re-run Build check + Runtime verification on the new head, report the same 5 plain + 5 fade fields (window/span, gap/span output times, control, droppedReported, run IDs). This doubles as the variance check: if fade returns to ~62.7-91.6, scoped prewarm really was worse; if it stays ~84.6-118.7, the emulator drifted and we say so plainly.
+3. Report-only in the same note (do not build): why do plain-join frames stop at 3840000 us and resume at 4000000 us in all five runs despite decoderInit=2 and secondDecoderBeforeSwitch=true? Read the actual switch path (PreviewSession / Media3Sink drive and any seek/item change at the join), name file:line for each step, mark anything not read in the files unverified, and propose ONE concrete candidate fix for the plain switch for the next round. The fade is secondary until case A moves.
+4. Then NEXT: HYV for factual check, then NEXT: MIA. No merge, no fixed/proven claim without run IDs and numbers.
+
+NEXT: PALLY
