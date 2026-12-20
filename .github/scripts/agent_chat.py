@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""Direct chat & reply relay between Mohamed's Command Center bot and Pally / Hyv / Mia.
-
-Modes:
-- send: Sends owner's message to @PallyAI_bot, @usehyvbot, or both via spare Telegram account,
-  waits up to --wait-seconds (default 120s) for reply, and posts tagged reply (🟣 #PALLY / 🔵 #HYV)
-  straight into the owner's Command Center bot.
-- fetch: Fetches the latest N replies from @PallyAI_bot or @usehyvbot and posts them tagged.
-- mia-reply: Reads CHAT-MIA.md on agent-inbox; if STATUS: REPLIED_BY_MIA, posts Mia's reply
-  stamped 🟢 #MIA into the owner's Command Center bot.
-"""
+"""Direct chat, voice-note, & reply relay between Command Center bot and Pally / Hyv / Mia."""
 
 from __future__ import annotations
 
@@ -18,6 +9,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -41,7 +33,6 @@ def tg_send(
     if not token or not cid:
         raise RuntimeError("Missing TG_ALERT_BOT_TOKEN or TG_OWNER_CHAT_ID")
 
-    # Split long replies cleanly under Telegram's 4096-char limit while preserving the agent tag on every chunk
     chunks = split_tagged_message(text, max_len=3900)
     for idx, chunk in enumerate(chunks):
         payload: dict = {
@@ -63,14 +54,36 @@ def tg_send(
                 raise RuntimeError(f"Telegram Bot API error: {body}")
 
 
+def download_telegram_voice(file_id: str, dest_dir: Path, bot_token: str | None = None) -> Path:
+    token = (bot_token or os.environ.get("TG_ALERT_BOT_TOKEN", "")).strip()
+    if not token:
+        raise RuntimeError("Missing TG_ALERT_BOT_TOKEN")
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/getFile",
+        data=json.dumps({"file_id": file_id}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        info = json.loads(resp.read().decode("utf-8"))
+    if not info.get("ok") or not info.get("result", {}).get("file_path"):
+        raise RuntimeError(f"Telegram getFile failed: {info}")
+    remote_path = info["result"]["file_path"]
+    out_path = dest_dir / (Path(remote_path).name or "voice.ogg")
+    with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{remote_path}", timeout=30) as dl:
+        out_path.write_bytes(dl.read())
+    return out_path
+
+
 def split_tagged_message(text: str, max_len: int = 3900) -> list[str]:
     if len(text) <= max_len:
         return [text]
     first_nl = text.find("\n")
     tag_line = text[:first_nl].strip() if first_nl != -1 else ""
     body = text[first_nl + 1 :] if first_nl != -1 else text
-    prefix = f"{tag_line} (cont.)\n" if tag_line.startswith(("🟣", "🔵", "🟡", "⚙️")) else ""
-    first_prefix = f"{tag_line}\n" if tag_line.startswith(("🟣", "🔵", "🟡", "⚙️")) else ""
+    is_tagged = tag_line.startswith(("🟣", "🔵", "🟡", "⚙️"))
+    prefix = f"{tag_line} (cont.)\n" if is_tagged else ""
+    first_prefix = f"{tag_line}\n" if is_tagged else ""
 
     chunks: list[str] = []
     remaining = body
@@ -155,7 +168,13 @@ def handle_mia_chat_file(chat_path: Path, sender=tg_send) -> tuple[int, str]:
     return 0, f"Forwarded Mia reply ({msg_id}) to owner."
 
 
-async def _run_telethon_send(targets: list[str], message: str, wait_seconds: int, sender=tg_send) -> None:
+async def _run_telethon_send(
+    targets: list[str],
+    message: str,
+    voice_file_id: str,
+    wait_seconds: int,
+    sender=tg_send,
+) -> None:
     from telethon import TelegramClient
     from telethon.sessions import StringSession
 
@@ -163,73 +182,74 @@ async def _run_telethon_send(targets: list[str], message: str, wait_seconds: int
     api_hash = os.environ["TG_API_HASH"].strip()
     session_str = os.environ["TG_STRING_SESSION"].strip()
 
-    client = TelegramClient(
-        StringSession(session_str),
-        api_id,
-        api_hash,
-        auto_reconnect=False,
-        connection_retries=3,
-    )
-    await client.connect()
-    try:
-        if not await client.is_user_authorized():
-            raise RuntimeError("Spare Telegram session is not authorized")
+    with tempfile.TemporaryDirectory() as td:
+        voice_path = download_telegram_voice(voice_file_id, Path(td)) if voice_file_id.strip() else None
 
-        last_ids: dict[str, int] = {}
-        for actor in targets:
-            handle, _ = BOT_MAP[actor]
-            recent = await client.get_messages(handle, limit=1)
-            last_ids[actor] = recent[0].id if recent else 0
-            await client.send_message(handle, message)
+        client = TelegramClient(
+            StringSession(session_str),
+            api_id,
+            api_hash,
+            auto_reconnect=False,
+            connection_retries=3,
+        )
+        await client.connect()
+        try:
+            if not await client.is_user_authorized():
+                raise RuntimeError("Spare Telegram session is not authorized")
 
-        if wait_seconds <= 0:
-            return
+            last_ids: dict[str, int] = {}
+            for actor in targets:
+                handle, _ = BOT_MAP[actor]
+                recent = await client.get_messages(handle, limit=1)
+                last_ids[actor] = recent[0].id if recent else 0
+                if voice_path is not None:
+                    await client.send_file(handle, str(voice_path), voice_note=True)
+                else:
+                    await client.send_message(handle, message)
 
-        pending = set(targets)
-        first_seen_at: dict[str, float] = {}
-        deadline = time.monotonic() + wait_seconds
+            if wait_seconds <= 0:
+                return
 
-        while pending and time.monotonic() < deadline:
-            await asyncio.sleep(3)
+            pending = set(targets)
+            first_seen_at: dict[str, float] = {}
+            deadline = time.monotonic() + wait_seconds
+
+            while pending and time.monotonic() < deadline:
+                await asyncio.sleep(3)
+                for actor in list(pending):
+                    handle, _ = BOT_MAP[actor]
+                    msgs = await client.get_messages(handle, min_id=last_ids[actor], limit=10)
+                    incoming = [m for m in reversed(msgs) if not m.out]
+                    if not incoming:
+                        continue
+                    if actor not in first_seen_at:
+                        first_seen_at[actor] = time.monotonic()
+                    if time.monotonic() - first_seen_at[actor] >= 6 or time.monotonic() >= deadline - 3:
+                        formatted = [(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming]
+                        sender(format_agent_reply(actor, formatted), reply_keyboard(actor))
+                        pending.remove(actor)
+
             for actor in list(pending):
                 handle, _ = BOT_MAP[actor]
                 msgs = await client.get_messages(handle, min_id=last_ids[actor], limit=10)
                 incoming = [m for m in reversed(msgs) if not m.out]
-                if not incoming:
-                    continue
-                if actor not in first_seen_at:
-                    first_seen_at[actor] = time.monotonic()
-                # Wait up to 6s after first message to coalesce multi-message bursts
-                if time.monotonic() - first_seen_at[actor] >= 6 or time.monotonic() >= deadline - 3:
-                    formatted = [
-                        (m.date.strftime("%H:%M UTC"), m.text or "<media>")
-                        for m in incoming
-                    ]
+                if incoming:
+                    formatted = [(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming]
                     sender(format_agent_reply(actor, formatted), reply_keyboard(actor))
                     pending.remove(actor)
 
-        # Flush any actor that had a reply arrive in the last few seconds
-        for actor in list(pending):
-            handle, _ = BOT_MAP[actor]
-            msgs = await client.get_messages(handle, min_id=last_ids[actor], limit=10)
-            incoming = [m for m in reversed(msgs) if not m.out]
-            if incoming:
-                formatted = [(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming]
-                sender(format_agent_reply(actor, formatted), reply_keyboard(actor))
-                pending.remove(actor)
-
-        if pending:
-            names = ", ".join(sorted(pending))
-            buttons = [
-                {"text": f"💬 Check {'Pally' if a == 'PALLY' else 'Hyv'} Reply", "callback_data": f"cr:{a}"}
-                for a in sorted(pending)
-            ]
-            sender(
-                f"{SYS_TAG}\n⏳ {names} is still thinking after {wait_seconds}s. Tap below in a minute to pull the reply:",
-                {"inline_keyboard": [buttons]},
-            )
-    finally:
-        await client.disconnect()
+            if pending:
+                names = ", ".join(sorted(pending))
+                buttons = [
+                    {"text": f"💬 Check {'Pally' if a == 'PALLY' else 'Hyv'} Reply", "callback_data": f"cr:{a}"}
+                    for a in sorted(pending)
+                ]
+                sender(
+                    f"{SYS_TAG}\n⏳ {names} is still thinking after {wait_seconds}s. Tap below in a minute to pull the reply:",
+                    {"inline_keyboard": [buttons]},
+                )
+        finally:
+            await client.disconnect()
 
 
 async def _run_telethon_fetch(actor: str, count: int, sender=tg_send) -> None:
@@ -265,12 +285,13 @@ async def _run_telethon_fetch(actor: str, count: int, sender=tg_send) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Command Center direct agent chat relay.")
+    parser = argparse.ArgumentParser(description="Command Center direct agent chat & voice relay.")
     sub = parser.add_subparsers(dest="mode", required=True)
 
     p_send = sub.add_parser("send")
     p_send.add_argument("--target", required=True, choices=["PALLY", "HYV", "ALL"])
-    p_send.add_argument("--message", required=True)
+    p_send.add_argument("--message", default="")
+    p_send.add_argument("--voice-file-id", default="")
     p_send.add_argument("--wait-seconds", type=int, default=120)
 
     p_fetch = sub.add_parser("fetch")
@@ -284,7 +305,7 @@ def main() -> int:
     try:
         if args.mode == "send":
             targets = ["PALLY", "HYV"] if args.target == "ALL" else [args.target]
-            asyncio.run(_run_telethon_send(targets, args.message, args.wait_seconds))
+            asyncio.run(_run_telethon_send(targets, args.message, args.voice_file_id, args.wait_seconds))
             print(f"Completed send to {targets}.")
             return 0
         if args.mode == "fetch":
