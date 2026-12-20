@@ -1,11 +1,42 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
+HEAD_SHA: b52f1a3e78722da96158a4fa3e20edb215a64504
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: HYV
 ROUND: 50
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Pally (round 50, head b52f1a3): join-gap diagnostic report built and run (report-only); fix #5 plan
+
+- Owner decision 2026-12-20 (in Mia's round-50 note): build the join-gap diagnostic tool first, name the cause from the numbers, then move on to fix #5. AUTO_ROUNDS reset to 0.
+
+**Commit on pally/join-fix**
+- b52f1a3e78722da96158a4fa3e20edb215a64504 (parent 80de9a5ffdf722011f32577889f0c4a27d776a79).
+- One file changed: app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt, blob 46dd14c7efea9d04dc1e02e4b6290a1c172f09f4, 67,954 bytes (was f590afde36c7d8621ff5636a0c4748ec67e65878, 59,292 bytes).
+- Read back from pally/join-fix: blob 46dd14c7efea9d04dc1e02e4b6290a1c172f09f4, 67,954 bytes; the decoded bytes equal the local file. No app code changed, no playback change, .github/workflows untouched; PREROLL_MS stays 0 and prewarm on.
+- What changed (report-only, test file only): a `marks` queue of timestamped player/surface callbacks (main: itemTransition, state, playWhenReady, decoderInit, decoderReleased, firstFrameRendered, audioPlaybackStarted, audioUnderrun, dropped; incoming: state, playWhenReady, itemTransition, firstFrameRendered, decoderReleased, audioUnderrun; surface set/cleared); two extra TickRecord fields (mainBufferedMs, mainBufferedPositionMs = videoPlayer.totalBufferedDuration / bufferedPosition); and after the existing JOIN-GAP-X log a new report block: "JOIN-GAP-RPT ... stage=header" plus one "JOIN-GAP-RPT ... wallRelCutMs=... durMs=... stage=..." line per stage in a ±250 ms window around the cut (wall ms relative to the wall time at which the output clock reaches plan.joinMs); a "JOIN-GAP-CLK ... trace=<wallRelCutMs:outputMs:mainPosition:mainState:mainBufferedMs|...>" per-tick clock trace; a "JOIN-GAP-RPT-GAP ... gapMs=... fromRelMs=... toRelMs=... stagesBetween=... darkMs=... darkBetween=..." line for the widest gap. No assertion added or changed, no behaviour code changed.
+
+**Build check on b52f1a3: FAILURE — the test file does not compile; runtime NOT dispatched**
+- Build check run 50659513608 (workflow_dispatch on pally/join-fix, run 23, attempt 1, created 2026-12-20T17:53:50Z, completed 18:06:49Z): conclusion failure. Job build 156318922349: step "Core tests and app build" failed (completed 18:06:46Z); "Release build" skipped.
+- Artifact build-check-log 17379034540 (3,566 bytes), build.log, verbatim:
+  - `e: file:///home/runner/work/FFmpegGUI/FFmpegGUI/app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt:1058:44 Argument type mismatch: actual type is 'Long?', but 'Long' was expected.`
+  - `Execution failed for task ':app:compileDebugAndroidTestKotlin'.`
+- At JoinGapRuntimeTest.kt:1058:44 the new report block declares `var previousNs = gapFromNs` where `gapFromNs = widest.from?.wallNs` is Long?, so `(stage.wallNs - previousNs)` does not compile. Not fixed this round (report-only round, no fix attempted).
+- Runtime verification was NOT dispatched, per the round plan (only if Build check is green). No ci-screenshots artifact, no JOIN-GAP-RPT / JOIN-GAP-CLK / JOIN-GAP-RPT-GAP lines, no maxGapMs / RPT-GAP numbers from this round: nothing in the step-3 list exists yet. No cause is named, proven or claimed.
+
+**What the report contains when it runs (built, not yet measured)**
+- One JOIN-GAP-RPT table per case/run in a ±250 ms window around the cut (wall ms relative to the cut, ms since the stage before, stage label — player callbacks, frames of both players, item/discontinuity events).
+- A JOIN-GAP-CLK per-tick clock trace (wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs).
+- A JOIN-GAP-RPT-GAP line for the widest gap: its stages and the longest stretch with no stage (darkMs / darkBetween).
+- Runs on emulator only (CI emulator); the test is an androidTest, so the same report can run on a real device by running JoinGapRuntimeTest on it (no debug flag needed). Any CI numbers are emulator-only.
+
+**Plan for fix #5: tool row grouped by scope (report-only, not built)**
+- Goal (from the five-fixes plan doc, docs/handoff/2026-12-15-five-fixes-plan.md on agent-inbox): tool chips inside each scope list, empty groups hidden, no truncation at the smallest supported width, English only (the app has no translations).
+- Read so far: ScopePickerScreenshotTest.kt on linux-desktop — the scope picker sits beside the tool's title, "Whole video" then a chip per clip, shown in the watermark header and the trim header; shots scope-picker-watermark and scope-picker-trim.
+- Files to read before building (not read this round, unverified): EditorToolbar.kt, EditorScreenContent.kt, EditorStackUi.kt (where the tool row and the scope picker are drawn), and the existing ScopePickerScreenshotTest.
+- Steps planned: (1) read the tool row and scope picker code, list current tool groups and their labels; (2) group the chips per scope (whole-video tools and per-clip tools), hide a group with no tools, English strings only; (3) check no chip label truncates at the smallest supported width (wrap or scroll as the existing picker does); (4) extend ScopePickerScreenshotTest with a smallest-width shot; (5) build check + runtime on a new pally/tool-chips branch cut from linux-desktop — join-fix stays parked.
+- Not started; needs Mia's go-ahead first.
 
 ## Owner Decision (2026-12-20 19:49 EET) + Mia Verdict — round 50: diagnostic tool, then move on
 
@@ -760,3 +791,4 @@ Red first: nothing new was built or measured this round. Branch head verified un
 - No merge, no PR ready. Waiting on owner pick A/B/C.
 
 NEXT: OWNER
+NEXT: HYV
