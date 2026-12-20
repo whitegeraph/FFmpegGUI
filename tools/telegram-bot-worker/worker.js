@@ -93,11 +93,9 @@ export function formatForwardedMessage(quotedMsg, userNote = "") {
   }
   const trimmed = rawQuote.length > 2400 ? `${rawQuote.slice(0, 2385).trimEnd()}\n…[truncated]` : rawQuote;
   const note = String(userNote || "").trim();
-  const header = note
-    ? `[Forwarded from ${fromName} by Mohamed]\nMohamed's note: ${note}`
-    : `[Forwarded from ${fromName} by Mohamed]\nMohamed forwarded this message from ${fromName} for your input/review:`;
+  const header = note ? `Forwarded from ${fromName}:\n${note}` : `Forwarded from ${fromName}:`;
   return {
-    text: `${header}\n\n--- Quoted from ${fromName} ---\n${trimmed}`,
+    text: `${header}\n\n---\n${trimmed}`,
     fromName,
     fromBadge,
   };
@@ -671,7 +669,7 @@ async function handleCiAction(chatId, c, cbId, action, runId) {
   }
 }
 
-async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Direct chat to Mia") {
+async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Owner message") {
   const existing = await c.getRepoFile(OWNER_CHAT_REPO, "main", "CHAT-MIA.md");
   const msgId = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
   let priorBlock = "";
@@ -687,8 +685,7 @@ async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Dir
   }
   const miaDoc =
     `STATUS: WAITING_FOR_MIA\nMSG_ID: ${msgId}\nFROM: OWNER\n\n` +
-    `${priorBlock}## ${sectionTitle} (${msgId})\n\n${sectionBody}\n\n` +
-    `Mia: replace STATUS with REPLIED_BY_MIA, write your plain-English reply under \`## Mia Reply\` (3-line BRIEF first), and push CHAT-MIA.md to ${c.owner}/${OWNER_CHAT_REPO} (main).\n`;
+    `${priorBlock}## ${sectionTitle} (${msgId})\n\n${sectionBody}\n`;
   await c.putRepoFile(OWNER_CHAT_REPO, "main", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `${commitPrefix} (${msgId})`);
   return msgId;
 }
@@ -749,8 +746,8 @@ async function handlePhotoSend(chatId, c, target, fileId, caption = "", ackMsgId
     await c.putRepoBytes(OWNER_CHAT_REPO, "main", miaMediaPath, bytes, null, `Private screenshot for Mia (${stamp})`);
     await appendToMiaChat(
       c,
-      "Private Screenshot from Mohamed",
-      `Saved privately in \`${c.owner}/${OWNER_CHAT_REPO}\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this screenshot.)"}`,
+      "Screenshot",
+      `File: \`${miaMediaPath}\`${cap ? `\n\n${cap}` : ""}`,
       "Private screenshot for Mia"
     );
   }
@@ -802,8 +799,8 @@ async function handleDocumentSend(chatId, c, target, fileId, rawFileName, fileSi
       await c.putRepoBytes(OWNER_CHAT_REPO, "main", miaMediaPath, bytes, null, `Private file for Mia (${safeName})`);
       await appendToMiaChat(
         c,
-        "Private File from Mohamed",
-        `Saved privately in \`${c.owner}/${OWNER_CHAT_REPO}\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this file.)"}`,
+        "File",
+        `File: \`${miaMediaPath}\`${cap ? `\n\n${cap}` : ""}`,
         `Private file for Mia (${safeName})`
       );
     }
@@ -862,9 +859,9 @@ async function handleIdeaSave(chatId, c, key, rawIdea, ackMsgId = null, cbId = n
   await c.putRepoFile(spec.repo, "main", spec.path, updated, existing ? existing.sha : null, `Add quick idea from Telegram (${stamp})`);
   await appendToMiaChat(
     c,
-    `New ${spec.label} Idea`,
-    `Saved to private repo \`${c.owner}/${spec.repo}\` → \`${spec.path}\`:\n\n> ${idea}\n\nPlease organize or act on this according to the channel/lab playbook.`,
-    `Quick idea for Mia (${spec.repo})`
+    `${spec.label} Idea`,
+    `Repo: \`${c.owner}/${spec.repo}\`\nFile: \`${spec.path}\`\n\n${idea}`,
+    `Quick idea (${spec.repo})`
   );
   const reacted = await c.tgReact(chatId, ackMsgId, "👀");
   if (cbId) await c.tgToast(cbId, `💡 Saved to ${spec.label} & notified Mia!`);
@@ -910,7 +907,7 @@ async function handleHealth(chatId, c, editMsgId = null) {
 
   const lines = [
     "<b>⚙️ #SYSTEM — 🩺 Health Check</b>",
-    `• <b>Worker:</b> v7 ✅`,
+    `• <b>Worker:</b> v7.1 ✅`,
     `• <b>GitHub PAT:</b> ${rateRes.ok ? `✅ (${rem ?? "?"} req left)` : `❌ HTTP ${rateRes.status}`}`,
     `• <b>Repos:</b> FFmpeg ${repoOk(rMain)} · owner-chat ${repoOk(rOwnerChat)} · labs ${repoOk(rLabs)} · yt ${repoOk(rYt)}`,
     `• <b>Spare Telegram:</b> ${tgCheck.ok ? "⏳ verifying (~10s)…" : `❌ dispatch ${tgCheck.status}`}`,
@@ -1578,7 +1575,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: 7 }), {
+      return new Response(JSON.stringify({ ok: true, version: "7.1" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
