@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 656a36b05374bad84185bf405758e374b0de6680
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 45
 AUTO_ROUNDS: 3
 
@@ -314,3 +314,46 @@ Fix / next-step list for Pally:
 5. Then NEXT: HYV for factual check, then NEXT: MIA. No merge.
 
 NEXT: PALLY
+
+## Hyv Factual Check (round 45, branch at 656a36b05374bad84185bf405758e374b0de6680)
+
+- Branch head: 656a36b05374bad84185bf405758e374b0de6680, read from the API. Matches HEAD_SHA. Parent: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3.
+- Merge-base with linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA.
+- linux-desktop head: 5c8c78681c570db6f7b9a6686e0b2561966dd658 (unchanged since round 44). The compare says pally/join-fix is ahead 16, behind 13.
+- Commits above base (16, oldest first): 193be2eb7816b38b82271b5c4fbc197a03774b13, 7a578de509738383e4b45c372a1a6469bab8537f, f798717d95ed45b2b6813566472dcd76543bf60e, 49d7630000d05cfa19b782a5a86efe01755ae633, fa4d9b3cd9d1168615a8db9260d8776d86224187, 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b, fdc97037b0ceafe278e18d22cb730040d6eae8a5, fa86fd02c3acdbfe60de323d7e6196331031d36c, 1f425f118151b72070523aede19fa00abd7806a4, 3dea939e9ec3cac3545311e1e1654e15fabaad79, 2218afea967ac3113e9d8b823d2103a954772600, 760faf2e86956464e5ef065750cae9f91f5d4cae, 69e20210297f56bd3325ebc07cf6936a88af5af0, b06c81a431f7361b5d4922729a66a0a89e6e50c7, 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3, 656a36b05374bad84185bf405758e374b0de6680.
+- Changed files above base (4 files, +1278 / -19): .github/workflows/verify-runtime.yml +1 / -1; app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt +1040 / -0 (added); app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt +221 / -16; core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt +16 / -2.
+- Newest commit 656a36b alone: one file, app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt, one line changed (line 166: prewarmVideo default true to false). File blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9, 72638 bytes.
+- Runs for head 656a36b:
+  - Build check 50634635875: attempt 1, completed, failure (created 2026-12-20T14:01:12Z, completed 14:09:47Z). Build job 156240976100: failure. The full log shows Gradle could not resolve the plugin org.jetbrains.kotlin.jvm 2.3.21 (retried five times). It is not a compile error. Artifact build-check-log 17369354198 (3038 bytes).
+  - Build check 50635864203: attempt 1, completed, success (created 14:13:00Z, completed 14:26:55Z). Build job 156244830829: success. Artifacts app-apks 17371250483, app-release-apk 17371005570, app-debug-apk 17370582756.
+  - Runtime verification 50637426980: attempt 1, completed, success (created 14:27:43Z, completed 14:37:54Z). Its jobs:
+    - emulator-ui 156249748558: success. Log line: OK (31 tests). JoinGapRuntimeTest ran.
+    - watermark-ai-fill 156249748575: success. Log line: OK (3 tests).
+    - rate-badge 156249748271: success. Log line: OK (2 tests).
+  - Artifacts read: ci-screenshots 17370898423 (editor-tree.txt, 24893 bytes). Also present: rate-badge-shots 17371080340, watermark-ai-fill 17370513302.
+- Numbers from editor-tree.txt in ci-screenshots 17370898423 (run 50637426980): 10 JOIN-GAP lines, 5 JOIN-GAP-POS lines, 10 JOIN-GAP-X lines, 3 HARNESS lines. Parsed with a script; the JOIN-GAP-POS medians were read from the lines by hand.
+  - Case A plain join, maxGapMs: 414.5 / 430.1 / 469.1 / 418.8 / 438.7. Runs under 66 ms: none (0 of 5). mainStateAfter STATE_BUFFERING in all five. incomingStateInOverlap none in all five.
+  - Case B 500 ms fade, window maxGapMs: 54.8 / 70.6 / 82.3 / 77.5 / 69.0. Runs under 66 ms: run 1 only (1 of 5).
+  - Case B spanMaxGapMs: 51.8 / 70.6 / 64.0 / 77.5 / 69.0. Runs under 66 ms: runs 1 and 3 (2 of 5).
+  - Case B output-clock gap, gapFromOutputMs to gapToOutputMs: 3259 to 3318, 3496 to 3571, 3249 to 3385, 3553 to 3638, 3444 to 3511. Span output times: 3485 to 3537, 3496 to 3571, 3795 to 3863, 3553 to 3638, 3444 to 3511.
+  - Case A output-clock gap: 3789 to 4007, 3786 to 4010, 3773 to 4016, 3784 to 4017, 3778 to 4015.
+  - Single-player control window 1200..1800, controlMaxGapMs: case A 58.9 / 58.9 / 53.9 / 55.5 / 51.7; case B 64.4 / 56.1 / 62.2 / 52.1 / 51.8. controlFrames 15 in all ten.
+  - Underruns 0 in all ten lines. droppedCounter 0 in all ten lines. incomingStateInOverlap STATE_READY in all five case B lines. incomingDuringSeeks 0 in all five. pEffUsedMs 400 and preRollShiftMs 400 in all five case B lines.
+  - JOIN-GAP-POS sustainedOffset median, case B: -75.0 / -126.5 / -337.0 / -187.0 / -108.5 ms.
+- Comparison with 03d04ca, run 50631546496 (numbers from the round 44 section above):
+  - Case B window maxGapMs: 163.0 / 116.1 / 86.9 / 79.8 / 84.4 becomes 54.8 / 70.6 / 82.3 / 77.5 / 69.0. Lower in all five.
+  - Case B spanMaxGapMs: 163.0 / 116.1 / 92.2 / 93.0 / 119.2 becomes 51.8 / 70.6 / 64.0 / 77.5 / 69.0. Lower in all five.
+  - Case A maxGapMs: 262.2 / 244.8 / 229.1 / 234.1 / 229.9 becomes 414.5 / 430.1 / 469.1 / 418.8 / 438.7. Higher in all five, by 152 to 240 ms.
+
+**Mismatches**
+- None between Pally's round 45 claims and the data read here. Pally's run IDs, job conclusions, blob, counts and numbers match the API, the logs and the artifact.
+- The bar is red, which is a result, not a mismatch: case A 0 of 5 under 66 ms; case B window 1 of 5 under 66 ms; case B span 2 of 5 under 66 ms. Underruns and dropped counter pass.
+
+**Unverified**
+- Pally's 13:18Z remark about the plugin resolution of an earlier run: not checked.
+- Code substance: not reviewed (Mia's job). Only the diff counts, the newest commit's file list, the test logs and the artifact were read.
+- Control-window numbers are context only; they are not part of the bar.
+
+**Not touched**
+- No re-run, no workflow dispatch, no other branch, no merge, no push to linux-desktop or master, no app or workflow file changed by Hyv.
+- In INBOX.md only two things changed: the header line NEXT: HYV became NEXT: MIA, and this section was appended. Pally's NEXT: HYV line inside Pally's section was left as it was.
