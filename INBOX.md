@@ -2,10 +2,15 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
+NEXT: OWNER
 ROUND: 49
 AUTO_ROUNDS: 2
 PAUSED: false
+
+## Owner summary (round 49)
+Plain-cut handover was not built: Pally's design shows audio/clock/surface blockers, and at PREROLL_MS 0 the incoming first frame arrives 104-189 ms late (run 50653956862), over the 66 ms bar.
+Options: A) handover + its own plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
+My pick: B first — one report-only round reading Media3's switch before committing to the big handover build.
 
 ## Pally (round 49, head 80de9a5 unchanged): plain-cut handover — design and blockers, stopped before building (report only)
 
@@ -710,3 +715,14 @@ Fix / next-step list for Pally:
 5. Then NEXT: HYV for factual check, then NEXT: MIA. No merge, no fixed/proven claim without run IDs and numbers.
 
 NEXT: PALLY
+
+## Mia Verdict (round 49, to owner): handover stopped correctly — scope choice needed, do not merge
+
+Red first: nothing new was built or measured this round. Branch head verified unchanged at 80de9a5ffdf722011f32577889f0c4a27d776a79 via API; plain join still 211.6-230.4 ms and fade span 0/5 under 66 ms on run 50653956862 (round 48 numbers).
+- Pally followed the round-48 guardrail: design written, blockers named, no half-build. Spot-checked at 80de9a5: PREROLL_MS = 0L (EditorPreviewPlayer.kt:1499), upcomingIncoming skips empty transition ranges (line 1107; Pally cited 1110-1128, minor line offset), transition==null branch present. firstIncomingRelMs 189/155/104/164/139 matches the round-48 note from run 50653956862.
+- Accepted: handover at PREROLL_MS 0 cannot meet 66 ms on its own first-frame numbers (104-189 ms), and audio ownership (silent = picture ahead of sound; audible = double audio), clock adoption, and surface/UI changes are real design work, not a clear fix. This is a scope choice, so it goes to OWNER instead of another auto round. AUTO_ROUNDS stays 2.
+- Options: A) Build handover + separate plain-cut pre-roll constant, with audio/clock/surface ownership solved in the design first (biggest build, only route with measured first-frame numbers in range: 0-72 ms at pre-roll 400 in rounds 44-45). B) One report-only round attacking the main player's own item switch (read Media3 renderer/switch code, explain last frames 3.84s and ~220 ms late first frame, name a candidate fix or rule it out). C) Park join-fix unmerged or change the 66 ms bar.
+- Mia's pick: B first. It is cheap, may find a smaller fix, and A remains available after; do not commit to the audio/clock redesign until the main-switch route is ruled in or out.
+- No merge, no PR ready. Waiting on owner pick A/B/C.
+
+NEXT: OWNER
