@@ -20,15 +20,25 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
 HEADER_RE = re.compile(r"^([A-Z_]+)\s*:\s*(.*)$")
 PR_NUM_RE = re.compile(r"/pull/(\d+)")
+DETAILS_SPLIT_RE = re.compile(r"\n+(?=(?:#+\s*)?details\b[:.\s]*)", re.I)
+QUESTION_LINE_RE = re.compile(r"^\s*(?:[-*#>]\s*)*[*_`]*question\s+for\s+you[*_`]*\s*:\s*(.*)$", re.I)
+NONE_ANSWER_RE = re.compile(r"^(?:none|no|n/a|nothing)\b[\s.!—–-]*$", re.I)
+APPROVAL_PHRASE_RE = re.compile(r"\b(?:approve the card|approval card|need(?:s)? your (?:approval|go))\b", re.I)
+
 BOT_TARGETS = {
     "PALLY": "@PallyAI_bot",
     "HYV": "@usehyvbot",
+}
+AGENT_TAGS = {
+    "PALLY": "🟣 #PALLY",
+    "HYV": "🔵 #HYV",
 }
 SYS_TAG = "⚙️ #SYSTEM"
 DEFAULT_REPO = "whitegeraph/FFmpegGUI"
@@ -36,6 +46,60 @@ DEFAULT_REPO = "whitegeraph/FFmpegGUI"
 
 def esc(s: str) -> str:
     return html.escape(s or "", quote=False)
+
+
+def classify_agent_reply(text: str) -> str:
+    """Classify an agent reply after an inbox wake:
+    - 'question': has QUESTION FOR YOU with anything other than 'none', or asks for card approval -> forward immediately!
+    - 'routine_done': explicitly says QUESTION FOR YOU: none -> stay silent and stop waiting.
+    - 'interim': short progress note with no QUESTION FOR YOU yet -> keep waiting for final reply.
+    """
+    clean = (text or "").strip()
+    if not clean:
+        return "interim"
+
+    lines = clean.splitlines()
+    for idx, line in enumerate(lines):
+        m = QUESTION_LINE_RE.match(line)
+        if not m:
+            continue
+        ans = m.group(1).strip().strip("*_`").strip()
+        if not ans:
+            # Check next non-empty line in case answer is placed below heading
+            for nxt in lines[idx + 1 :]:
+                s = nxt.strip().strip("*_`").strip()
+                if s:
+                    ans = s
+                    break
+        if not ans or NONE_ANSWER_RE.match(ans):
+            return "routine_done"
+        return "question"
+
+    if APPROVAL_PHRASE_RE.search(clean):
+        return "question"
+    return "interim"
+
+
+def render_question_html(actor: str, body: str, ts: str = "") -> list[str]:
+    """Format an agent question cleanly in Telegram HTML with visible choices and folded Details."""
+    tag = AGENT_TAGS.get(actor, SYS_TAG)
+    sub = f"❓ Question for you · {ts}" if ts else "❓ Question for you"
+    header = f"<b>{esc(tag)}</b> · <i>{esc(sub)}</i>"
+    clean = (body or "").strip()
+
+    m = DETAILS_SPLIT_RE.search(clean)
+    if m:
+        head = clean[: m.start()].strip()
+        tail = clean[m.start() :].strip()
+        if head and tail:
+            first = f"{header}\n{esc(head)}\n<blockquote expandable>{esc(tail[:3400])}</blockquote>"
+            if len(first) <= 3950:
+                return [first]
+
+    full = f"{header}\n{esc(clean)}"
+    if len(full) <= 3950:
+        return [full]
+    return [f"{header}\n{esc(clean[:3800])}\n<i>…(truncated)</i>"]
 
 
 @dataclass(frozen=True)
@@ -266,7 +330,15 @@ def send_botfather_alert(
             raise RuntimeError(f"Telegram Bot API error: {body}")
 
 
-async def _telethon_send_async(target: str, text: str, api_id: int, api_hash: str, session_str: str) -> None:
+async def _telethon_send_and_listen_async(
+    target: str,
+    text: str,
+    api_id: int,
+    api_hash: str,
+    session_str: str,
+    wait_seconds: int = 180,
+) -> tuple[str | None, str]:
+    """Send wake message via spare Telegram account, then listen for any QUESTION FOR YOU reply."""
     from telethon import TelegramClient
     from telethon.sessions import StringSession
 
@@ -281,18 +353,71 @@ async def _telethon_send_async(target: str, text: str, api_id: int, api_hash: st
     try:
         if not await client.is_user_authorized():
             raise RuntimeError("Spare Telegram session is not authorized (revoked or expired)")
+
+        recent = await client.get_messages(target, limit=1)
+        last_id = recent[0].id if recent else 0
         await client.send_message(target, text)
+
+        if wait_seconds <= 0:
+            return None, ""
+
+        deadline = time.monotonic() + wait_seconds
+        seen_first_at: float | None = None
+        while time.monotonic() < deadline:
+            await asyncio.sleep(3)
+            msgs = await client.get_messages(target, min_id=last_id, limit=10)
+            incoming = [m for m in reversed(msgs) if not m.out]
+            if not incoming:
+                continue
+            if seen_first_at is None:
+                seen_first_at = time.monotonic()
+            # Let a multi-bubble burst finish settling for 6s before classifying
+            if time.monotonic() - seen_first_at < 6 and time.monotonic() < deadline - 3:
+                continue
+
+            combined = "\n\n".join((m.text or "").strip() for m in incoming if (m.text or "").strip())
+            ts = incoming[-1].date.strftime("%H:%M UTC") if incoming[-1].date else ""
+            verdict = classify_agent_reply(combined)
+            if verdict == "question":
+                return combined, ts
+            if verdict == "routine_done":
+                return None, ""
+
+            # Interim progress bubble (e.g. "Checking...") — advance watermark and keep waiting!
+            last_id = incoming[-1].id
+            seen_first_at = None
+
+        # Final check right at deadline
+        msgs = await client.get_messages(target, min_id=last_id, limit=10)
+        incoming = [m for m in reversed(msgs) if not m.out]
+        if incoming:
+            combined = "\n\n".join((m.text or "").strip() for m in incoming if (m.text or "").strip())
+            ts = incoming[-1].date.strftime("%H:%M UTC") if incoming[-1].date else ""
+            if classify_agent_reply(combined) == "question":
+                return combined, ts
+        return None, ""
     finally:
         await client.disconnect()
 
 
-def send_spare_telegram_message(target: str, text: str) -> None:
+def send_spare_telegram_message(target: str, text: str, wait_seconds: int = 180) -> tuple[str | None, str]:
     api_id_raw = os.environ.get("TG_API_ID", "").strip()
     api_hash = os.environ.get("TG_API_HASH", "").strip()
     session_str = os.environ.get("TG_STRING_SESSION", "").strip()
     if not api_id_raw or not api_hash or not session_str:
         raise RuntimeError("Missing TG_API_ID, TG_API_HASH, or TG_STRING_SESSION")
-    asyncio.run(_telethon_send_async(target, text, int(api_id_raw), api_hash, session_str))
+    return asyncio.run(_telethon_send_and_listen_async(target, text, int(api_id_raw), api_hash, session_str, wait_seconds))
+
+
+def _forward_if_question(actor: str, result, alert_sender) -> bool:
+    if not result:
+        return False
+    reply_text, ts = result if isinstance(result, tuple) else (str(result), "")
+    if reply_text and classify_agent_reply(reply_text) == "question":
+        for chunk in render_question_html(actor, reply_text, ts):
+            alert_sender(chunk, None)
+        return True
+    return False
 
 
 def dispatch(
@@ -302,6 +427,7 @@ def dispatch(
     *,
     repo: str = DEFAULT_REPO,
     max_auto_rounds: int = 4,
+    wait_seconds: int = 180,
     dry_run: bool = False,
     force: bool = False,
     test_alert: bool = False,
@@ -325,8 +451,10 @@ def dispatch(
         if dry_run:
             return 0, f"[DRY RUN] Would force-wake {target}: {wake_msg}"
         try:
-            telethon_sender(target, wake_msg)
-            return 0, f"Force-woke {target} for task={hdr.task_id}."
+            res = telethon_sender(target, wake_msg) if telethon_sender is not send_spare_telegram_message else send_spare_telegram_message(target, wake_msg, wait_seconds)
+            forwarded = _forward_if_question(explicit_actor, res, alert_sender)
+            suffix = " (forwarded owner question!)" if forwarded else ""
+            return 0, f"Force-woke {target} for task={hdr.task_id}{suffix}."
         except Exception as exc:
             err_msg = f"<b>{esc(SYS_TAG)}</b>\n⚠️ Manual wake to <code>{esc(target)}</code> failed (<code>{esc(type(exc).__name__)}</code>: {esc(str(exc))})."
             try:
@@ -358,8 +486,10 @@ def dispatch(
         if dry_run:
             return 0, f"[DRY RUN] Would wake {target}: {wake_msg}"
         try:
-            telethon_sender(target, wake_msg)
-            return 0, f"Woke {target} for task={hdr.task_id} round={hdr.round_num}."
+            res = telethon_sender(target, wake_msg) if telethon_sender is not send_spare_telegram_message else send_spare_telegram_message(target, wake_msg, wait_seconds)
+            forwarded = _forward_if_question(hdr.next_actor, res, alert_sender)
+            suffix = " (forwarded owner question!)" if forwarded else ""
+            return 0, f"Woke {target} for task={hdr.task_id} round={hdr.round_num}{suffix}."
         except Exception as exc:
             err_msg = (
                 f"<b>{esc(SYS_TAG)}</b>\n"
@@ -398,6 +528,7 @@ def main() -> int:
     parser.add_argument("--inbox", default="INBOX.md", help="Path to INBOX.md")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", DEFAULT_REPO))
     parser.add_argument("--max-auto-rounds", type=int, default=4)
+    parser.add_argument("--wait-seconds", type=int, default=180)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--test-alert", action="store_true")
@@ -425,6 +556,7 @@ def main() -> int:
         consecutive_pally,
         repo=args.repo,
         max_auto_rounds=args.max_auto_rounds,
+        wait_seconds=args.wait_seconds,
         dry_run=args.dry_run,
         force=args.force,
         wake_target=args.wake_target,
