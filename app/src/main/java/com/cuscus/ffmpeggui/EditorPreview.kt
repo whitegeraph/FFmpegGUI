@@ -436,10 +436,7 @@ fun PreviewContainer(
     // -- Player -----------------------------------------------------------------------
     // Made again only when the preview itself is (the editors move it instead, see ConfigScreen):
     // it then goes on from where the playhead was, not from the start.
-    // Prewarm keeps the plain cut quick, but its extra video decoder lands inside a fade: off
-    // while the timeline has a transition (a clip that gives way to the next one).
-    val hasTransition = remember(clips) { clips.dropLast(1).any { it.effects.transition != null } }
-    val player = remember { EditorPreviewPlayer(context, prewarmVideo = !hasTransition).apply { startAt(playback.snapshot.value.outputMs) } }
+    val player = remember { EditorPreviewPlayer(context).apply { startAt(playback.snapshot.value.outputMs) } }
     val pictures = remember { PictureCache(context) }
     var isPlaying by playback.isPlaying
     val snapshot = playback.snapshot
