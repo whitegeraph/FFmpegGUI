@@ -287,7 +287,7 @@ def format_burst(messages: list[tuple[str, str]]) -> tuple[str, str]:
 
 
 def _direct_reply_markup(actor: str, body: str) -> dict | None:
-    if actor not in BOT_TARGETS:
+    if actor not in BOT_MAP:
         return None
     q_lines = disp.extract_question_section(body)
     choices = disp.extract_option_choices(q_lines if q_lines else (body or "").splitlines())
