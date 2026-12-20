@@ -26,16 +26,16 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: agent-inbox-trigger
+  group: tg-spare-session-lock
   cancel-in-progress: false
 
 jobs:
   dispatch:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - name: Checkout agent-inbox history
         uses: actions/checkout@v5
@@ -52,6 +52,7 @@ jobs:
 
       - name: Dispatch handoff notification
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_STRING_SESSION: ${{ secrets.TG_STRING_SESSION }}

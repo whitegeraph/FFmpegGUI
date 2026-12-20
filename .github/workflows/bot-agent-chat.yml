@@ -35,7 +35,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bot-agent-chat
+  group: tg-spare-session-lock
   cancel-in-progress: false
 
 jobs:
