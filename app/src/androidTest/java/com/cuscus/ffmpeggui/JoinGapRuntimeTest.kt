@@ -632,6 +632,38 @@ class JoinGapRuntimeTest {
         val widest = maxGap(windowFrom, windowTo)
         val spanWidest = if (plan.spanTo > plan.spanFrom) maxGap(plan.spanFrom, plan.spanTo) else Gap(-1.0, null, null)
         val widestPlayers = playerPair(widest)
+        val spanWidestPlayers = playerPair(spanWidest)
+
+        // Report-only (round 44, plan step 1): the output-clock time of a frame, from the
+        // same outputAt interpolation the windows use, so a pair's two values can be read
+        // on one clock. Logged on its own JOIN-GAP-X line (below), not appended to the long
+        // JOIN-GAP line, so nothing already read from that line moves or can be cut off.
+        fun outputOf(frame: FrameRecord?): String = frame?.wallNs?.let { outputAt(it) }?.toString() ?: "none"
+
+        // Report-only: three frames either side of a gap's closing frame, each as wall offset
+        // to that frame in ms / player / presentationTimeUs.
+        fun gapContext(gap: Gap): String {
+            val to = gap.to ?: return "none"
+            val endNs = to.wallNs
+            val idx = frameList.indexOfFirst {
+                it.wallNs == endNs && it.presentationUs == to.presentationUs && it.incoming == to.incoming
+            }
+            if (idx < 0) return "none"
+            val lo = (idx - 3).coerceAtLeast(0)
+            val hi = (idx + 3).coerceAtMost(frameList.lastIndex)
+            return (lo..hi).joinToString("|") { i ->
+                val f = frameList[i]
+                signedOneDecimal((f.wallNs - endNs) / 1_000_000.0) + "/" +
+                    (if (f.incoming) "in" else "main") + "/" + f.presentationUs
+            }
+        }
+
+        // Report-only (round 44, plan step 1 item c): a control window with one player only,
+        // 1200..1800 ms of output, well before the incoming player is loaded (load starts
+        // PRELOAD_MS 1500 before the fade opens: 2000 ms in case B, 2500 in case A).
+        val controlFrom = 1_200L
+        val controlTo = 1_800L
+        val controlWidest = maxGap(controlFrom, controlTo)
 
         fun droppedAt(outputMs: Long): Int = tickList.lastOrNull { it.outputMs <= outputMs }?.dropped ?: 0
         val droppedInWindow = (droppedAt(windowTo) - droppedAt(windowFrom)).coerceAtLeast(0)
@@ -872,6 +904,28 @@ class JoinGapRuntimeTest {
             " widestSampleGapMs=${oneDecimal(widestSampleGap)} lastOutputMs=$lastOutput" +
             " error=${playerError.get()} failure=${failure.get()?.let { it.javaClass.simpleName + ": " + it.message }}"
         Log.i(TAG, line)
+
+        // Report-only (round 44, plan step 1): output-clock times of the widest window and
+        // span gap pairs, three frames either side of each gap, and the single-player
+        // control window 1200..1800. Its own line so the JOIN-GAP line above is unchanged.
+        Log.i(
+            TAG,
+            "JOIN-GAP-X case=$case run=$run/$RUNS" +
+                " gapFromOutputMs=${outputOf(widest.from)} gapToOutputMs=${outputOf(widest.to)}" +
+                " gapContext=${gapContext(widest)}" +
+                " spanGapFromUs=${spanWidest.from?.presentationUs ?: -1L}" +
+                " spanGapToUs=${spanWidest.to?.presentationUs ?: -1L}" +
+                " spanGapPlayers=$spanWidestPlayers" +
+                " spanGapFromOutputMs=${outputOf(spanWidest.from)} spanGapToOutputMs=${outputOf(spanWidest.to)}" +
+                " spanGapContext=${gapContext(spanWidest)}" +
+                " controlWindow=$controlFrom..$controlTo controlMaxGapMs=${oneDecimal(controlWidest.ms)}" +
+                " controlGapFromUs=${controlWidest.from?.presentationUs ?: -1L}" +
+                " controlGapToUs=${controlWidest.to?.presentationUs ?: -1L}" +
+                " controlGapPlayers=${playerPair(controlWidest)}" +
+                " controlGapFromOutputMs=${outputOf(controlWidest.from)}" +
+                " controlGapToOutputMs=${outputOf(controlWidest.to)}" +
+                " controlFrames=${frameList.count { insideWindow(it, controlFrom, controlTo) }}",
+        )
 
         // The only failures here are the measurement breaking, never the numbers themselves.
         assertTrue("case $case run $run threw while measuring: ${failure.get()}", failure.get() == null)
