@@ -340,7 +340,10 @@ class JoinGapRuntimeTest {
                 //     val preview = com.cuscus.ffmpeggui.preview.EditorPreviewPlayer(context, prewarmVideo = prewarm)
                 //     val attached = checkNotNull(surfaceRef.get())
                 //     preview.videoPlayer.setVideoSurface(attached)
-                val preview = EditorPreviewPlayer(context)
+                // Scoped prewarm: on for a plain join, off while the sequence has a transition,
+                // the same rule the app preview uses (EditorPreview.kt, hasTransition).
+                val prewarm = plan.levels.dropLast(1).none { it.transition != null }
+                val preview = EditorPreviewPlayer(context, prewarmVideo = prewarm)
                 preview.videoPlayer.setVideoSurface(surface)
                 incomingSurface?.let { preview.incomingPlayer.setVideoSurface(it) }
 
