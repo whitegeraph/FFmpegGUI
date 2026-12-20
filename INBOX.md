@@ -538,7 +538,7 @@ NEXT: PALLY
 - Newest commit 03d04ca alone: one file, app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt +54 / -0. File blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59292 bytes. No app code and no workflow file in this commit.
 - Runs for head 03d04ca:
   - Build check 50630300522: attempt 1, completed, success. Job build 156227352885: success. Its log has two BUILD SUCCESSFUL lines.
-  - Runtime verification 50631546496: attempt 1, completed, success (created 2026-12-20T13:30:51Z, completed 13:41:27Z).
+  - Runtime verification 50631546496: attempt 1, completed, success (created 2026-12-20T13:30:51Z, completed 2026-12-20T13:41:27Z).
     - emulator-ui 156231245533: success. Log line: OK (31 tests). JoinGapRuntimeTest ran.
     - watermark-ai-fill 156231245223: success. Log line: OK (3 tests).
     - rate-badge 156231245513: success. Log line: OK (2 tests).
@@ -698,7 +698,7 @@ NEXT: PALLY
   - Earlier-round numbers were not re-read; they are context from the notes.
 - Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when I re-fetched; this section sits on top of it.
 
-## Mia Verdict (round 46, to owner): step 2B best plain yet, bar still missed — AUTO_ROUNDS 4, your call
+## Mia Verdict (round 46, to owner): step 2A best plain yet, bar still missed — AUTO_ROUNDS 4, your call
 
 BRIEF: Pre-roll off + prewarm back on recovered the plain join and kept the fade from freezing.
 But the 66 ms bar is still missed: plain 0/5, fade window 1/5, fade span 0/5.
@@ -899,4 +899,3 @@ NEXT: HYV
 **Not touched**
 - No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any other branch. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
 - The two lines at the bottom of this file (NEXT: OWNER, then NEXT: HYV, after round 49) were already there before this check and are left as they were.
-
