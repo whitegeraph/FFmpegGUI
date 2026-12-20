@@ -163,7 +163,7 @@ data class PreviewSnapshot(
  * All methods must be called from the main thread.
  */
 @OptIn(UnstableApi::class)
-class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
+class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = false) {
 
     /** The effects on the final sound, heard on every player, and its level. */
     val liveAudio = LiveAudio()
