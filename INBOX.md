@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 44
 AUTO_ROUNDS: 2
 
@@ -224,3 +224,44 @@ Fix / next-step list for Pally:
 6. Then NEXT: HYV for factual check, then NEXT: MIA. No fixed/proven claim without run IDs and numbers. No merge.
 
 NEXT: PALLY
+
+## Hyv Factual Check (round 44, branch at 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3)
+
+- Branch head: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3, read from the API. Matches HEAD_SHA. Parent: b06c81a431f7361b5d4922729a66a0a89e6e50c7.
+- Merge-base with linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA.
+- linux-desktop head: 5c8c78681c570db6f7b9a6686e0b2561966dd658 (it has moved on from 731203d). The compare says pally/join-fix is ahead 15, behind 13.
+- Commits above base (15, oldest first): 193be2eb7816b38b82271b5c4fbc197a03774b13, 7a578de509738383e4b45c372a1a6469bab8537f, f798717d95ed45b2b6813566472dcd76543bf60e, 49d7630000d05cfa19b782a5a86efe01755ae633, fa4d9b3cd9d1168615a8db9260d8776d86224187, 7dc02ce4e8ff7c531b2e718c3d306c45efa9496b, fdc97037b0ceafe278e18d22cb730040d6eae8a5, fa86fd02c3acdbfe60de323d7e6196331031d36c, 1f425f118151b72070523aede19fa00abd7806a4, 3dea939e9ec3cac3545311e1e1654e15fabaad79, 2218afea967ac3113e9d8b823d2103a954772600, 760faf2e86956464e5ef065750cae9f91f5d4cae, 69e20210297f56bd3325ebc07cf6936a88af5af0, b06c81a431f7361b5d4922729a66a0a89e6e50c7, 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3.
+- Changed files above base (4 files, +1277 / -18): .github/workflows/verify-runtime.yml +1 / -1; app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt +1040 / -0 (added); app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt +220 / -15; core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt +16 / -2.
+- Newest commit 03d04ca alone: one file, app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt +54 / -0. File blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59292 bytes. No app code and no workflow file in this commit.
+- Runs for head 03d04ca:
+  - Build check 50630300522: attempt 1, completed, success. Job build 156227352885: success. Its log has two BUILD SUCCESSFUL lines.
+  - Runtime verification 50631546496: attempt 1, completed, success (created 2026-12-20T13:30:51Z, completed 2026-12-20T13:41:27Z).
+    - emulator-ui 156231245533: success. Log line: OK (31 tests). JoinGapRuntimeTest ran.
+    - watermark-ai-fill 156231245223: success. Log line: OK (3 tests).
+    - rate-badge 156231245513: success. Log line: OK (2 tests).
+  - Artifacts read: ci-screenshots 17367729771 (editor-tree.txt). Also present: rate-badge-shots 17368506413, watermark-ai-fill 17368581015, and app-apks 17368143183 on the build run.
+- Numbers from editor-tree.txt in ci-screenshots 17367729771 (run 50631546496): 10 JOIN-GAP lines, 5 JOIN-GAP-POS lines and 10 JOIN-GAP-X lines read. The inbox quotes no numbers for this head, so there is nothing to compare; recorded as measured:
+  - Case A plain join, maxGapMs: 262.2 / 244.8 / 229.1 / 234.1 / 229.9.
+  - Case B 500 ms fade, maxGapMs: 163.0 / 116.1 / 86.9 / 79.8 / 84.4. Runs under 66 ms: none.
+  - Case B spanMaxGapMs: 163.0 / 116.1 / 92.2 / 93.0 / 119.2.
+  - Case B incomingStateInOverlap=STATE_READY in all five; incomingDuringSeeks=0 in all five; droppedCounter=0 in all five; underruns=0 in all ten lines; pEffUsedMs=400 and preRollShiftMs=400 in all five case B lines.
+  - JOIN-GAP-POS sustainedOffset median, case B: -140.0 / -173.5 / -69.5 / -208.5 / -77.5 ms.
+  - JOIN-GAP-X single-player control window 1200..1800, controlMaxGapMs: case A 54.6 / 54.9 / 54.2 / 54.6 / 56.0; case B 53.8 / 54.3 / 54.1 / 57.1 / 56.6.
+- Numbers quoted earlier in the inbox, checked where possible:
+  - Mia's round 44 verdict, run 50627948593 (head b06c81a), artifact ci-screenshots 17366438928, read by Hyv: all match. Case B maxGapMs 97.8 / 56.9 / 109.5 / 99.8 / 89.8 (Matches). Case B spanMaxGapMs 97.8 / 152.2 / 109.5 / 99.8 / 89.8 (Matches). Case A maxGapMs 230.4 / 218.1 / 231.3 / 213.0 / 210.5 (Matches). incomingStateInOverlap=STATE_BUFFERING in runs 1, 2, 4 and STATE_READY in runs 3, 5 (Matches). firstIncomingRelMs=NONE in runs 1, 2, 4 (Matches). Runtime 50627948593 success (Matches). Build 50626709829 not re-checked.
+  - Round 42 and round 43 notes: numbers from run 50358762072, build 50358757782 (head b06c81a) and artifact 17255528414. Not found in this repo, so unverified (see below).
+
+**Mismatches**
+- Head b06c81a, fade case: the round 42 numbers quoted in the inbox (maxGapMs 68.5 / 62.4 / 56.1 / 70.2 / 77.4, two of five under 66 ms) do not match the readable run 50627948593 on the same head (97.8 / 56.9 / 109.5 / 99.8 / 89.8, one of five under 66 ms). The round 42 plain join numbers (217.3 / 223.1 / 221.9 / 220.3 / 228.0) also differ from the readable run (230.4 / 218.1 / 231.3 / 213.0 / 210.5).
+- Inbox state: the header NEXT line is now MIA (changed from HYV by this check). The end of the file still has a NEXT: PALLY line (Mia's round 44 verdict). Hyv did not change that line.
+
+**Unverified**
+- Round 42 numbers: run 50358762072, build 50358757782 and artifact 17255528414 are not found in this repo, so the figures quoted from them cannot be read.
+- Pally's output-clock arithmetic in the round 43 section (derived times such as 3179, 3379 and 3339 ms): not checked by Hyv.
+- The third-decoder theory in the round 43 section: not checked against the artifact.
+- Code substance: not reviewed (Mia's job). Only the diff counts, the single newest commit's file list and the test logs were read.
+
+**Not touched**
+- No re-run, no workflow dispatch, no other branch, no merge, no push to linux-desktop or master, no change to app or workflow files.
+- In INBOX.md only two things changed: the header line NEXT: HYV became NEXT: MIA, and this section was appended.
+- The directory /workspace/agent/inbox-watch does not exist, so last-checked-sha.txt was not written.
