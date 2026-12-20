@@ -1,21 +1,27 @@
-// FFmpegGUI Telegram Command Center v5 — Team Huddle & Swipe-to-Forward Edition (Cloudflare Worker)
-// - Single In-Place Control Panel (tabs, Status, Digest, CI, PRs, Reports, YT, Labs edit ONE panel + [✖ Close])
-// - Clean HTML typography (<b>bold</b> headers, <code>chips</code>) preserving familiar emojis & #PALLY/#HYV/#MIA/#SYSTEM
-// - Quiet toast feedback (answerCallbackQuery) instead of noisy "Working / Sent" bubbles
-// - Whisper-clean agent bubbles + auto-deletes temporary ForceReply prompts after you reply
-// - Team Huddle (/discuss): Pally -> Hyv -> Pally controlled debate (+ Mia recap in CHAT-MIA.md)
+// FFmpegGUI Telegram Command Center v6 — Complete Mobile Control Edition (Cloudflare Worker)
+// - Single In-Place Control Panel (tabs, Status, Digest, CI, PRs, Reports, YT, Labs, Health edit ONE panel + [✖ Close])
+// - Screenshots & Media: caption @agent or drop unlabelled for 1-tap picker (Mia saves to PRIVATE labs repo!)
+// - Team Huddle (/discuss) + 1-tap [🚀 Start Task from Huddle] + swipe-reply /task with active-task safety guard
 // - Swipe-to-Forward: swipe-reply any bubble + @pally/@hyv/@mia/@all to forward that quoted message
-// - Zero-key voice-note forwarding to Pally & Hyv, 1-tap CI rerun/cancel, 2-tap Merge (auto-deletes branch), PR changes
+// - YouTube & Labs Quick Ideas (/idea): 1-tap picker -> private IDEAS.md + notifies Mia
+// - 45-min Daytime Stall Watchdog recovery buttons (wake:PALLY/HYV) + 1-tap 🩺 Health Check (/health)
 
 const DEFAULT_OWNER = "whitegeraph";
 const MAIN_REPO = "FFmpegGUI";
 const ALL_REPOS = ["FFmpegGUI", "labs", "yt-channels"];
 const PROTECTED_BRANCHES = new Set(["linux-desktop", "master", "agent-inbox"]);
+const IDEA_TARGETS = {
+  ar: { repo: "yt-channels", path: "arabic-with-mohamed/IDEAS.md", label: "Arabic with Mohamed (YT)" },
+  en: { repo: "yt-channels", path: "english-with-mohamed-eg/IDEAS.md", label: "English with Mohamed EG (YT)" },
+  labs: { repo: "labs", path: "experiments/IDEAS.md", label: "Labs / Experiments" },
+};
 
 const BOT_COMMANDS = [
   { command: "menu", description: "Open single in-place Command Center" },
   { command: "discuss", description: "Team Huddle: Pally & Hyv debate (+ Mia)" },
+  { command: "idea", description: "Save YouTube or Labs idea (+ notify Mia)" },
   { command: "status", description: "Live pinnable dashboard (refresh in place)" },
+  { command: "health", description: "Check Worker, GitHub, backups & Telethon" },
   { command: "digest", description: "24-hour 3-line summary across all 3 repos" },
   { command: "ci", description: "CI runs: folded error logs, 1-tap rerun, cancel" },
   { command: "prs", description: "Open PRs: 2-tap merge or request changes" },
@@ -70,6 +76,7 @@ export function detectReplyRoute(replyToText) {
   const prMatch = /#PR_CHANGES_(\d+)/.exec(s);
   if (prMatch) return { kind: "pr_changes", prNum: prMatch[1], isPrompt: true };
   if (s.includes("#DISCUSS_PROMPT")) return { kind: "discuss", isPrompt: true };
+  if (s.includes("#IDEA_PROMPT")) return { kind: "idea", isPrompt: true };
   if (s.includes("#NEW_TASK")) return { kind: "new_task", isPrompt: true };
   if (s.includes("#ALL_PROMPT")) return { kind: "agent", target: "ALL", isPrompt: true };
   if (s.includes("#PALLY")) return { kind: "agent", target: "PALLY", isPrompt };
@@ -197,11 +204,17 @@ export function updateInboxHeaders(text, updates) {
   return out.join("\n").replace(/\n?$/, "\n");
 }
 
-function encodeBase64Utf8(str) {
-  const bytes = new TextEncoder().encode(str);
+function encodeBytesBase64(bytes) {
   let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
   return btoa(bin);
+}
+
+function encodeBase64Utf8(str) {
+  return encodeBytesBase64(new TextEncoder().encode(str));
 }
 
 function decodeBase64ToBytes(b64) {
@@ -270,14 +283,16 @@ export function menuView(tab = "home") {
       text:
         "<b>⚙️ #SYSTEM — 📂 Files &amp; YT</b>\n" +
         "<blockquote expandable>" +
+        "• <b>💡 Quick Idea</b> — save an idea to Arabic YT, English YT, or Labs &amp; notify Mia\n" +
         "• <b>📄 Full Inbox</b> — downloads complete <code>INBOX.md</code>\n" +
         "• <b>📑 Reports</b> — browse <code>docs/handoff/</code> and <code>docs/context/</code>\n" +
         "• <b>🎬 YT Playbooks</b> — browse private <code>yt-channels</code>\n" +
         "• <b>🧪 Labs</b> — browse private <code>labs</code> experiments\n" +
-        "Tip: type <code>/file path</code> or <code>/file yt-channels path</code>." +
+        "Tip: type <code>/idea ...</code> or <code>/file yt-channels path</code>." +
         "</blockquote>",
       reply_markup: {
         inline_keyboard: [
+          [{ text: "💡 Quick Idea (YT / Labs)", callback_data: "ask:IDEA" }],
           [{ text: "📄 Full Inbox", callback_data: "act:inbox" }, { text: "📑 Reports", callback_data: "act:reports" }],
           [{ text: "🎬 YT Playbooks", callback_data: "act:yt" }, { text: "🧪 Labs", callback_data: "act:labs" }],
           [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
@@ -290,14 +305,16 @@ export function menuView(tab = "home") {
       text:
         "<b>⚙️ #SYSTEM — 🛡️ Controls</b>\n" +
         "<blockquote expandable>" +
-        "• <b>🚀 New Task</b> — opens reply box to start a task for Pally\n" +
+        "• <b>🚀 New Task</b> — start a task for Pally (or swipe-reply <code>/task</code> on any message)\n" +
+        "• <b>🩺 Health Check</b> — verifies Worker, GitHub PAT, backups &amp; spare Telegram session\n" +
         "• <b>💾 Backup All 3</b> — mirrors FFmpegGUI, labs &amp; yt-channels to GitLab\n" +
         "• <b>⏸ Pause / ▶ Resume</b> — freeze or restart auto-wakes\n" +
         "• <b>🔄 Reset 0/4</b> — clears the 4-round safety stop" +
         "</blockquote>",
       reply_markup: {
         inline_keyboard: [
-          [{ text: "🚀 New Task", callback_data: "ask:TASK" }, { text: "💾 Backup All 3", callback_data: "act:backup" }],
+          [{ text: "🚀 New Task", callback_data: "ask:TASK" }, { text: "🩺 Health Check", callback_data: "act:health" }],
+          [{ text: "💾 Backup All 3", callback_data: "act:backup" }],
           [{ text: "⏸ Pause", callback_data: "act:pause" }, { text: "▶ Resume", callback_data: "act:resume" }, { text: "🔄 Reset 0/4", callback_data: "act:reset" }],
           [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
         ],
@@ -416,6 +433,18 @@ function makeClients(env, fetchImpl = fetch) {
     return res.json();
   }
 
+  async function tgDownloadFile(fileId) {
+    const info = await tg("getFile", { file_id: fileId });
+    if (!info?.ok || !info.result?.file_path) throw new Error("Telegram getFile failed");
+    if (info.result.file_size && info.result.file_size > 6 * 1024 * 1024) {
+      throw new Error("Image is larger than 6 MB");
+    }
+    const res = await fetchImpl(`https://api.telegram.org/file/bot${env.TG_BOT_TOKEN}/${info.result.file_path}`);
+    if (!res.ok) throw new Error(`Could not download Telegram media (HTTP ${res.status})`);
+    const ext = (info.result.file_path.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    return { bytes: new Uint8Array(await res.arrayBuffer()), ext };
+  }
+
   async function getRepoFile(repo, branch, path) {
     const r = await gh(`/repos/${owner}/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`);
     if (!r.ok || !r.json) return null;
@@ -434,6 +463,18 @@ function makeClients(env, fetchImpl = fetch) {
     return r.json.commit.sha;
   }
 
+  async function putRepoBytes(repo, branch, path, bytes, sha, message) {
+    const payload = { message, content: encodeBytesBase64(bytes), branch };
+    if (sha) payload.sha = sha;
+    const r = await gh(`/repos/${owner}/${repo}/contents/${encodeURI(path)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) throw new Error(`Failed uploading ${repo}/${path} (HTTP ${r.status}): ${r.json?.message || r.text}`);
+    return r.json.commit.sha;
+  }
+
   async function getInbox() {
     const f = await getRepoFile(MAIN_REPO, "agent-inbox", "INBOX.md");
     if (!f) throw new Error("Could not read INBOX.md");
@@ -444,7 +485,7 @@ function makeClients(env, fetchImpl = fetch) {
     return putRepoFile(MAIN_REPO, "agent-inbox", "INBOX.md", newText, sha, message);
   }
 
-  return { owner, gh, ghRaw, tg, tgSend, tgPanel, tgDelete, tgToast, tgSendDoc, getRepoFile, putRepoFile, getInbox, putInbox };
+  return { owner, gh, ghRaw, tg, tgSend, tgPanel, tgDelete, tgToast, tgSendDoc, tgDownloadFile, getRepoFile, putRepoFile, putRepoBytes, getInbox, putInbox };
 }
 
 async function handleAskPrompt(chatId, c, kind) {
@@ -467,6 +508,10 @@ async function handleAskPrompt(chatId, c, kind) {
   } else if (kind === "DISCUSS") {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #DISCUSS_PROMPT ↩️ What topic should 🟣 #PALLY &amp; 🔵 #HYV discuss together?", {
       reply_markup: { force_reply: true, input_field_placeholder: "Topic for Team Huddle..." },
+    });
+  } else if (kind === "IDEA") {
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #IDEA_PROMPT ↩️ Drop your YouTube or Labs idea (you'll pick the channel next):", {
+      reply_markup: { force_reply: true, input_field_placeholder: "Video idea, script note, or lab test..." },
     });
   } else if (kind === "TASK") {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #NEW_TASK ↩️ Describe the result you want Pally to build:", {
@@ -624,6 +669,28 @@ async function handleCiAction(chatId, c, cbId, action, runId) {
   }
 }
 
+async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Direct chat to Mia") {
+  const existing = await c.getRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md");
+  const msgId = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
+  let priorBlock = "";
+  if (existing && /^STATUS:\s*WAITING_FOR_MIA\b/im.test(existing.text)) {
+    const idx = existing.text.indexOf("##");
+    if (idx !== -1) {
+      const cleanedPrior = existing.text
+        .slice(idx)
+        .replace(/\n*Mia:\s*replace STATUS with REPLIED_BY_MIA[\s\S]*$/i, "")
+        .trim();
+      if (cleanedPrior) priorBlock = `${cleanedPrior}\n\n---\n\n`;
+    }
+  }
+  const miaDoc =
+    `STATUS: WAITING_FOR_MIA\nMSG_ID: ${msgId}\nFROM: OWNER\n\n` +
+    `${priorBlock}## ${sectionTitle} (${msgId})\n\n${sectionBody}\n\n` +
+    `Mia: replace STATUS with REPLIED_BY_MIA and write your plain-English reply below (3-line BRIEF first), then push CHAT-MIA.md to agent-inbox.\n`;
+  await c.putRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `${commitPrefix} (${msgId})`);
+  return msgId;
+}
+
 async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwardedFrom = "") {
   const clean = String(text || "").trim();
   if (!clean && !voiceFileId) {
@@ -635,24 +702,7 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwar
     if (target === "MIA") return;
   }
   if (!voiceFileId && (target === "MIA" || target === "ALL")) {
-    const existing = await c.getRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md");
-    const msgId = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
-    let priorBlock = "";
-    if (existing && /^STATUS:\s*WAITING_FOR_MIA\b/im.test(existing.text)) {
-      const idx = existing.text.indexOf("##");
-      if (idx !== -1) {
-        const cleanedPrior = existing.text
-          .slice(idx)
-          .replace(/\n*Mia:\s*replace STATUS with REPLIED_BY_MIA[\s\S]*$/i, "")
-          .trim();
-        if (cleanedPrior) priorBlock = `${cleanedPrior}\n\n---\n\n`;
-      }
-    }
-    const miaDoc =
-      `STATUS: WAITING_FOR_MIA\nMSG_ID: ${msgId}\nFROM: OWNER\n\n` +
-      `${priorBlock}## Message from Mohamed (${msgId})\n\n${clean}\n\n` +
-      `Mia: replace STATUS with REPLIED_BY_MIA and write your plain-English reply below (3-line BRIEF first), then push CHAT-MIA.md to agent-inbox.\n`;
-    await c.putRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `Direct chat to Mia (${msgId})`);
+    await appendToMiaChat(c, "Message from Mohamed", clean, "Direct chat to Mia");
   }
   if (target === "PALLY" || target === "HYV" || target === "ALL") {
     const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
@@ -687,6 +737,148 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwar
     const prefix = forwardedFrom ? `↪️ Forwarded ${esc(forwardedFrom)}` : voiceFileId ? "🎤 Voice" : "📤 Sent";
     await c.tgSend(chatId, `<i>${prefix} → ${badge}…</i>`);
   }
+}
+
+async function handlePhotoSend(chatId, c, target, fileId, caption = "") {
+  const cap = String(caption || "").trim();
+  let miaMediaPath = "";
+  if (target === "MIA" || target === "ALL") {
+    const { bytes, ext } = await c.tgDownloadFile(fileId);
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+    miaMediaPath = `inbox-media/${stamp}.${ext}`;
+    await c.putRepoBytes("labs", "main", miaMediaPath, bytes, null, `Private screenshot for Mia (${stamp})`);
+    await appendToMiaChat(
+      c,
+      "Private Screenshot from Mohamed",
+      `Saved privately in \`${c.owner}/labs\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this screenshot.)"}`,
+      "Private screenshot for Mia"
+    );
+  }
+  if (target === "PALLY" || target === "HYV" || target === "ALL") {
+    const tgTarget = target === "ALL" ? "ALL" : target;
+    const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ref: "agent-inbox",
+        inputs: { mode: "send", target: tgTarget, message: cap, voice_file_id: `photo:${fileId}`, wait_seconds: "120", count: "3" },
+      }),
+    });
+    if (!r.ok) {
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not send screenshot to ${esc(tgTarget)} (HTTP ${r.status}).`);
+      return;
+    }
+  }
+  if (target === "MIA") {
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 📷 Saved privately to <code>labs/${esc(miaMediaPath)}</code> &amp; queued for 🟡 #MIA.`);
+  } else if (target === "ALL") {
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 📷 Screenshot sent to 🟣 #PALLY &amp; 🔵 #HYV, plus saved privately in <code>labs/${esc(miaMediaPath)}</code> for 🟡 #MIA.`);
+  } else {
+    const badge = target === "PALLY" ? "🟣 #PALLY" : "🔵 #HYV";
+    await c.tgSend(chatId, `<i>📷 Screenshot → ${badge}…</i>`);
+  }
+}
+
+async function handleIdeaPicker(chatId, c, replyToMsgId, ideaText) {
+  const clean = String(ideaText || "").trim();
+  if (!clean) {
+    await handleAskPrompt(chatId, c, "IDEA");
+    return;
+  }
+  await c.tgSend(chatId, "<b>⚙️ #SYSTEM — 💡 Save idea to:</b>", {
+    reply_to_message_id: replyToMsgId,
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "🇪🇬 Arabic YT", callback_data: "idea:ar" }, { text: "🌍 English YT", callback_data: "idea:en" }],
+        [{ text: "🧪 Labs", callback_data: "idea:labs" }, { text: "❌ Cancel", callback_data: "act:close" }],
+      ],
+    },
+  });
+}
+
+async function handleIdeaSave(chatId, c, key, rawIdea) {
+  const spec = IDEA_TARGETS[key];
+  if (!spec) throw new Error("Unknown idea target");
+  const idea = String(rawIdea || "").replace(/^\/idea(?:@\S+)?\s*/i, "").trim();
+  if (!idea) throw new Error("Could not find idea text — please send /idea again.");
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const existing = await c.getRepoFile(spec.repo, "main", spec.path);
+  const base = existing ? existing.text.replace(/\s*$/, "\n") : `# Ideas Inbox — ${spec.label}\n\n`;
+  const updated = `${base}- **${stamp}:** ${idea}\n`;
+  await c.putRepoFile(spec.repo, "main", spec.path, updated, existing ? existing.sha : null, `Add quick idea from Telegram (${stamp})`);
+  await appendToMiaChat(
+    c,
+    `New ${spec.label} Idea`,
+    `Saved to private repo \`${c.owner}/${spec.repo}\` → \`${spec.path}\`:\n\n> ${idea}\n\nPlease organize or act on this according to the channel/lab playbook.`,
+    `Quick idea for Mia (${spec.repo})`
+  );
+  await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 💡 Saved to <code>${esc(spec.repo)}/${esc(spec.path)}</code> &amp; notified 🟡 #MIA.`);
+}
+
+async function handleHealth(chatId, c, editMsgId = null) {
+  const [rateRes, rMain, rLabs, rYt, inboxC, miaC, bMain, bLabs, bYt] = await Promise.all([
+    c.gh("/rate_limit"),
+    c.gh(`/repos/${c.owner}/FFmpegGUI`),
+    c.gh(`/repos/${c.owner}/labs`),
+    c.gh(`/repos/${c.owner}/yt-channels`),
+    c.gh(`/repos/${c.owner}/${MAIN_REPO}/commits?sha=agent-inbox&path=INBOX.md&per_page=1`),
+    c.gh(`/repos/${c.owner}/${MAIN_REPO}/commits?sha=agent-inbox&path=CHAT-MIA.md&per_page=1`),
+    c.gh(`/repos/${c.owner}/FFmpegGUI/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
+    c.gh(`/repos/${c.owner}/labs/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
+    c.gh(`/repos/${c.owner}/yt-channels/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
+  ]);
+
+  // Also kick off a quick Telethon session check (posts 1 line in ~10s)
+  const tgCheck = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: "agent-inbox", inputs: { mode: "send", target: "HEALTH", message: "", voice_file_id: "", wait_seconds: "15", count: "1" } }),
+  });
+
+  const ageOf = (res) => {
+    const dt = res.ok && Array.isArray(res.json) && res.json[0]?.commit?.committer?.date;
+    if (!dt) return "unknown";
+    const mins = Math.max(0, Math.floor((Date.now() - Date.parse(dt)) / 60000));
+    if (mins < 60) return `${mins}m ago`;
+    const h = Math.floor(mins / 60);
+    return h < 48 ? `${h}h ${mins % 60}m ago` : `${Math.floor(h / 24)}d ago`;
+  };
+  const fmtB = (name, r) => {
+    const run = r.ok && r.json?.workflow_runs?.[0];
+    const st = run ? run.conclusion || run.status : "none";
+    return `${name} ${st === "success" ? "✅" : esc(st)}`;
+  };
+  const rem = rateRes.ok ? rateRes.json?.resources?.core?.remaining : null;
+  const repoOk = (r) => (r.ok ? "✅" : `❌(${r.status})`);
+
+  const lines = [
+    "<b>⚙️ #SYSTEM — 🩺 Health Check</b>",
+    `• <b>Worker:</b> v6 ✅`,
+    `• <b>GitHub PAT:</b> ${rateRes.ok ? `✅ (${rem ?? "?"} req left)` : `❌ HTTP ${rateRes.status}`}`,
+    `• <b>Repos:</b> FFmpeg ${repoOk(rMain)} · labs ${repoOk(rLabs)} · yt ${repoOk(rYt)}`,
+    `• <b>Spare Telegram:</b> ${tgCheck.ok ? "⏳ verifying (~10s)…" : `❌ dispatch ${tgCheck.status}`}`,
+    "<blockquote expandable>" +
+      `• <b>INBOX.md updated:</b> ${esc(ageOf(inboxC))}\n` +
+      `• <b>CHAT-MIA.md updated:</b> ${esc(ageOf(miaC))}\n` +
+      `• <b>GitLab backups:</b> ${fmtB("FFmpeg", bMain)} · ${fmtB("labs", bLabs)} · ${fmtB("yt", bYt)}` +
+      "</blockquote>",
+  ];
+  await c.tgPanel(chatId, editMsgId, lines.join("\n"), {
+    inline_keyboard: [
+      [{ text: "🔄 Refresh", callback_data: "act:health" }, { text: "⬅ Controls", callback_data: "tab:controls" }, { text: "✖ Close", callback_data: "act:close" }],
+    ],
+  });
+}
+
+async function handleWake(chatId, c, cbId, actorRaw) {
+  const actor = String(actorRaw || "").toUpperCase();
+  if (actor !== "PALLY" && actor !== "HYV") return;
+  const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/agent-inbox-trigger.yml/dispatches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: "agent-inbox", inputs: { dry_run: false, force: true, test_alert: false, wake_target: actor } }),
+  });
+  await c.tgToast(cbId, r.ok ? `🔔 Waking ${actor} now...` : `❌ Wake failed (${r.status})`, !r.ok);
 }
 
 async function handleDiscuss(chatId, c, topic) {
@@ -937,13 +1129,38 @@ async function handlePauseResumeReset(chatId, c, cbId, mode) {
   else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · ${esc(label)}`);
 }
 
-async function handleNewTask(chatId, c, description) {
+export function extractTaskFromConfirm(text) {
+  const s = String(text || "");
+  const marker = "New task:\n";
+  const idx = s.indexOf(marker);
+  return idx === -1 ? "" : s.slice(idx + marker.length).trim();
+}
+
+async function handleNewTask(chatId, c, description, opts = {}) {
   const desc = String(description || "").trim();
   if (!desc) {
     await handleAskPrompt(chatId, c, "TASK");
     return;
   }
-  const [inbox, headRes] = await Promise.all([c.getInbox(), c.gh(`/repos/${c.owner}/${MAIN_REPO}/git/ref/heads/linux-desktop`)]);
+  const inbox = await c.getInbox();
+  const isBusy = !opts.force && !inbox.parsed.paused && ["PALLY", "HYV", "MIA"].includes(inbox.parsed.next);
+  if (isBusy) {
+    const preview = desc.length > 2200 ? `${desc.slice(0, 2185).trimEnd()}\n…[truncated]` : desc;
+    await c.tgSend(
+      chatId,
+      `<b>⚙️ #SYSTEM — ⚠️ Replace Active Task?</b>\n` +
+        `Active: <code>${esc(inbox.parsed.taskId)}</code> (Next: <b>${esc(inbox.parsed.next)}</b> · Round ${esc(inbox.parsed.round)})\n\n` +
+        `New task:\n<blockquote expandable>${esc(preview)}</blockquote>`,
+      {
+        reply_markup: {
+          inline_keyboard: [[{ text: "✅ Replace & Start", callback_data: "task:go" }, { text: "❌ Keep Current", callback_data: "act:close" }]],
+        },
+      }
+    );
+    return;
+  }
+
+  const headRes = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/git/ref/heads/linux-desktop`);
   const baseSha = headRes.ok && headRes.json?.object?.sha ? headRes.json.object.sha : "linux-desktop";
   const slug = `task-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
   const newDoc =
@@ -951,7 +1168,9 @@ async function handleNewTask(chatId, c, description) {
     `## Owner Task (from Telegram)\n\n${desc}\n\n` +
     `Pally: inspect the codebase, find the best approach, and ask me plain-English choices (what it does, benefit, cost, your pick) if anything is ambiguous before building.\n`;
   await c.putInbox(newDoc, inbox.sha, `New owner task from Telegram: ${slug}`);
-  await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 🚀 Started <code>${esc(slug)}</code> → waking 🟣 #PALLY.`);
+  const msgHtml = `<b>⚙️ #SYSTEM</b> · 🚀 Started <code>${esc(slug)}</code> → waking 🟣 #PALLY.`;
+  if (opts.editMsgId) await c.tgPanel(chatId, opts.editMsgId, msgHtml, { inline_keyboard: [] });
+  else await c.tgSend(chatId, msgHtml);
 }
 
 async function handleBackup(chatId, c, cbId) {
@@ -1006,6 +1225,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     const customToast =
       data.startsWith("ci:") ||
       data.startsWith("cr:") ||
+      data.startsWith("wake:") ||
       data === "act:pause" ||
       data === "act:resume" ||
       data === "act:reset" ||
@@ -1035,7 +1255,28 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       else if (data === "act:pause") await handlePauseResumeReset(chatId, c, cq.id, "pause");
       else if (data === "act:resume") await handlePauseResumeReset(chatId, c, cq.id, "resume");
       else if (data === "act:reset") await handlePauseResumeReset(chatId, c, cq.id, "reset");
-      else if (data.startsWith("cr:")) await handleCheckReply(chatId, c, cq.id, data.slice(3));
+      else if (data === "act:health") await handleHealth(chatId, c, msgId);
+      else if (data.startsWith("wake:")) await handleWake(chatId, c, cq.id, data.slice(5));
+      else if (data === "huddle:task") {
+        const rawHuddle = String(cq.message?.text || "").replace(/^[^\n]*#PALLY[^\n]*\n?/, "").trim();
+        await handleNewTask(chatId, c, rawHuddle);
+      } else if (data === "task:go") {
+        const desc = extractTaskFromConfirm(cq.message?.text || "");
+        await handleNewTask(chatId, c, desc, { force: true, editMsgId: msgId });
+      } else if (data.startsWith("img:")) {
+        const target = data.slice(4);
+        const orig = cq.message?.reply_to_message;
+        const photos = orig?.photo;
+        const fileId = Array.isArray(photos) && photos.length ? photos[photos.length - 1].file_id : "";
+        await c.tgDelete(chatId, msgId);
+        if (!fileId) await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\n⚠️ Could not read original photo — please resend it.");
+        else await handlePhotoSend(chatId, c, target, fileId, orig?.caption || "");
+      } else if (data.startsWith("idea:")) {
+        const key = data.slice(5);
+        const orig = cq.message?.reply_to_message;
+        await c.tgDelete(chatId, msgId);
+        await handleIdeaSave(chatId, c, key, orig?.text || orig?.caption || "");
+      } else if (data.startsWith("cr:")) await handleCheckReply(chatId, c, cq.id, data.slice(3));
       else if (data.startsWith("ci:log:")) await handleCiAction(chatId, c, cq.id, "log", data.slice(7));
       else if (data.startsWith("ci:rr:")) await handleCiAction(chatId, c, cq.id, "rr", data.slice(6));
       else if (data.startsWith("ci:cn:")) await handleCiAction(chatId, c, cq.id, "cn", data.slice(6));
@@ -1050,6 +1291,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       else if (data.startsWith("m:no:")) await handlePrs(chatId, c, msgId);
       else if (data.startsWith("d:y:")) await handleRepoBrowser(chatId, c, "yt-channels", "y", data.slice(4), msgId);
       else if (data.startsWith("d:l:")) await handleRepoBrowser(chatId, c, "labs", "l", data.slice(4), msgId);
+      else if (data.startsWith("r:a:")) await handleFileDownload(chatId, c, MAIN_REPO, "agent-inbox", data.slice(4));
       else if (data.startsWith("r:c:")) await handleFileDownload(chatId, c, MAIN_REPO, "agent-inbox", `docs/context/${data.slice(4)}`);
       else if (data.startsWith("r:h:")) await handleFileDownload(chatId, c, MAIN_REPO, "linux-desktop", `docs/handoff/${data.slice(4)}`);
       else if (data.startsWith("r:y:")) await handleFileDownload(chatId, c, "yt-channels", "main", data.slice(4));
@@ -1065,6 +1307,42 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
   const chatId = msg.chat?.id;
   const fromId = msg.from?.id;
   if (!ownerId || String(chatId) !== ownerId || String(fromId) !== ownerId) return { ignored: true, reason: "unauthorized" };
+
+  // Photo / screenshot handling (captioned @mention, swipe-reply, or 1-tap target picker)
+  if (Array.isArray(msg.photo) && msg.photo.length > 0) {
+    const fileId = msg.photo[msg.photo.length - 1].file_id;
+    const caption = String(msg.caption || "").trim();
+    const capMention = parseMention(caption);
+    try {
+      if (capMention) {
+        if (msg.reply_to_message && String(msg.reply_to_message.text || "").includes("↩️")) {
+          await c.tgDelete(chatId, msg.reply_to_message.message_id);
+        }
+        await handlePhotoSend(chatId, c, capMention.target, fileId, capMention.text);
+        return { handled: `photo:${capMention.target}` };
+      }
+      const route = msg.reply_to_message ? detectReplyRoute(msg.reply_to_message.text || msg.reply_to_message.caption || "") : null;
+      if (route && route.kind === "agent") {
+        if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
+        await handlePhotoSend(chatId, c, route.target, fileId, caption);
+        return { handled: `photo:${route.target}` };
+      }
+      await c.tgSend(chatId, "<b>⚙️ #SYSTEM — 📷 Send screenshot to:</b>", {
+        reply_to_message_id: msg.message_id,
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: "🟣 Pally", callback_data: "img:PALLY" }, { text: "🔵 Hyv", callback_data: "img:HYV" }],
+            [{ text: "🟡 Mia (private)", callback_data: "img:MIA" }, { text: "📢 All", callback_data: "img:ALL" }],
+            [{ text: "✖ Cancel", callback_data: "act:close" }],
+          ],
+        },
+      });
+      return { handled: "photo:picker" };
+    } catch (err) {
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
+      return { handled: "photo:error" };
+    }
+  }
 
   // Voice note handling + auto-delete temporary ForceReply prompt
   if (msg.voice && msg.voice.file_id) {
@@ -1119,6 +1397,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       try {
         if (route.kind === "agent") await handleAgentSend(chatId, c, route.target, raw);
         else if (route.kind === "discuss") await handleDiscuss(chatId, c, raw);
+        else if (route.kind === "idea") await handleIdeaPicker(chatId, c, msg.message_id, raw);
         else if (route.kind === "new_task") await handleNewTask(chatId, c, raw);
         else if (route.kind === "pr_changes") await handlePrRequestChangesSubmit(chatId, c, route.prNum, raw);
       } catch (err) {
@@ -1145,7 +1424,9 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
         if (fwd) topic = fwd.text;
       }
       await handleDiscuss(chatId, c, topic);
-    } else if (cmd === "/status") await handleStatus(chatId, c, null);
+    } else if (cmd === "/idea") await handleIdeaPicker(chatId, c, msg.message_id, arg);
+    else if (cmd === "/health") await handleHealth(chatId, c, null);
+    else if (cmd === "/status") await handleStatus(chatId, c, null);
     else if (cmd === "/digest") await handleDigest(chatId, c, null);
     else if (cmd === "/ci") await handleCiList(chatId, c, null);
     else if (cmd === "/reply") await handleCheckReply(chatId, c, null, rest[0]);
@@ -1169,8 +1450,14 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     } else if (cmd === "/pause") await handlePauseResumeReset(chatId, c, null, "pause");
     else if (cmd === "/resume") await handlePauseResumeReset(chatId, c, null, "resume");
     else if (cmd === "/reset") await handlePauseResumeReset(chatId, c, null, "reset");
-    else if (cmd === "/task") await handleNewTask(chatId, c, arg);
-    else if (cmd === "/backup") await handleBackup(chatId, c, null);
+    else if (cmd === "/task") {
+      let desc = arg;
+      if (msg.reply_to_message && !String(msg.reply_to_message.text || msg.reply_to_message.caption || "").includes("↩️")) {
+        const fwd = formatForwardedMessage(msg.reply_to_message, arg);
+        if (fwd) desc = fwd.text;
+      }
+      await handleNewTask(chatId, c, desc);
+    } else if (cmd === "/backup") await handleBackup(chatId, c, null);
     else {
       const v = menuView("home");
       await c.tgSend(chatId, v.text, { reply_markup: v.reply_markup });
@@ -1185,7 +1472,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: 5 }), {
+      return new Response(JSON.stringify({ ok: true, version: 6 }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });

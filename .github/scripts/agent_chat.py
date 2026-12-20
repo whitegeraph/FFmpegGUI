@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Direct chat, voice-note, reply relay, & Team Huddle — v5 Clean HTML Edition.
+"""Direct chat, voice/photo/media relay, Team Huddle, & Telethon health check — v6.
 
 - Formats every agent reply in clean Telegram HTML (<b>🟣 #PALLY</b>, <b>🔵 #HYV</b>, <b>🟡 #MIA</b>)
-- Automatically folds long 'Details' sections (or long messages > 6 lines) into <blockquote expandable>
-- Whisper-clean agent bubbles: zero clutter buttons under normal replies (buttons only on timeout!)
-- Team Huddle (`discuss` mode): controlled 3-turn debate (Pally -> Hyv -> Pally wrap-up),
-  streamed live to Telegram, then appended/queued cleanly into CHAT-MIA.md for Mia.
+- Automatically folds long 'Details' sections (or messages > 6 lines) into <blockquote expandable>
+- Zero-key bidirectional media: forwards voice notes & screenshots to Pally/Hyv AND returns
+  photos/documents sent back by Pally/Hyv directly into Telegram chat
+- Team Huddle (`discuss` mode): 3-turn debate (Pally -> Hyv -> Pally wrap-up with 1-tap
+  [🚀 Start Task from Huddle] button), then queues both sides in CHAT-MIA.md for Mia
+- Telethon Health Check (`health` mode): verifies spare Telegram session authorization live
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import asyncio
 import base64
 import html
 import json
+import mimetypes
 import os
 import re
 import sys
@@ -22,6 +25,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,6 +36,7 @@ BOT_MAP = {
 MIA_TAG = "🟡 #MIA"
 SYS_TAG = "⚙️ #SYSTEM"
 DEFAULT_REPO = "whitegeraph/FFmpegGUI"
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 DETAILS_SPLIT_RE = re.compile(r"\n+(?=(?:#+\s*)?details\b[:.\s]*)", re.I)
 
@@ -48,7 +53,6 @@ def trim_for_relay(text: str, max_chars: int = 2400) -> str:
 
 
 def split_brief_and_details(body: str) -> tuple[str, str]:
-    """Split an agent message into visible brief + collapsible details."""
     clean = (body or "").strip()
     if not clean:
         return "", ""
@@ -64,7 +68,6 @@ def split_brief_and_details(body: str) -> tuple[str, str]:
     if len(lines) <= 6 and len(clean) <= 480:
         return clean, ""
 
-    # Show first 4 non-empty lines visibly and fold the rest cleanly
     visible: list[str] = []
     non_empty = 0
     cut_idx = len(lines)
@@ -81,7 +84,6 @@ def split_brief_and_details(body: str) -> tuple[str, str]:
 
 
 def render_folded_html(tag: str, body: str, subtitle: str = "") -> list[str]:
-    """Build one or more Telegram-safe HTML messages (<= 3900 chars) with balanced <blockquote expandable>."""
     header = f"<b>{esc(tag)}</b>" + (f" · <i>{esc(subtitle)}</i>" if subtitle else "")
     head, tail = split_brief_and_details(body)
     head_html = esc(head)
@@ -171,7 +173,66 @@ def tg_send_html(
                 raise RuntimeError(f"Telegram Bot API error: {body}")
 
 
-def download_telegram_voice(file_id: str, dest_dir: Path, bot_token: str | None = None) -> Path:
+def _encode_multipart(fields: list[tuple[str, str]], file_part: tuple[str, str, str, bytes]) -> tuple[bytes, str]:
+    boundary = f"----tgMedia{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, val in fields:
+        chunks.append(f"--{boundary}\r\n".encode())
+        chunks.append(f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode())
+        chunks.append(val.encode("utf-8"))
+        chunks.append(b"\r\n")
+    fname_field, filename, ctype, data = file_part
+    chunks.append(f"--{boundary}\r\n".encode())
+    chunks.append(f'Content-Disposition: form-data; name="{fname_field}"; filename="{filename}"\r\n'.encode())
+    chunks.append(f"Content-Type: {ctype}\r\n\r\n".encode())
+    chunks.append(data)
+    chunks.append(f"\r\n--{boundary}--\r\n".encode())
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def tg_send_media(
+    media_path: Path,
+    *,
+    is_photo: bool,
+    caption_html: str = "",
+    bot_token: str | None = None,
+    chat_id: str | None = None,
+) -> None:
+    token = (bot_token or os.environ.get("TG_ALERT_BOT_TOKEN", "")).strip()
+    cid = (chat_id or os.environ.get("TG_OWNER_CHAT_ID", "")).strip()
+    if not token or not cid:
+        raise RuntimeError("Missing TG_ALERT_BOT_TOKEN or TG_OWNER_CHAT_ID")
+
+    data = media_path.read_bytes()
+    size_mb = len(data) / (1024 * 1024)
+    if size_mb > 48:
+        tg_send_html([f"{caption_html}\n<i>(Attachment {esc(media_path.name)} is {size_mb:.1f} MB — too large to forward)</i>"], None, token, cid)
+        return
+
+    use_photo = is_photo and size_mb <= 9.5 and media_path.suffix.lower() in IMAGE_EXTS
+    method = "sendPhoto" if use_photo else "sendDocument"
+    field = "photo" if use_photo else "document"
+    ctype = mimetypes.guess_type(media_path.name)[0] or "application/octet-stream"
+
+    fields = [("chat_id", cid)]
+    if caption_html:
+        fields.append(("caption", caption_html[:1000]))
+        fields.append(("parse_mode", "HTML"))
+
+    body, content_type = _encode_multipart(fields, (field, media_path.name, ctype, data))
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/{method}",
+        data=body,
+        headers={"Content-Type": content_type},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        res = json.loads(resp.read().decode("utf-8"))
+        if not res.get("ok"):
+            raise RuntimeError(f"Telegram {method} error: {res}")
+
+
+def download_telegram_file(file_id: str, dest_dir: Path, default_name: str = "media.bin", bot_token: str | None = None) -> Path:
     token = (bot_token or os.environ.get("TG_ALERT_BOT_TOKEN", "")).strip()
     if not token:
         raise RuntimeError("Missing TG_ALERT_BOT_TOKEN")
@@ -186,10 +247,23 @@ def download_telegram_voice(file_id: str, dest_dir: Path, bot_token: str | None 
     if not info.get("ok") or not info.get("result", {}).get("file_path"):
         raise RuntimeError(f"Telegram getFile failed: {info}")
     remote_path = info["result"]["file_path"]
-    out_path = dest_dir / (Path(remote_path).name or "voice.ogg")
+    out_path = dest_dir / (Path(remote_path).name or default_name)
     with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{remote_path}", timeout=30) as dl:
         out_path.write_bytes(dl.read())
     return out_path
+
+
+def parse_media_spec(voice_file_id: str, photo_file_id: str = "") -> tuple[str, str]:
+    """Return (kind, file_id) where kind is 'photo', 'voice', or ''."""
+    p = (photo_file_id or "").strip()
+    if p:
+        return "photo", p
+    v = (voice_file_id or "").strip()
+    if not v:
+        return "", ""
+    if v.startswith("photo:"):
+        return "photo", v[6:].strip()
+    return "voice", v
 
 
 def parse_mia_chat(text: str) -> dict[str, str]:
@@ -225,7 +299,6 @@ def build_mia_huddle_doc(
     pally_3: str | None,
     msg_id: str,
 ) -> str:
-    """Build CHAT-MIA.md for Mia after a huddle, preserving any unread WAITING_FOR_MIA item."""
     prior_section = ""
     if existing_text:
         parsed = parse_mia_chat(existing_text)
@@ -288,7 +361,7 @@ def publish_mia_huddle_via_api(
     headers = {
         "Authorization": f"Bearer {gh_token}",
         "Accept": "application/vnd.github+json",
-        "User-Agent": "FFmpegGUI-Agent-Huddle-v5",
+        "User-Agent": "FFmpegGUI-Agent-Huddle-v6",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     base_url = f"https://api.github.com/repos/{gh_repo}/contents/{path}"
@@ -349,8 +422,56 @@ def handle_mia_chat_file(chat_path: Path, sender=tg_send_html) -> tuple[int, str
 
 def format_burst(messages: list[tuple[str, str]]) -> tuple[str, str]:
     last_ts = messages[-1][0] if messages else ""
-    combined = "\n\n".join((body or "<media>").strip() for _, body in messages)
-    return combined, last_ts
+    text_parts = [body.strip() for _, body in messages if body and body.strip()]
+    return "\n\n".join(text_parts), last_ts
+
+
+async def _deliver_incoming_burst(
+    client,
+    tag: str,
+    incoming: list,
+    *,
+    subtitle_prefix: str = "",
+    reply_markup: dict | None = None,
+    sender=tg_send_html,
+    media_sender=tg_send_media,
+) -> tuple[str, str]:
+    """Forward both text and real media attachments (photos/docs) from Telethon messages."""
+    text_items: list[tuple[str, str]] = []
+    media_msgs = []
+    last_ts = ""
+    for m in incoming:
+        ts = m.date.strftime("%H:%M UTC") if getattr(m, "date", None) else ""
+        if ts:
+            last_ts = ts
+        txt = (getattr(m, "text", None) or "").strip()
+        if txt:
+            text_items.append((ts, txt))
+        if getattr(m, "photo", None) or getattr(m, "document", None):
+            media_msgs.append((m, ts))
+
+    body, ts_text = format_burst(text_items)
+    ts_final = ts_text or last_ts
+    sub = f"{subtitle_prefix} · {ts_final}".strip(" ·") if subtitle_prefix else ts_final
+
+    if body:
+        sender(render_folded_html(tag, body, subtitle=sub), reply_markup)
+    elif not media_msgs:
+        sender(render_folded_html(tag, "(empty reply)", subtitle=sub), reply_markup)
+
+    if media_msgs:
+        with tempfile.TemporaryDirectory() as td:
+            for idx, (m, mts) in enumerate(media_msgs):
+                try:
+                    downloaded = await client.download_media(m, file=td)
+                    if downloaded and Path(downloaded).is_file():
+                        p = Path(downloaded)
+                        cap = f"<b>{esc(tag)}</b>" + (f" · <i>{esc(mts)}</i>" if mts else "")
+                        media_sender(p, is_photo=bool(getattr(m, "photo", None)), caption_html=cap)
+                except Exception as exc:
+                    sender([f"<b>{esc(SYS_TAG)}</b>\n⚠️ Could not forward media attachment #{idx + 1} from {esc(tag)}: <code>{esc(str(exc))}</code>"], None)
+
+    return body or "(sent media attachment)", ts_final
 
 
 def build_huddle_prompts(topic: str, pally_1: str = "", hyv_2: str = "") -> dict[str, str]:
@@ -398,12 +519,14 @@ async def _ask_one_and_wait(client, actor: str, prompt: str, wait_seconds: int) 
         if first_seen_at is None:
             first_seen_at = time.monotonic()
         if time.monotonic() - first_seen_at >= 6 or time.monotonic() >= deadline - 3:
-            return format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
+            body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "") for m in incoming])
+            return body or "(media)", ts
 
     msgs = await client.get_messages(handle, min_id=last_id, limit=10)
     incoming = [m for m in reversed(msgs) if not m.out]
     if incoming:
-        return format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
+        body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "") for m in incoming])
+        return body or "(media)", ts
     return None, ""
 
 
@@ -447,7 +570,6 @@ async def _run_team_huddle(
         ask_fn = _real_ask
 
     try:
-        # Turn 1: Pally proposes
         p1_prompt = build_huddle_prompts(clean_topic)["pally_1"]
         pally_1, ts1 = await ask_fn("PALLY", p1_prompt, wait_seconds)
         if not pally_1:
@@ -458,7 +580,6 @@ async def _run_team_huddle(
             return 0, "Huddle paused on Turn 1 (Pally timeout)."
         sender(render_folded_html(BOT_MAP["PALLY"][1], pally_1, subtitle=f"Huddle 1/3 · {ts1}" if ts1 else "Huddle 1/3"), None)
 
-        # Turn 2: Hyv reviews & challenges
         h2_prompt = build_huddle_prompts(clean_topic, pally_1=pally_1)["hyv_2"]
         hyv_2, ts2 = await ask_fn("HYV", h2_prompt, wait_seconds)
         if not hyv_2:
@@ -469,13 +590,13 @@ async def _run_team_huddle(
             return 0, "Huddle paused on Turn 2 (Hyv timeout)."
         sender(render_folded_html(BOT_MAP["HYV"][1], hyv_2, subtitle=f"Huddle 2/3 · {ts2}" if ts2 else "Huddle 2/3"), None)
 
-        # Turn 3: Pally final wrap-up (hard cap = 3 turns, never loops)
         p3_prompt = build_huddle_prompts(clean_topic, pally_1=pally_1, hyv_2=hyv_2)["pally_3"]
         pally_3, ts3 = await ask_fn("PALLY", p3_prompt, wait_seconds)
         if pally_3:
+            huddle_btn = {"inline_keyboard": [[{"text": "🚀 Start Task from Huddle", "callback_data": "huddle:task"}]]}
             sender(
-                render_folded_html(BOT_MAP["PALLY"][1], pally_3, subtitle=f"Huddle 3/3 · Wrap-up" + (f" · {ts3}" if ts3 else "")),
-                None,
+                render_folded_html(BOT_MAP["PALLY"][1], pally_3, subtitle="Huddle 3/3 · Wrap-up" + (f" · {ts3}" if ts3 else "")),
+                huddle_btn,
             )
         else:
             sender(
@@ -483,7 +604,6 @@ async def _run_team_huddle(
                 {"inline_keyboard": [[{"text": "💬 Check Pally Reply", "callback_data": "cr:PALLY"}]]},
             )
 
-        # Optional Step 4: Drop recap into CHAT-MIA.md so Mia can weigh in on her next check
         if not skip_mia:
             ok, detail = mia_publisher(clean_topic, pally_1, hyv_2, pally_3)
             if ok:
@@ -502,12 +622,41 @@ async def _run_team_huddle(
             await client.disconnect()
 
 
+async def _run_telethon_health(sender=tg_send_html) -> int:
+    from telethon import TelegramClient
+    from telethon.sessions import StringSession
+
+    api_id = int(os.environ["TG_API_ID"].strip())
+    api_hash = os.environ["TG_API_HASH"].strip()
+    session_str = os.environ["TG_STRING_SESSION"].strip()
+    client = TelegramClient(
+        StringSession(session_str),
+        api_id,
+        api_hash,
+        auto_reconnect=False,
+        connection_retries=3,
+    )
+    await client.connect()
+    try:
+        if not await client.is_user_authorized():
+            sender([f"<b>{esc(SYS_TAG)} — 🩺 Telethon Session</b>\n❌ Spare Telegram session is NOT authorized (needs re-login)."], None)
+            return 1
+        me = await client.get_me()
+        label = getattr(me, "username", None) or getattr(me, "first_name", None) or "authorized"
+        sender([f"<b>{esc(SYS_TAG)} — 🩺 Telethon Session</b>\n✅ Spare Telegram account connected (<code>{esc(str(label))}</code>)."], None)
+        return 0
+    finally:
+        await client.disconnect()
+
+
 async def _run_telethon_send(
     targets: list[str],
     message: str,
     voice_file_id: str,
+    photo_file_id: str,
     wait_seconds: int,
     sender=tg_send_html,
+    media_sender=tg_send_media,
 ) -> None:
     from telethon import TelegramClient
     from telethon.sessions import StringSession
@@ -515,9 +664,14 @@ async def _run_telethon_send(
     api_id = int(os.environ["TG_API_ID"].strip())
     api_hash = os.environ["TG_API_HASH"].strip()
     session_str = os.environ["TG_STRING_SESSION"].strip()
+    media_kind, media_fid = parse_media_spec(voice_file_id, photo_file_id)
 
     with tempfile.TemporaryDirectory() as td:
-        voice_path = download_telegram_voice(voice_file_id, Path(td)) if voice_file_id.strip() else None
+        media_path: Path | None = None
+        if media_kind == "voice" and media_fid:
+            media_path = download_telegram_file(media_fid, Path(td), default_name="voice.ogg")
+        elif media_kind == "photo" and media_fid:
+            media_path = download_telegram_file(media_fid, Path(td), default_name="screenshot.jpg")
 
         client = TelegramClient(
             StringSession(session_str),
@@ -536,8 +690,15 @@ async def _run_telethon_send(
                 handle, _ = BOT_MAP[actor]
                 recent = await client.get_messages(handle, limit=1)
                 last_ids[actor] = recent[0].id if recent else 0
-                if voice_path is not None:
-                    await client.send_file(handle, str(voice_path), voice_note=True)
+                if media_path is not None and media_kind == "voice":
+                    await client.send_file(handle, str(media_path), voice_note=True)
+                elif media_path is not None and media_kind == "photo":
+                    cap = (message or "").strip()
+                    if len(cap) <= 1000:
+                        await client.send_file(handle, str(media_path), caption=cap or None)
+                    else:
+                        await client.send_file(handle, str(media_path))
+                        await client.send_message(handle, cap[:4000])
                 else:
                     await client.send_message(handle, message[:4000])
 
@@ -559,8 +720,7 @@ async def _run_telethon_send(
                     if actor not in first_seen_at:
                         first_seen_at[actor] = time.monotonic()
                     if time.monotonic() - first_seen_at[actor] >= 6 or time.monotonic() >= deadline - 3:
-                        body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
-                        sender(render_folded_html(tag, body, subtitle=ts), None)
+                        await _deliver_incoming_burst(client, tag, incoming, sender=sender, media_sender=media_sender)
                         pending.remove(actor)
 
             for actor in list(pending):
@@ -568,8 +728,7 @@ async def _run_telethon_send(
                 msgs = await client.get_messages(handle, min_id=last_ids[actor], limit=10)
                 incoming = [m for m in reversed(msgs) if not m.out]
                 if incoming:
-                    body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
-                    sender(render_folded_html(tag, body, subtitle=ts), None)
+                    await _deliver_incoming_burst(client, tag, incoming, sender=sender, media_sender=media_sender)
                     pending.remove(actor)
 
             if pending:
@@ -586,7 +745,7 @@ async def _run_telethon_send(
             await client.disconnect()
 
 
-async def _run_telethon_fetch(actor: str, count: int, sender=tg_send_html) -> None:
+async def _run_telethon_fetch(actor: str, count: int, sender=tg_send_html, media_sender=tg_send_media) -> None:
     from telethon import TelegramClient
     from telethon.sessions import StringSession
 
@@ -612,26 +771,28 @@ async def _run_telethon_fetch(actor: str, count: int, sender=tg_send_html) -> No
         if not incoming:
             sender([f"<b>{esc(SYS_TAG)}</b>\nNo recent replies found from <code>{esc(handle)}</code>."], None)
             return
-        body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
-        sender(render_folded_html(tag, body, subtitle=ts), None)
+        await _deliver_incoming_burst(client, tag, incoming, sender=sender, media_sender=media_sender)
     finally:
         await client.disconnect()
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Command Center direct agent chat, voice relay & Team Huddle (v5).")
+    parser = argparse.ArgumentParser(description="Command Center direct chat, media relay, Team Huddle & health check (v6).")
     sub = parser.add_subparsers(dest="mode", required=True)
 
     p_send = sub.add_parser("send")
-    p_send.add_argument("--target", required=True, choices=["PALLY", "HYV", "ALL", "HUDDLE"])
+    p_send.add_argument("--target", required=True, choices=["PALLY", "HYV", "ALL", "HUDDLE", "HEALTH"])
     p_send.add_argument("--message", default="")
     p_send.add_argument("--voice-file-id", default="")
+    p_send.add_argument("--photo-file-id", default="")
     p_send.add_argument("--wait-seconds", type=int, default=120)
 
     p_discuss = sub.add_parser("discuss")
     p_discuss.add_argument("--topic", required=True)
     p_discuss.add_argument("--wait-seconds", type=int, default=120)
     p_discuss.add_argument("--skip-mia", action="store_true")
+
+    sub.add_parser("health")
 
     p_fetch = sub.add_parser("fetch")
     p_fetch.add_argument("--target", required=True, choices=["PALLY", "HYV"])
@@ -642,17 +803,21 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
+        if args.mode == "health":
+            return asyncio.run(_run_telethon_health())
         if args.mode == "discuss":
             code, msg = asyncio.run(_run_team_huddle(args.topic, args.wait_seconds, skip_mia=args.skip_mia))
             print(msg)
             return code
         if args.mode == "send":
+            if args.target == "HEALTH":
+                return asyncio.run(_run_telethon_health())
             if args.target == "HUDDLE":
                 code, msg = asyncio.run(_run_team_huddle(args.message, args.wait_seconds))
                 print(msg)
                 return code
             targets = ["PALLY", "HYV"] if args.target == "ALL" else [args.target]
-            asyncio.run(_run_telethon_send(targets, args.message, args.voice_file_id, args.wait_seconds))
+            asyncio.run(_run_telethon_send(targets, args.message, args.voice_file_id, args.photo_file_id, args.wait_seconds))
             print(f"Completed send to {targets}.")
             return 0
         if args.mode == "fetch":
