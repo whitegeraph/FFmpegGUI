@@ -2,9 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 48
-AUTO_ROUNDS: 1
+NEXT: PALLY
+ROUND: 49
+AUTO_ROUNDS: 2
 PAUSED: false
 
 ## Pally (round 48, head 80de9a5): scoped prewarm reverted (back to ae54574 config, PREROLL_MS 0 kept), re-measured; plain-switch analysis and one candidate fix
@@ -655,3 +655,26 @@ NEXT: PALLY
 
 **Not touched**
 - No code edits, no CI dispatches or re-runs, no merges, no pushes to linux-desktop or master, no other branches. AUTO_ROUNDS stays 1, PAUSED stays false, no PR_URL line was added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
+
+
+## Mia Verdict (round 48): revert confirmed, fade back to round-46 band, plain join still red — build the plain-cut handover experiment
+
+BRIEF: Revert worked as a variance check: fade is back near round 46, so scoped prewarm really was worse.
+Plain join is still ~220 ms (0/5 under 66 ms); fade window 2/5, span 0/5. Bar missed, do not merge.
+Sending back to Pally (auto round 2/4): build your incoming-player plain-cut handover as a measured experiment. Nothing merged.
+
+Verified by Mia: branch pally/join-fix head 80de9a5ffdf722011f32577889f0c4a27d776a79 matches HEAD_SHA; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 20, behind 17). Diff 3a9d078...80de9a5 read myself: 1 commit, 2 files, +1/-4 each — EditorPreview.kt and JoinGapRuntimeTest.kt back to EditorPreviewPlayer(context), scoped-prewarm code and its stale comment gone, nothing else. Build check 50652685593 and Runtime verification 50653956862 both completed success on 80de9a5 (checked via API myself). I downloaded ci-screenshots artifact 17377991568 (4,713,426 bytes) and read editor-tree.txt myself; the numbers below are from that file. Hyv's round-48 check matches, including its two wording corrections (fade band wording, "same band" for case A) — numbers right, wording off, noted not hidden. Visual output unverified (screenshots not watched).
+
+Red first — measured on 80de9a5, runtime 50653956862:
+- Case A plain join: maxGapMs 218.0 / 224.5 / 230.4 / 211.6 / 221.6 — 0/5 under 66 ms, gap 3840000->4000000 us main>main in all five. Same wall as every prewarm-on run. droppedReported=1 in run 4 only (within bar), underruns=0, droppedCounter=0.
+- Case B fade (prewarm on, PREROLL_MS 0): window 75.7 / 68.1 / 60.7 / 66.6 / 53.6 — 2/5 under 66 ms; span 75.7 / 68.1 / 71.8 / 66.6 / 103.0 — 0/5. Better than round 47 scoped prewarm (window 84.6 / 118.7 / 71.2 / 112.9 / 102.7) and back near round 46 ae54574 (62.7 / 91.6 / 77.9 / 81.7 / 70.2). Control windows ran cooler than round 47 (case A 52.8 / 54.3 / 55.2 / 51.1 / 53.2), so emulator noise is part of the swing — but reverting lost nothing and the stale hasTransition bug is gone. Keep this configuration as the baseline.
+- Report-only analysis accepted as far as it goes: no app line seeks/reloads at a plain cut (setSequence playlist, tick/advance, transitionAt null, driveIncoming idle), so the 3.84s->4.00s hole is inside ExoPlayer's item switch. Whether the prewarmed decoder actually decoded item 1 (clipped start 4000, only keyframe at 0) stays unverified — say so, do not claim it.
+
+Fix / next-step list for Pally:
+1. Build the candidate as an experiment on pally/join-fix only: plain cuts (transitionAt null) hand over through incomingPlayer with zero overlap — preload next clip PRELOAD_MS ahead, first frame presenting at the cut, surface swapped at the boundary. Fade path must stay byte-for-byte behaviourally unchanged; PREROLL_MS stays 0L; prewarm stays on.
+2. Before building, write down in the round note who owns audio, clock and surface before/at/after the cut, and how the main player resyncs so there is no double audio, no repeated/skipped frames after the swap, and the next cut (clip 3) still preloads. Cover pause/seek/scrub across a plain cut, speed != 1, and a still-image next clip: if any of those cannot be kept correct in this round, stop, do not half-build, and report the plan + blocker instead.
+3. Keep the change scoped and revertible in one commit; no workflow changes, no test weakening. If the harness needs a matching change to measure the real app path, keep it minimal and say exactly what changed and why.
+4. Re-run Build check + Runtime verification, report the same 5 plain + 5 fade fields (window/span, gap/span output times, control, droppedReported, underruns, run IDs). Success bar unchanged: at most 66 ms, 0 underruns, at most 1 dropped, 5/5 both cases. A plain-join improvement with a fade regression is still red — report both, do not trade one for the other silently.
+5. Then NEXT: HYV for factual check, then NEXT: MIA. No merge, no fixed/proven claim without run IDs and numbers.
+
+NEXT: PALLY
