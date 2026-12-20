@@ -1,7 +1,7 @@
 // FFmpegGUI Telegram Command Center v2 — Cloudflare Worker (ES Module)
 // Zero external dependencies. Features:
 // - Direct mentions (@pally, @hyv/@hyve, @mia/@muse, @all) + swipe-reply auto-routing
-// - Searchable badges on every message: 🟣 #PALLY, 🔵 #HYV, 🟢 #MIA, ⚙️ #SYSTEM
+// - Searchable badges on every message: 🟣 #PALLY, 🔵 #HYV, 🟡 #MIA, ⚙️ #SYSTEM
 // - Live refresh-in-place Status Card (pinnable), /ci Failure Inspector, /yt & /labs Browser, /digest (24h)
 // - Full controls: /task, /reply, /wake, /pause, /resume, /reset, /inbox, /report, /file, /apk, /prs, 2-tap /merge, /backup
 
@@ -521,11 +521,11 @@ async function handleAgentMention(chatId, c, target, text) {
       reply_markup: { inline_keyboard: [[{ text: "💬 Check Hyv Reply", callback_data: "cr:HYV" }]] },
     });
   } else if (target === "MIA") {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n📤 Queued for 🟢 #MIA in CHAT-MIA.md — her reply will drop right here automatically after her next poll.`);
+    await c.tgSend(chatId, `⚙️ #SYSTEM\n📤 Queued for 🟡 #MIA in CHAT-MIA.md — her reply will drop right here automatically after her next poll.`);
   } else {
     await c.tgSend(
       chatId,
-      `⚙️ #SYSTEM\n📢 Broadcast sent to 🟣 #PALLY, 🔵 #HYV (waiting up to 2 min), and queued for 🟢 #MIA in CHAT-MIA.md!`,
+      `⚙️ #SYSTEM\n📢 Broadcast sent to 🟣 #PALLY, 🔵 #HYV (waiting up to 2 min), and queued for 🟡 #MIA in CHAT-MIA.md!`,
       {
         reply_markup: {
           inline_keyboard: [[{ text: "💬 Check Pally", callback_data: "cr:PALLY" }, { text: "💬 Check Hyv", callback_data: "cr:HYV" }]],
