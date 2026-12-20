@@ -133,6 +133,8 @@ class JoinGapRuntimeTest {
         val mainPlaybackState: Int,
         val incomingPlaybackState: Int,
         val mainPosition: Long,
+        val mainBufferedMs: Long,
+        val mainBufferedPositionMs: Long,
     )
 
     /** One audio underrun, as AnalyticsListener reports it. */
@@ -149,6 +151,12 @@ class JoinGapRuntimeTest {
 
     /** One video decoder initialisation reported by AnalyticsListener on the main player. */
     private class DecoderInit(val wallNs: Long, val decoderName: String, val durationMs: Long)
+
+    /** One timestamped mark for the round-50 switch report (a player callback, a surface call). */
+    private class Mark(val wallNs: Long, val label: String)
+
+    /** One row of the round-50 switch report: when it happened and what it was. */
+    private class Stage(val wallNs: Long, val label: String)
 
     /** The widest gap a window saw, and the two frames it fell between (null when the window had none). */
     private class Gap(val ms: Double, val from: FrameRecord?, val to: FrameRecord?)
@@ -312,6 +320,7 @@ class JoinGapRuntimeTest {
         val decoderInits = ConcurrentLinkedQueue<DecoderInit>()
         val incomingError = AtomicReference<String?>()
         val preRollDecision = AtomicReference<EditorPreviewPlayer.PreRollDecision?>(null)
+        val marks = ConcurrentLinkedQueue<Mark>()
         val incomingState = AtomicInteger(Player.STATE_IDLE)
         val incomingPlayWhenReadyFirstNs = AtomicReference<Long?>()
         val windowFrom = plan.joinMs - LEAD_MS
@@ -342,7 +351,9 @@ class JoinGapRuntimeTest {
                 //     preview.videoPlayer.setVideoSurface(attached)
                 val preview = EditorPreviewPlayer(context)
                 preview.videoPlayer.setVideoSurface(surface)
+                marks.add(Mark(System.nanoTime(), "surface.mainSet"))
                 incomingSurface?.let { preview.incomingPlayer.setVideoSurface(it) }
+                if (incomingSurface != null) marks.add(Mark(System.nanoTime(), "surface.incomingSet"))
 
                 // The frame hooks: the same shape as ExportSmokeTest.kt:175-177, keeping
                 // presentationTimeUs and the arrival time, and on the incoming player too.
@@ -362,10 +373,12 @@ class JoinGapRuntimeTest {
                         bufferSizeMs: Long,
                         elapsedSinceLastFeedMs: Long,
                     ) {
+                        marks.add(Mark(System.nanoTime(), "main.audioUnderrun"))
                         feedGaps.add(FeedGap(System.nanoTime(), elapsedSinceLastFeedMs))
                     }
 
                     override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, dropped: Int, elapsedMs: Long) {
+                        marks.add(Mark(System.nanoTime(), "main.dropped(n=$dropped)"))
                         droppedEvents.add(DroppedEvent(System.nanoTime(), dropped, elapsedMs))
                     }
 
@@ -375,7 +388,20 @@ class JoinGapRuntimeTest {
                         initializedTimestampMs: Long,
                         initializationDurationMs: Long,
                     ) {
+                        marks.add(Mark(System.nanoTime(), "main.decoderInit(durMs=$initializationDurationMs)"))
                         decoderInits.add(DecoderInit(System.nanoTime(), decoderName, initializationDurationMs))
+                    }
+
+                    override fun onVideoDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
+                        marks.add(Mark(System.nanoTime(), "main.decoderReleased"))
+                    }
+
+                    override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                        marks.add(Mark(System.nanoTime(), "main.firstFrameRendered"))
+                    }
+
+                    override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+                        marks.add(Mark(System.nanoTime(), "main.audioPlaybackStarted"))
                     }
                 })
                 preview.incomingPlayer.addAnalyticsListener(object : AnalyticsListener {
@@ -385,7 +411,16 @@ class JoinGapRuntimeTest {
                         bufferSizeMs: Long,
                         elapsedSinceLastFeedMs: Long,
                     ) {
+                        marks.add(Mark(System.nanoTime(), "incoming.audioUnderrun"))
                         incomingFeedGaps.add(FeedGap(System.nanoTime(), elapsedSinceLastFeedMs))
+                    }
+
+                    override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                        marks.add(Mark(System.nanoTime(), "incoming.firstFrameRendered"))
+                    }
+
+                    override fun onVideoDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
+                        marks.add(Mark(System.nanoTime(), "incoming.decoderReleased"))
                     }
                 })
 
@@ -401,7 +436,16 @@ class JoinGapRuntimeTest {
                     }
 
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        marks.add(Mark(System.nanoTime(), "main.itemTransition(idx=${preview.videoPlayer.currentMediaItemIndex},reason=" + discontinuityReasonName(reason) + ")"))
                         events.add(ItemEvent(System.nanoTime(), preview.videoPlayer.currentMediaItemIndex, reason, false))
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        marks.add(Mark(System.nanoTime(), "main.state(" + stateName(playbackState) + ")"))
+                    }
+
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        marks.add(Mark(System.nanoTime(), "main.playWhenReady($playWhenReady)"))
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
@@ -429,6 +473,18 @@ class JoinGapRuntimeTest {
                     override fun onEvents(player: Player, playerEvents: Player.Events) {
                         incomingState.set(player.playbackState)
                     }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        marks.add(Mark(System.nanoTime(), "incoming.state(" + stateName(playbackState) + ")"))
+                    }
+
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        marks.add(Mark(System.nanoTime(), "incoming.playWhenReady($playWhenReady)"))
+                    }
+
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        marks.add(Mark(System.nanoTime(), "incoming.itemTransition(idx=${preview.incomingPlayer.currentMediaItemIndex})"))
+                    }
                 })
 
                 // EditorPreviewPlayer.kt:1328-1330 is the only place this hook fires, so every
@@ -452,11 +508,13 @@ class JoinGapRuntimeTest {
                     }
                     try {
                         preview.videoPlayer.clearVideoSurface()
+                        marks.add(Mark(System.nanoTime(), "surface.mainCleared"))
                     } catch (ignored: Throwable) {
                         // The player may already be gone; the numbers are what matter.
                     }
                     try {
                         preview.incomingPlayer.clearVideoSurface()
+                        marks.add(Mark(System.nanoTime(), "surface.incomingCleared"))
                     } catch (ignored: Throwable) {
                         // As above.
                     }
@@ -507,6 +565,8 @@ class JoinGapRuntimeTest {
                                     mainPlaybackState = preview.videoPlayer.playbackState,
                                     incomingPlaybackState = preview.incomingPlayer.playbackState,
                                     mainPosition = preview.videoPlayer.currentPosition,
+                                    mainBufferedMs = preview.videoPlayer.totalBufferedDuration,
+                                    mainBufferedPositionMs = preview.videoPlayer.bufferedPosition,
                                     transition = snapshot.transition,
                                     segment = snapshot.segment,
                                     incomingLoaded = snapshot.incomingLoaded,
@@ -926,6 +986,95 @@ class JoinGapRuntimeTest {
                 " controlGapToOutputMs=${outputOf(controlWidest.to)}" +
                 " controlFrames=${frameList.count { insideWindow(it, controlFrom, controlTo) }}",
         )
+
+        // Report-only (round 50): the switch timeline stage by stage. Everything the players reported
+        // (marks), every presented frame and every item/discontinuity event in a 250 ms window either
+        // side of the cut, in wall ms relative to the cut (the wall time at which the output clock
+        // reaches plan.joinMs, interpolated from the ticks) with the duration since the stage before.
+        fun wallAtOutputMs(targetOutputMs: Long): Long? {
+            if (tickList.size < 2) return null
+            for (index in 1 until tickList.size) {
+                val before = tickList[index - 1]
+                val after = tickList[index]
+                if (before.outputMs <= targetOutputMs && after.outputMs >= targetOutputMs) {
+                    if (after.outputMs == before.outputMs) return after.wallNs
+                    val share = (targetOutputMs - before.outputMs).toDouble() /
+                        (after.outputMs - before.outputMs).toDouble()
+                    return before.wallNs + Math.round((after.wallNs - before.wallNs) * share)
+                }
+            }
+            return null
+        }
+        val cutWallNs = wallAtOutputMs(plan.joinMs) ?: tickList.getOrNull(tickList.size / 2)?.wallNs ?: 0L
+        fun relMs(wallNs: Long): String = signedOneDecimal((wallNs - cutWallNs) / 1_000_000.0)
+        val reportFromNs = cutWallNs - 250_000_000L
+        val reportToNs = cutWallNs + 250_000_000L
+        val stages = ArrayList<Stage>()
+        marks.toList().forEach { m ->
+            if (m.wallNs in reportFromNs..reportToNs) stages.add(Stage(m.wallNs, m.label))
+        }
+        frameList.filter { it.wallNs in reportFromNs..reportToNs }.forEach { f ->
+            stages.add(Stage(f.wallNs, (if (f.incoming) "frame.in" else "frame.main") + "(pts=" + f.presentationUs + ")"))
+        }
+        eventList.forEach { e ->
+            if (e.wallNs in reportFromNs..reportToNs) {
+                stages.add(
+                    Stage(
+                        e.wallNs,
+                        (if (e.discontinuity) "main.discontinuity" else "main.itemEvent") +
+                            "(idx=" + e.index + ",reason=" + discontinuityReasonName(e.reason) + ")",
+                    ),
+                )
+            }
+        }
+        stages.sortBy { it.wallNs }
+        Log.i(TAG, "JOIN-GAP-RPT case=$case run=$run/$RUNS stage=header cutOutputMs=${plan.joinMs} columns=wallRelCutMs,durSincePrevMs,stage")
+        var prevStageNs = Long.MIN_VALUE
+        for (stage in stages) {
+            val durText = if (prevStageNs == Long.MIN_VALUE) "--" else oneDecimal((stage.wallNs - prevStageNs) / 1_000_000.0)
+            Log.i(
+                TAG,
+                "JOIN-GAP-RPT case=$case run=$run/$RUNS wallRelCutMs=${relMs(stage.wallNs)} durMs=$durText stage=${stage.label}",
+            )
+            prevStageNs = stage.wallNs
+        }
+        // The clock through the switch: wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs per tick.
+        val clockTrace = tickList.filter { it.wallNs in reportFromNs..reportToNs }.joinToString("|") { t ->
+            relMs(t.wallNs) + ":" + t.outputMs + ":" + t.mainPosition + ":" +
+                stateName(t.mainPlaybackState) + ":" + t.mainBufferedMs
+        }
+        Log.i(TAG, "JOIN-GAP-CLK case=$case run=$run/$RUNS format=wallRelCutMs:outputMs:mainPositionMs:mainState:mainBufferedMs trace=$clockTrace")
+        // What the widest gap spent its time on: the stages between its two frames, and the longest
+        // stretch that holds no stage at all (the time still to be accounted for).
+        val gapFromNs = widest.from?.wallNs
+        val gapToNs = widest.to?.wallNs
+        if (gapFromNs != null && gapToNs != null) {
+            val inside = stages.filter { it.wallNs in gapFromNs..gapToNs }
+            var darkMs = 0.0
+            var darkBetween = "none"
+            var previousNs = gapFromNs
+            var previousLabel = "gap.from"
+            for (stage in inside) {
+                val span = (stage.wallNs - previousNs) / 1_000_000.0
+                if (span > darkMs) {
+                    darkMs = span
+                    darkBetween = previousLabel + "->" + stage.label
+                }
+                previousNs = stage.wallNs
+                previousLabel = stage.label
+            }
+            val tail = (gapToNs - previousNs) / 1_000_000.0
+            if (tail > darkMs) {
+                darkMs = tail
+                darkBetween = previousLabel + "->gap.to"
+            }
+            Log.i(
+                TAG,
+                "JOIN-GAP-RPT-GAP case=$case run=$run/$RUNS gapMs=${oneDecimal(widest.ms)}" +
+                    " fromRelMs=${relMs(gapFromNs)} toRelMs=${relMs(gapToNs)} stagesBetween=${inside.size}" +
+                    " darkMs=${oneDecimal(darkMs)} darkBetween=$darkBetween",
+            )
+        }
 
         // The only failures here are the measurement breaking, never the numbers themselves.
         assertTrue("case $case run $run threw while measuring: ${failure.get()}", failure.get() == null)
