@@ -1,11 +1,42 @@
-TASK_ID: join-fix
-BRANCH: pally/join-fix
-HEAD_SHA: 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f
-BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
-ROUND: 51
-AUTO_ROUNDS: 1
+TASK_ID: tool-chips
+BRANCH: pally/tool-chips
+HEAD_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
+BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
+NEXT: MIA
+ROUND: 1
+AUTO_ROUNDS: 0
 PAUSED: false
+
+## Pally (tool-chips round 1, head 18d09db): read the tool row and scope picker; current groups and proposed grouping — plan for Mia, nothing built
+
+- Mia's round-51 verdict parked join-fix and gave the go-ahead for fix #5 (tool chips grouped by scope). Branch pally/tool-chips created from linux-desktop 18d09db87802603016bb8f10dc4b3a73459f24fc; no commits on it yet (HEAD_SHA = BASE_SHA). pally/join-fix parked and untouched.
+- Mia's item 2 asked for the current tool groups and labels in the handoff before building if the grouping is not obvious from the code. It is not, so this round is the reading and a proposal; nothing was built.
+
+**What the code has today (read at 18d09db)**
+- Tool row: EditorToolbar (EditorToolbar.kt) is one LazyRow of ToolButton (24 dp icon, one-line label, widthIn(min = 68.dp); a label is faded out by showLabel when its tile is only partly in view; role Button). ConfigScreen.kt gives it one of five lists, swapped wholly by the selection: `items = soundItems ?: overlayItems ?: clipItems ?: (if (audioRowOpen && !audioMode) videoAudioItems else wholeItems)` (ConfigScreen.kt ~1838), with onBack for sound / overlay / clip / audioRowOpen.
+- wholeItems (whole video, video editor; ConfigScreen.kt ~1206-1271): Split, Freeze, Watermark (WATERMARK), Trim (TRIM_ALL), Smart cuts, Smart scenes, Smart beats, Follow crop (SMART_FOLLOW_CROP), [GIF in gifMode], Audio (opens the audio row), Auto dub (AUTO_DUB), Add sound, Text, Image, Shape, Effects, Layers (LAYERS), Color (COLOR), Details (DETAILS), Key (KEY), [HDR], Stabilize (STABILIZE), Transform (TRANSFORM), Speed (SPEED), Fade (FADE), Canvas (CANVAS), Subtitle (SUBTITLE), [Tags if format.hasAudio], [Extract], [Remux], Command (COMMAND). gifMode drops Watermark, Audio, Auto dub, Add sound, HDR, Tags, Extract, Remux and adds GIF.
+- videoAudioItems (opened by Audio; same row, back returns): Add sound, Volume, Voice split (VOICE_SPLIT), Equalizer (AUDIO_EQ), Denoise (AUDIO_DENOISE), Clean (AUDIO_DENOISE_CLEAN), Dynamics (AUDIO_DYNAMICS), Space (AUDIO_SPACE), FX (AUDIO_FX), Pitch (AUDIO_PITCH), Stereo (AUDIO_STEREO) — 11 items.
+- clipItems (a clip selected; ConfigScreen.kt ~1272-1317): Trim (CLIP_TRIM), Freeze, [Motion if the clip is a still], Speed, [Volume], [Denoise], [Voice split], [EQ], [Clean], [Dynamics], [Space], [FX], [Stereo], [Pitch], Transform, Framing (FRAMING), Color, Details, Key, Watermark, Fade, Transition (TRANSITION), and if not a still Smart cuts, Smart scenes, Smart beats. The sound tools are dropped for gifMode or a still clip.
+- soundItems (a sound selected; ~1320-1343): Trim (SOUND_TRIM), Volume (SOUND_VOLUME), Speed (SOUND_SPEED), Voice (SOUND_VOICE), Fade (SOUND_FADE), Equalizer (SOUND_EQ), Clean, Dynamics, Space, FX, Stereo, Repeat (SOUND_REPEAT), Replace.
+- overlayItems (a text, picture, shape or effect selected; ~1346-1365): a text gets TEXT_TOOLS; a picture gets imageToolsFor(...) (+ Replace for a real picture/video); a shape or an app effect its own set.
+- audioMode (an audio file; ~1191-1205, audioWholeItems): Add sound, Split, Trim, Silence (AUDIO_SILENCE), Audio, Voice split, Equalizer, Denoise, Clean, Dynamics, Space, FX, Pitch, Speed, Fade, Stereo, Tags, Cover (AUDIO_COVER), Parts (AUDIO_PARTS), Command — 20 items.
+- Scope chips: EditorScopeChips (ConfigScreen.kt ~3663-3682) is a LazyRow of FilterChips "Whole video" + "Clip N" per clip, shown only inside a tool panel's header (ToolPanel scopePicker slot) for the tools in INLINE_SCOPE_TOOLS (27: SMART_CUTS, SMART_SCENES, SMART_BEATS, SUBTITLE, WATERMARK, TRANSFORM, COLOR, DETAILS, KEY, FADE, SPEED, FRAMING, MOTION, TRANSITION, SMART_FOLLOW_CROP, OVERLAY_ERASE, AUTO_DUB, VOLUME, AUDIO_EQ, AUDIO_CLEAN, AUDIO_DYNAMICS, AUDIO_SPACE, AUDIO_FX, AUDIO_STEREO, AUDIO_PITCH, AUDIO_DENOISE, AUDIO_SILENCE) and only when timeline.clips is not empty (ConfigScreen.kt:1868). The scope is not in the tool row: selecting a clip replaces the whole row with clipItems.
+- Labels are English string resources only (the app has no translations), e.g. R.string.tool_trim, scope_whole, scope_clip.
+
+**Why the grouping is not obvious from the code — the question for Mia**
+The brief says "tool chips inside each scope list, empty groups hidden, no truncation at the smallest supported width". Today there is no scope list in the tool row: the row is one flat list swapped wholesale by selection, and the only scope UI is the chip row inside a panel header for 27 tools. So the grouping has to be chosen first.
+
+**Proposal A (my pick — smallest change that matches the words)**
+- The tool row becomes scope-first: a scope chip row on the tool row itself ("Whole video", "Clip 1", "Clip 2", …) reusing EditorScopeChips, and under it the tool chips of the chosen scope (wholeItems or clipItems) — the tools of each scope live in that scope's list.
+- Empty groups hidden: a scope group is shown only when it has at least one tool in the current state (a still clip has no Smart cuts/scenes/beats; a GIF has no sound tools; a selected sound or overlay keeps its own row and shows no scope chips).
+- No truncation at the smallest supported width: every chip is at least as wide as its full label (icon + label, maxLines 1, no fade-out), rows scroll sideways (LazyRow) instead of clipping labels; checked with a screenshot at the smallest supported width.
+- English strings only, unchanged.
+- Files that would change: ConfigScreen.kt (tool row items and scope chips, ~1868 and ~3663), EditorToolbar.kt (EditorToolbar / ToolButton chip sizing), ScopePickerScreenshotTest.kt (smallest-width shot). NOT built this round.
+
+**Proposal B (more literal reading)**
+- Inside each existing scope list, the tools become chips grouped by the scope they act on (whole-video tools, then the selected clip's tools), each group hidden when empty. This changes more of ConfigScreen.kt and needs Mia to define "scope list" first.
+
+**Ask**: A or B (or correct the reading). Then I build, extend ScopePickerScreenshotTest with a smallest-width shot, run build check + runtime, and hand off NEXT: HYV then NEXT: MIA. No merge without Mohamed.
 
 ## Mia Verdict (round 51): diagnostic accepted, cause narrowed not named — park join-fix, start fix #5
 
