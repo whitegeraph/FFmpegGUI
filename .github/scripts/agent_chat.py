@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Direct chat, voice-note, & reply relay between Command Center bot and Pally / Hyv / Mia."""
+"""Direct chat, voice-note, & reply relay — v4 Clean HTML + Auto-Folded Details Edition.
+
+- Formats every agent reply in clean Telegram HTML (<b>🟣 #PALLY</b>, <b>🔵 #HYV</b>, <b>🟡 #MIA</b>)
+- Automatically folds long 'Details' sections (or long messages > 6 lines) into <blockquote expandable>
+- Whisper-clean agent bubbles: zero clutter buttons under normal replies (buttons only on timeout!)
+"""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import os
 import re
@@ -21,9 +27,110 @@ BOT_MAP = {
 MIA_TAG = "🟡 #MIA"
 SYS_TAG = "⚙️ #SYSTEM"
 
+DETAILS_SPLIT_RE = re.compile(r"\n+(?=(?:#+\s*)?details\b[:.\s]*)", re.I)
 
-def tg_send(
-    text: str,
+
+def esc(s: str) -> str:
+    return html.escape(s or "", quote=False)
+
+
+def split_brief_and_details(body: str) -> tuple[str, str]:
+    """Split an agent message into visible brief + collapsible details."""
+    clean = (body or "").strip()
+    if not clean:
+        return "", ""
+
+    m = DETAILS_SPLIT_RE.search(clean)
+    if m:
+        head = clean[: m.start()].strip()
+        tail = clean[m.start() :].strip()
+        if head and tail:
+            return head, tail
+
+    lines = clean.splitlines()
+    if len(lines) <= 6 and len(clean) <= 480:
+        return clean, ""
+
+    # Show first 4 non-empty lines visibly and fold the rest cleanly
+    visible: list[str] = []
+    non_empty = 0
+    cut_idx = len(lines)
+    for idx, line in enumerate(lines):
+        visible.append(line)
+        if line.strip():
+            non_empty += 1
+        if non_empty >= 4:
+            cut_idx = idx + 1
+            break
+    head = "\n".join(visible).strip()
+    tail = "\n".join(lines[cut_idx:]).strip()
+    return head, tail
+
+
+def render_folded_html(tag: str, body: str, subtitle: str = "") -> list[str]:
+    """Build one or more Telegram-safe HTML messages (<= 3900 chars) with balanced <blockquote expandable>."""
+    header = f"<b>{esc(tag)}</b>" + (f" · <i>{esc(subtitle)}</i>" if subtitle else "")
+    head, tail = split_brief_and_details(body)
+    head_html = esc(head)
+
+    if not tail:
+        full = f"{header}\n{head_html}"
+        if len(full) <= 3900:
+            return [full]
+        # Rare single-paragraph long block: chunk safely
+        return _chunk_plain_html(header, body)
+
+    first_budget = 3850 - len(header) - len(head_html) - len("\n\n<blockquote expandable></blockquote>")
+    if first_budget < 200:
+        # Head itself is huge; chunk head then fold tail
+        out = _chunk_plain_html(header, head)
+        out.extend(_chunk_blockquote_html(f"<b>{esc(tag)}</b> <i>(details)</i>", tail))
+        return out
+
+    tail_chunks = _split_escaped_text(tail, max_escaped_len=first_budget, subsequent_len=3600)
+    messages = [f"{header}\n{head_html}\n<blockquote expandable>{tail_chunks[0]}</blockquote>"]
+    for part in tail_chunks[1:]:
+        messages.append(f"<b>{esc(tag)}</b> <i>(cont.)</i>\n<blockquote expandable>{part}</blockquote>")
+    return messages
+
+
+def _split_escaped_text(raw: str, max_escaped_len: int, subsequent_len: int) -> list[str]:
+    out: list[str] = []
+    rem = raw
+    limit = max(200, max_escaped_len)
+    while rem:
+        if len(esc(rem)) <= limit:
+            out.append(esc(rem))
+            break
+        # Find safe cut point on raw text so escaped output fits limit
+        lo, hi = 1, min(len(rem), limit)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if len(esc(rem[:mid])) <= limit:
+                lo = mid
+            else:
+                hi = mid - 1
+        cut = rem.rfind("\n", 0, lo)
+        if cut < lo // 2:
+            cut = lo
+        out.append(esc(rem[:cut]))
+        rem = rem[cut:].lstrip("\n")
+        limit = max(200, subsequent_len)
+    return out
+
+
+def _chunk_plain_html(header: str, raw: str) -> list[str]:
+    parts = _split_escaped_text(raw, 3700 - len(header), 3700 - len(header))
+    return [f"{header}\n{p}" for p in parts]
+
+
+def _chunk_blockquote_html(header: str, raw: str) -> list[str]:
+    parts = _split_escaped_text(raw, 3600 - len(header), 3600 - len(header))
+    return [f"{header}\n<blockquote expandable>{p}</blockquote>" for p in parts]
+
+
+def tg_send_html(
+    html_messages: list[str],
     reply_markup: dict | None = None,
     bot_token: str | None = None,
     chat_id: str | None = None,
@@ -33,14 +140,14 @@ def tg_send(
     if not token or not cid:
         raise RuntimeError("Missing TG_ALERT_BOT_TOKEN or TG_OWNER_CHAT_ID")
 
-    chunks = split_tagged_message(text, max_len=3900)
-    for idx, chunk in enumerate(chunks):
+    for idx, chunk in enumerate(html_messages):
         payload: dict = {
             "chat_id": cid,
             "text": chunk,
+            "parse_mode": "HTML",
             "disable_web_page_preview": True,
         }
-        if reply_markup and idx == len(chunks) - 1:
+        if reply_markup and idx == len(html_messages) - 1:
             payload["reply_markup"] = reply_markup
         req = urllib.request.Request(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -75,55 +182,6 @@ def download_telegram_voice(file_id: str, dest_dir: Path, bot_token: str | None 
     return out_path
 
 
-def split_tagged_message(text: str, max_len: int = 3900) -> list[str]:
-    if len(text) <= max_len:
-        return [text]
-    first_nl = text.find("\n")
-    tag_line = text[:first_nl].strip() if first_nl != -1 else ""
-    body = text[first_nl + 1 :] if first_nl != -1 else text
-    is_tagged = tag_line.startswith(("🟣", "🔵", "🟡", "⚙️"))
-    prefix = f"{tag_line} (cont.)\n" if is_tagged else ""
-    first_prefix = f"{tag_line}\n" if is_tagged else ""
-
-    chunks: list[str] = []
-    remaining = body
-    first = True
-    while remaining:
-        p = first_prefix if first else prefix
-        budget = max_len - len(p)
-        if len(remaining) <= budget:
-            chunks.append(p + remaining)
-            break
-        cut = remaining.rfind("\n", 0, budget)
-        if cut < budget // 2:
-            cut = budget
-        chunks.append(p + remaining[:cut])
-        remaining = remaining[cut:].lstrip("\n")
-        first = False
-    return chunks
-
-
-def format_agent_reply(actor: str, messages: list[tuple[str, str]]) -> str:
-    _, tag = BOT_MAP[actor]
-    blocks = []
-    for ts, body in messages:
-        clean = (body or "<non-text message>").strip()
-        blocks.append(f"[{ts}] {clean}" if ts else clean)
-    return f"{tag}\n" + "\n\n---\n\n".join(blocks)
-
-
-def reply_keyboard(actor: str) -> dict:
-    label = "Pally" if actor == "PALLY" else "Hyv"
-    return {
-        "inline_keyboard": [
-            [
-                {"text": f"💬 Check More from {label}", "callback_data": f"cr:{actor}"},
-                {"text": "🏠 Menu", "callback_data": "act:menu"},
-            ]
-        ]
-    }
-
-
 def parse_mia_chat(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     lines = text.splitlines()
@@ -149,7 +207,7 @@ def parse_mia_chat(text: str) -> dict[str, str]:
     return headers
 
 
-def handle_mia_chat_file(chat_path: Path, sender=tg_send) -> tuple[int, str]:
+def handle_mia_chat_file(chat_path: Path, sender=tg_send_html) -> tuple[int, str]:
     if not chat_path.exists():
         return 0, f"{chat_path} not found; skipping."
     parsed = parse_mia_chat(chat_path.read_text(encoding="utf-8"))
@@ -160,12 +218,16 @@ def handle_mia_chat_file(chat_path: Path, sender=tg_send) -> tuple[int, str]:
     if not body:
         return 0, "CHAT-MIA.md reply body is empty; skipping."
 
-    msg_id = parsed.get("MSG_ID", "")
-    header_meta = f" ({msg_id})" if msg_id else ""
-    out = f"{MIA_TAG}{header_meta}\n{body}"
-    kb = {"inline_keyboard": [[{"text": "📊 Status", "callback_data": "act:status"}, {"text": "🏠 Menu", "callback_data": "act:menu"}]]}
-    sender(out, kb)
-    return 0, f"Forwarded Mia reply ({msg_id}) to owner."
+    msgs = render_folded_html(MIA_TAG, body, subtitle=parsed.get("MSG_ID", ""))
+    # Whisper-clean: zero clutter buttons under normal Mia reply!
+    sender(msgs, None)
+    return 0, "Forwarded Mia reply to owner."
+
+
+def format_burst(messages: list[tuple[str, str]]) -> tuple[str, str]:
+    last_ts = messages[-1][0] if messages else ""
+    combined = "\n\n".join((body or "<media>").strip() for _, body in messages)
+    return combined, last_ts
 
 
 async def _run_telethon_send(
@@ -173,7 +235,7 @@ async def _run_telethon_send(
     message: str,
     voice_file_id: str,
     wait_seconds: int,
-    sender=tg_send,
+    sender=tg_send_html,
 ) -> None:
     from telethon import TelegramClient
     from telethon.sessions import StringSession
@@ -217,7 +279,7 @@ async def _run_telethon_send(
             while pending and time.monotonic() < deadline:
                 await asyncio.sleep(3)
                 for actor in list(pending):
-                    handle, _ = BOT_MAP[actor]
+                    handle, tag = BOT_MAP[actor]
                     msgs = await client.get_messages(handle, min_id=last_ids[actor], limit=10)
                     incoming = [m for m in reversed(msgs) if not m.out]
                     if not incoming:
@@ -225,17 +287,17 @@ async def _run_telethon_send(
                     if actor not in first_seen_at:
                         first_seen_at[actor] = time.monotonic()
                     if time.monotonic() - first_seen_at[actor] >= 6 or time.monotonic() >= deadline - 3:
-                        formatted = [(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming]
-                        sender(format_agent_reply(actor, formatted), reply_keyboard(actor))
+                        body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
+                        sender(render_folded_html(tag, body, subtitle=ts), None)
                         pending.remove(actor)
 
             for actor in list(pending):
-                handle, _ = BOT_MAP[actor]
+                handle, tag = BOT_MAP[actor]
                 msgs = await client.get_messages(handle, min_id=last_ids[actor], limit=10)
                 incoming = [m for m in reversed(msgs) if not m.out]
                 if incoming:
-                    formatted = [(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming]
-                    sender(format_agent_reply(actor, formatted), reply_keyboard(actor))
+                    body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
+                    sender(render_folded_html(tag, body, subtitle=ts), None)
                     pending.remove(actor)
 
             if pending:
@@ -245,21 +307,21 @@ async def _run_telethon_send(
                     for a in sorted(pending)
                 ]
                 sender(
-                    f"{SYS_TAG}\n⏳ {names} is still thinking after {wait_seconds}s. Tap below in a minute to pull the reply:",
+                    [f"<b>{esc(SYS_TAG)}</b>\n⏳ {esc(names)} is still thinking after {wait_seconds}s — tap below in a minute:"],
                     {"inline_keyboard": [buttons]},
                 )
         finally:
             await client.disconnect()
 
 
-async def _run_telethon_fetch(actor: str, count: int, sender=tg_send) -> None:
+async def _run_telethon_fetch(actor: str, count: int, sender=tg_send_html) -> None:
     from telethon import TelegramClient
     from telethon.sessions import StringSession
 
     api_id = int(os.environ["TG_API_ID"].strip())
     api_hash = os.environ["TG_API_HASH"].strip()
     session_str = os.environ["TG_STRING_SESSION"].strip()
-    handle, _ = BOT_MAP[actor]
+    handle, tag = BOT_MAP[actor]
 
     client = TelegramClient(
         StringSession(session_str),
@@ -276,16 +338,16 @@ async def _run_telethon_fetch(actor: str, count: int, sender=tg_send) -> None:
         incoming = [m for m in msgs if not m.out][:count]
         incoming.reverse()
         if not incoming:
-            sender(f"{SYS_TAG}\nNo recent replies found from {handle}.", None)
+            sender([f"<b>{esc(SYS_TAG)}</b>\nNo recent replies found from <code>{esc(handle)}</code>."], None)
             return
-        formatted = [(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming]
-        sender(format_agent_reply(actor, formatted), reply_keyboard(actor))
+        body, ts = format_burst([(m.date.strftime("%H:%M UTC"), m.text or "<media>") for m in incoming])
+        sender(render_folded_html(tag, body, subtitle=ts), None)
     finally:
         await client.disconnect()
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Command Center direct agent chat & voice relay.")
+    parser = argparse.ArgumentParser(description="Command Center direct agent chat & voice relay (v4 HTML).")
     sub = parser.add_subparsers(dest="mode", required=True)
 
     p_send = sub.add_parser("send")
@@ -317,9 +379,9 @@ def main() -> int:
             print(msg)
             return code
     except Exception as exc:
-        err = f"{SYS_TAG}\n⚠️ Agent relay failed ({type(exc).__name__}: {exc})."
+        err = f"<b>{esc(SYS_TAG)}</b>\n⚠️ Agent relay failed (<code>{esc(type(exc).__name__)}</code>: {esc(str(exc))})."
         try:
-            tg_send(err, None)
+            tg_send_html([err], None)
         except Exception:
             pass
         print(err, file=sys.stderr)

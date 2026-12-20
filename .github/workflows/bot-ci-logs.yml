@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
-      - name: Extract error lines and send to Telegram
+      - name: Extract error lines and send folded HTML log to Telegram
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_ALERT_BOT_TOKEN: ${{ secrets.TG_ALERT_BOT_TOKEN }}
@@ -26,17 +26,23 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, re, subprocess, urllib.request
+          import html, json, os, pathlib, re, subprocess, urllib.request
 
           repo = os.environ["REPO"]
           run_id = os.environ["RUN_ID"].strip()
           token = os.environ["TG_ALERT_BOT_TOKEN"].strip()
           chat_id = os.environ["TG_OWNER_CHAT_ID"].strip()
 
-          def tg_msg(text):
+          def esc(s):
+              return html.escape(str(s or ""), quote=False)
+
+          def tg_html(text, reply_markup=None):
+              body = {"chat_id": chat_id, "text": text[:3950], "parse_mode": "HTML", "disable_web_page_preview": True}
+              if reply_markup:
+                  body["reply_markup"] = reply_markup
               req = urllib.request.Request(
                   f"https://api.telegram.org/bot{token}/sendMessage",
-                  data=json.dumps({"chat_id": chat_id, "text": text[:3950], "disable_web_page_preview": True}).encode(),
+                  data=json.dumps(body).encode(),
                   headers={"Content-Type": "application/json"},
               )
               urllib.request.urlopen(req, timeout=20).read()
@@ -48,7 +54,7 @@ jobs:
           for j in jobs:
               for s in j.get("steps", []):
                   if s.get("conclusion") == "failure":
-                      failed_steps.append(f"{j['name']} -> {s['name']}")
+                      failed_steps.append(f"{j['name']} → {s['name']}")
 
           proc = subprocess.run(["gh", "run", "view", "-R", repo, run_id, "--log-failed"], capture_output=True, text=True)
           raw_log = proc.stdout or ""
@@ -56,23 +62,28 @@ jobs:
               proc2 = subprocess.run(["gh", "run", "view", "-R", repo, run_id, "--log"], capture_output=True, text=True)
               raw_log = proc2.stdout or ""
 
-          # Strip ANSI codes and pick the most informative error lines
           ansi = re.compile(r"\x1b\[[0-9;]*m")
           lines = [ansi.sub("", l) for l in raw_log.splitlines()]
           err_pat = re.compile(r"(::error::|\* What went wrong:|e: |error:|FAILED|Exception|AssertionError|Unresolved reference|Traceback|BUILD FAILED|exit code [1-9])", re.I)
           picked = [l for l in lines if err_pat.search(l)]
-          excerpt = "\n".join(picked[-25:] if picked else lines[-25:])
+          excerpt = "\n".join(picked[-25:] if picked else lines[-25:])[:2600]
 
-          header = (
-              f"⚙️ #SYSTEM — CI Log #{run_id}\n"
-              f"Workflow: {meta['name']} | Branch: {meta['head_branch']} ({meta['head_sha'][:7]})\n"
-              f"Result: {meta.get('conclusion') or meta.get('status')}\n"
+          st = meta.get("conclusion") or meta.get("status")
+          icon = "✅" if st == "success" else "❌" if st == "failure" else "⏳"
+          head = (
+              f"<b>⚙️ #SYSTEM — {icon} CI Run #{esc(run_id)}</b>\n"
+              f"<b>{esc(meta['name'])}</b> · <code>{esc(meta['head_branch'])}</code> (<code>{esc(meta['head_sha'][:7])}</code>) · {esc(st)}\n"
           )
           if failed_steps:
-              header += "Failed steps:\n" + "\n".join(f"• {s}" for s in failed_steps[:5]) + "\n"
+              head += "Failed: " + ", ".join(f"<code>{esc(s)}</code>" for s in failed_steps[:4]) + "\n"
 
-          body = f"{header}\nKey lines:\n{excerpt[:2800]}\n\nLink: {meta['html_url']}"
-          tg_msg(body)
+          msg = f"{head}<blockquote expandable><code>{esc(excerpt)}</code></blockquote>"
+          kb = []
+          if st in ("failure", "cancelled"):
+              kb.append([{"text": "🔁 Re-run Failed", "callback_data": f"ci:rr:{run_id}"}, {"text": "✖ Close", "callback_data": "act:close"}])
+          else:
+              kb.append([{"text": "✖ Close", "callback_data": "act:close"}])
+          tg_html(msg, {"inline_keyboard": kb})
 
           if raw_log.strip():
               out_file = pathlib.Path(f"/tmp/ci-run-{run_id}.txt")
@@ -81,7 +92,7 @@ jobs:
                   "curl", "-fsS", "-X", "POST",
                   f"https://api.telegram.org/bot{token}/sendDocument",
                   "-F", f"chat_id={chat_id}",
-                  "-F", f"caption=⚙️ #SYSTEM — Last 400 log lines for run {run_id}",
+                  "-F", f"caption=⚙️ #SYSTEM · Full tail log (run #{run_id})",
                   "-F", f"document=@{out_file}",
               ])
           PY

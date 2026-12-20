@@ -1,11 +1,9 @@
-// FFmpegGUI Telegram Command Center v3 — Cloudflare Worker (ES Module)
-// Zero external dependencies. Features:
-// - Clean 4-tab grouped /menu that edits in place, with plain-English helper hints ("alt text") per group
-// - 1-tap ForceReply Ask buttons (🟣 Pally, 🔵 Hyv, 🟡 Mia, 📢 All, 🚀 New Task) + @mentions + swipe-reply
-// - Zero-key raw Telegram voice-note forwarding to Pally & Hyv
-// - Live Refresh-in-Place Status Card, /digest (24h), /ci (Logs + 1-tap Rerun Failed + Cancel)
-// - /prs with 2-tap Merge (auto-deletes merged branch) + [💬 Request Changes] ForceReply back to Pally
-// - /yt & /labs browser, /inbox, /report, /file, /apk, /pause, /resume, /reset, /backup
+// FFmpegGUI Telegram Command Center v4 — Clean Visual Edition (Cloudflare Worker)
+// - Single In-Place Control Panel (tabs, Status, Digest, CI, PRs, Reports, YT, Labs edit ONE panel + [✖ Close])
+// - Clean HTML typography (<b>bold</b> headers, <code>chips</code>) preserving familiar emojis & #PALLY/#HYV/#MIA/#SYSTEM
+// - Quiet toast feedback (answerCallbackQuery) instead of noisy "Working / Sent" bubbles
+// - Whisper-clean agent bubbles + auto-deletes temporary ForceReply prompts after you reply
+// - Zero-key voice-note forwarding to Pally & Hyv, 1-tap CI rerun/cancel, 2-tap Merge (auto-deletes branch), PR changes
 
 const DEFAULT_OWNER = "whitegeraph";
 const MAIN_REPO = "FFmpegGUI";
@@ -13,10 +11,10 @@ const ALL_REPOS = ["FFmpegGUI", "labs", "yt-channels"];
 const PROTECTED_BRANCHES = new Set(["linux-desktop", "master", "agent-inbox"]);
 
 const BOT_COMMANDS = [
-  { command: "menu", description: "Open clean 4-group Command Center" },
+  { command: "menu", description: "Open single in-place Command Center" },
   { command: "status", description: "Live pinnable dashboard (refresh in place)" },
   { command: "digest", description: "24-hour 3-line summary across all 3 repos" },
-  { command: "ci", description: "CI runs: logs, 1-tap rerun failed, cancel" },
+  { command: "ci", description: "CI runs: folded error logs, 1-tap rerun, cancel" },
   { command: "prs", description: "Open PRs: 2-tap merge or request changes" },
   { command: "reply", description: "Check latest reply (/reply pally or /reply hyv)" },
   { command: "yt", description: "Browse YouTube channel playbooks" },
@@ -31,6 +29,13 @@ const BOT_COMMANDS = [
   { command: "reset", description: "Reset AUTO_ROUNDS to 0/4" },
   { command: "backup", description: "Trigger GitLab backup on all 3 repos" },
 ];
+
+export function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 export function timingSafeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -58,13 +63,14 @@ export function parseMention(text) {
 
 export function detectReplyRoute(replyToText) {
   const s = String(replyToText || "");
+  const isPrompt = s.includes("↩️");
   const prMatch = /#PR_CHANGES_(\d+)/.exec(s);
-  if (prMatch) return { kind: "pr_changes", prNum: prMatch[1] };
-  if (s.includes("#NEW_TASK")) return { kind: "new_task" };
-  if (s.includes("#ALL_PROMPT")) return { kind: "agent", target: "ALL" };
-  if (s.includes("#PALLY")) return { kind: "agent", target: "PALLY" };
-  if (s.includes("#HYV")) return { kind: "agent", target: "HYV" };
-  if (s.includes("#MIA")) return { kind: "agent", target: "MIA" };
+  if (prMatch) return { kind: "pr_changes", prNum: prMatch[1], isPrompt: true };
+  if (s.includes("#NEW_TASK")) return { kind: "new_task", isPrompt: true };
+  if (s.includes("#ALL_PROMPT")) return { kind: "agent", target: "ALL", isPrompt: true };
+  if (s.includes("#PALLY")) return { kind: "agent", target: "PALLY", isPrompt };
+  if (s.includes("#HYV")) return { kind: "agent", target: "HYV", isPrompt };
+  if (s.includes("#MIA")) return { kind: "agent", target: "MIA", isPrompt };
   return null;
 }
 
@@ -184,17 +190,19 @@ export function menuView(tab = "home") {
   if (tab === "agents") {
     return {
       text:
-        "⚙️ #SYSTEM — 👥 Talk to Agents\n" +
-        "• 🟣 Ask Pally / 🔵 Ask Hyv — pops keyboard ready to type OR send a voice note\n" +
-        "• 🟡 Ask Mia — queues a question in CHAT-MIA.md (text / keyboard mic)\n" +
-        "• 📢 Ask All — broadcasts one message to all 3 agents\n" +
-        "• 💬 Check Reply — pulls the latest 3 messages from Pally or Hyv anytime",
+        "<b>⚙️ #SYSTEM — 👥 Agents</b>\n" +
+        "<blockquote expandable>" +
+        "• <b>🟣 Ask Pally / 🔵 Ask Hyv</b> — opens reply box for text or voice note\n" +
+        "• <b>🟡 Ask Mia</b> — queues a text question in <code>CHAT-MIA.md</code>\n" +
+        "• <b>📢 Ask All</b> — broadcasts to all 3 agents at once\n" +
+        "• <b>💬 Check Reply</b> — pulls latest 3 replies from Pally or Hyv" +
+        "</blockquote>",
       reply_markup: {
         inline_keyboard: [
           [{ text: "🟣 Ask Pally", callback_data: "ask:PALLY" }, { text: "🔵 Ask Hyv", callback_data: "ask:HYV" }],
           [{ text: "🟡 Ask Mia", callback_data: "ask:MIA" }, { text: "📢 Ask All", callback_data: "ask:ALL" }],
           [{ text: "💬 Check Pally", callback_data: "cr:PALLY" }, { text: "💬 Check Hyv", callback_data: "cr:HYV" }],
-          [{ text: "⬅ Home", callback_data: "tab:home" }],
+          [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
         ],
       },
     };
@@ -202,17 +210,20 @@ export function menuView(tab = "home") {
   if (tab === "status") {
     return {
       text:
-        "⚙️ #SYSTEM — 📊 Status, CI & Releases\n" +
-        "• 📊 Live Card — pinnable status card that updates in place on Refresh\n" +
-        "• 📈 24h Digest — 3-line summary across FFmpegGUI, labs & yt-channels\n" +
-        "• 🔧 CI Runs — inspect red error logs, 1-tap Re-run Failed, or Cancel\n" +
-        "• 🔀 Open PRs — 2-tap Merge (auto-deletes branch) or Request Changes\n" +
-        "• 📱 Get APK — drops the latest green APK straight into this chat",
+        "<b>⚙️ #SYSTEM — 📊 Status &amp; CI</b>\n" +
+        "<blockquote expandable>" +
+        "• <b>📊 Live Card</b> — live dashboard (updates in place; great to Pin)\n" +
+        "• <b>📈 24h Digest</b> — 3-line summary across all 3 repos\n" +
+        "• <b>🔧 CI Runs</b> — folded error logs, 1-tap Re-run Failed, or Cancel\n" +
+        "• <b>🔀 Open PRs</b> — 2-tap Merge (auto-deletes branch) or Request Changes\n" +
+        "• <b>📱 Get APK</b> — drops the latest green APK straight into chat" +
+        "</blockquote>",
       reply_markup: {
         inline_keyboard: [
           [{ text: "📊 Live Card", callback_data: "act:status" }, { text: "📈 24h Digest", callback_data: "act:digest" }],
           [{ text: "🔧 CI Runs", callback_data: "act:ci" }, { text: "🔀 Open PRs", callback_data: "act:prs" }],
-          [{ text: "📱 Get APK", callback_data: "act:apk" }, { text: "⬅ Home", callback_data: "tab:home" }],
+          [{ text: "📱 Get APK", callback_data: "act:apk" }],
+          [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
         ],
       },
     };
@@ -220,17 +231,19 @@ export function menuView(tab = "home") {
   if (tab === "files") {
     return {
       text:
-        "⚙️ #SYSTEM — 📂 Files, Reports & YouTube\n" +
-        "• 📄 Full Inbox — downloads complete INBOX.md\n" +
-        "• 📑 Reports — browse docs/handoff/ and docs/context/ files\n" +
-        "• 🎬 YT Playbooks — browse your private yt-channels repo\n" +
-        "• 🧪 Labs — browse your private labs style experiments\n" +
-        "Tip: type /file <path> or /file yt-channels <path> for any file.",
+        "<b>⚙️ #SYSTEM — 📂 Files &amp; YT</b>\n" +
+        "<blockquote expandable>" +
+        "• <b>📄 Full Inbox</b> — downloads complete <code>INBOX.md</code>\n" +
+        "• <b>📑 Reports</b> — browse <code>docs/handoff/</code> and <code>docs/context/</code>\n" +
+        "• <b>🎬 YT Playbooks</b> — browse private <code>yt-channels</code>\n" +
+        "• <b>🧪 Labs</b> — browse private <code>labs</code> experiments\n" +
+        "Tip: type <code>/file path</code> or <code>/file yt-channels path</code>." +
+        "</blockquote>",
       reply_markup: {
         inline_keyboard: [
           [{ text: "📄 Full Inbox", callback_data: "act:inbox" }, { text: "📑 Reports", callback_data: "act:reports" }],
           [{ text: "🎬 YT Playbooks", callback_data: "act:yt" }, { text: "🧪 Labs", callback_data: "act:labs" }],
-          [{ text: "⬅ Home", callback_data: "tab:home" }],
+          [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
         ],
       },
     };
@@ -238,32 +251,37 @@ export function menuView(tab = "home") {
   if (tab === "controls") {
     return {
       text:
-        "⚙️ #SYSTEM — 🛡️ Task & Loop Controls\n" +
-        "• 🚀 New Task — pops keyboard to start a brand-new task for Pally\n" +
-        "• 💾 Backup All 3 — mirrors FFmpegGUI, labs & yt-channels to GitLab now\n" +
-        "• ⏸ Pause / ▶ Resume — freeze or restart automatic agent wakes\n" +
-        "• 🔄 Reset 0/4 — resets the 4-round safety cap so the loop continues",
+        "<b>⚙️ #SYSTEM — 🛡️ Controls</b>\n" +
+        "<blockquote expandable>" +
+        "• <b>🚀 New Task</b> — opens reply box to start a task for Pally\n" +
+        "• <b>💾 Backup All 3</b> — mirrors FFmpegGUI, labs &amp; yt-channels to GitLab\n" +
+        "• <b>⏸ Pause / ▶ Resume</b> — freeze or restart auto-wakes\n" +
+        "• <b>🔄 Reset 0/4</b> — clears the 4-round safety stop" +
+        "</blockquote>",
       reply_markup: {
         inline_keyboard: [
           [{ text: "🚀 New Task", callback_data: "ask:TASK" }, { text: "💾 Backup All 3", callback_data: "act:backup" }],
           [{ text: "⏸ Pause", callback_data: "act:pause" }, { text: "▶ Resume", callback_data: "act:resume" }, { text: "🔄 Reset 0/4", callback_data: "act:reset" }],
-          [{ text: "⬅ Home", callback_data: "tab:home" }],
+          [{ text: "⬅ Home", callback_data: "tab:home" }, { text: "✖ Close", callback_data: "act:close" }],
         ],
       },
     };
   }
   return {
     text:
-      "⚙️ #SYSTEM — Command Center\n" +
-      "Pick a group (or type @pally / @hyv / @mia / @all, or swipe-reply any tagged message):\n\n" +
-      "• 👥 Agents — message Pally, Hyv (text or voice), Mia, or check replies\n" +
-      "• 📊 Status & CI — live pinnable card, digest, CI logs/reruns, PRs, APK\n" +
-      "• 📂 Files & YT — inbox, reports, YouTube playbooks & labs\n" +
-      "• 🛡️ Controls — new task, pause/resume/reset loop, backup all 3 repos",
+      "<b>⚙️ #SYSTEM — Command Center</b>\n" +
+      "Pick a group below — or type <code>@pally</code> <code>@hyv</code> <code>@mia</code> <code>@all</code>, or swipe-reply any agent bubble.\n" +
+      "<blockquote expandable>" +
+      "• <b>👥 Agents</b> — talk to Pally, Hyv (text/voice), Mia, or check replies\n" +
+      "• <b>📊 Status &amp; CI</b> — live card, digest, CI logs/reruns, PRs, APK\n" +
+      "• <b>📂 Files &amp; YT</b> — inbox, reports, YouTube playbooks &amp; labs\n" +
+      "• <b>🛡️ Controls</b> — new task, pause/resume/reset, backup all 3 repos" +
+      "</blockquote>",
     reply_markup: {
       inline_keyboard: [
         [{ text: "👥 Agents", callback_data: "tab:agents" }, { text: "📊 Status & CI", callback_data: "tab:status" }],
         [{ text: "📂 Files & YT", callback_data: "tab:files" }, { text: "🛡️ Controls", callback_data: "tab:controls" }],
+        [{ text: "✖ Close", callback_data: "act:close" }],
       ],
     },
   };
@@ -274,7 +292,7 @@ function makeClients(env, fetchImpl = fetch) {
   const ghHeaders = {
     Authorization: `Bearer ${env.GH_TOKEN}`,
     Accept: "application/vnd.github+json",
-    "User-Agent": "FFmpegGUI-Telegram-Bot-v3",
+    "User-Agent": "FFmpegGUI-Telegram-Bot-v4",
     "X-GitHub-Api-Version": "2022-11-28",
   };
 
@@ -310,29 +328,49 @@ function makeClients(env, fetchImpl = fetch) {
     return res.json();
   }
 
-  async function tgSend(chatId, text, extra = {}) {
+  async function tgSend(chatId, htmlText, extra = {}) {
     return tg("sendMessage", {
       chat_id: chatId,
-      text: String(text).slice(0, 4000),
+      text: String(htmlText).slice(0, 4000),
+      parse_mode: "HTML",
       disable_web_page_preview: true,
       ...extra,
     });
   }
 
-  async function tgEdit(chatId, messageId, text, extra = {}) {
-    return tg("editMessageText", {
-      chat_id: chatId,
-      message_id: messageId,
-      text: String(text).slice(0, 4000),
-      disable_web_page_preview: true,
-      ...extra,
-    });
+  async function tgPanel(chatId, editMsgId, htmlText, reply_markup) {
+    if (editMsgId) {
+      const res = await tg("editMessageText", {
+        chat_id: chatId,
+        message_id: editMsgId,
+        text: String(htmlText).slice(0, 4000),
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup,
+      });
+      if (res && res.ok) return res;
+      if (res && String(res.description || "").includes("message is not modified")) return res;
+    }
+    return tgSend(chatId, htmlText, { reply_markup });
+  }
+
+  async function tgDelete(chatId, messageId) {
+    if (!messageId) return;
+    await tg("deleteMessage", { chat_id: chatId, message_id: messageId }).catch(() => {});
+  }
+
+  async function tgToast(callbackId, text, showAlert = false) {
+    if (!callbackId) return;
+    await tg("answerCallbackQuery", { callback_query_id: callbackId, text: String(text).slice(0, 190), show_alert: showAlert }).catch(() => {});
   }
 
   async function tgSendDoc(chatId, filename, bytes, caption = "") {
     const form = new FormData();
     form.append("chat_id", String(chatId));
-    if (caption) form.append("caption", String(caption).slice(0, 1000));
+    if (caption) {
+      form.append("caption", String(caption).slice(0, 1000));
+      form.append("parse_mode", "HTML");
+    }
     form.append("document", new Blob([bytes]), filename);
     const res = await fetchImpl(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/sendDocument`, {
       method: "POST",
@@ -369,43 +407,34 @@ function makeClients(env, fetchImpl = fetch) {
     return putRepoFile(MAIN_REPO, "agent-inbox", "INBOX.md", newText, sha, message);
   }
 
-  return { owner, gh, ghRaw, tg, tgSend, tgEdit, tgSendDoc, getRepoFile, putRepoFile, getInbox, putInbox };
-}
-
-async function showMenu(chatId, c, tab = "home", editMsgId = null) {
-  const v = menuView(tab);
-  if (editMsgId) {
-    const res = await c.tgEdit(chatId, editMsgId, v.text, { reply_markup: v.reply_markup });
-    if (res && res.ok) return;
-  }
-  await c.tgSend(chatId, v.text, { reply_markup: v.reply_markup });
+  return { owner, gh, ghRaw, tg, tgSend, tgPanel, tgDelete, tgToast, tgSendDoc, getRepoFile, putRepoFile, getInbox, putInbox };
 }
 
 async function handleAskPrompt(chatId, c, kind) {
   if (kind === "PALLY") {
-    await c.tgSend(chatId, "🟣 #PALLY — Type OR hold the mic button for a voice note to Pally:", {
+    await c.tgSend(chatId, "<b>🟣 #PALLY</b> ↩️ Type or hold mic for a voice note:", {
       reply_markup: { force_reply: true, input_field_placeholder: "Message or voice note for Pally..." },
     });
   } else if (kind === "HYV") {
-    await c.tgSend(chatId, "🔵 #HYV — Type OR hold the mic button for a voice note to Hyv:", {
+    await c.tgSend(chatId, "<b>🔵 #HYV</b> ↩️ Type or hold mic for a voice note:", {
       reply_markup: { force_reply: true, input_field_placeholder: "Message or voice note for Hyv..." },
     });
   } else if (kind === "MIA") {
-    await c.tgSend(chatId, "🟡 #MIA — Type (or use keyboard mic) to message Mia via CHAT-MIA.md:", {
+    await c.tgSend(chatId, "<b>🟡 #MIA</b> ↩️ Type (or keyboard mic) for <code>CHAT-MIA.md</code>:", {
       reply_markup: { force_reply: true, input_field_placeholder: "Question for Mia..." },
     });
   } else if (kind === "ALL") {
-    await c.tgSend(chatId, "⚙️ #SYSTEM — #ALL_PROMPT\nType your broadcast to 🟣 #PALLY, 🔵 #HYV & 🟡 #MIA:", {
-      reply_markup: { force_reply: true, input_field_placeholder: "Broadcast to all 3 agents..." },
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #ALL_PROMPT ↩️ Broadcast to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA:", {
+      reply_markup: { force_reply: true, input_field_placeholder: "Broadcast to all 3..." },
     });
   } else if (kind === "TASK") {
-    await c.tgSend(chatId, "⚙️ #SYSTEM — #NEW_TASK\nDescribe in plain English what you want Pally to plan & build:", {
-      reply_markup: { force_reply: true, input_field_placeholder: "Describe the result you want..." },
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> #NEW_TASK ↩️ Describe the result you want Pally to build:", {
+      reply_markup: { force_reply: true, input_field_placeholder: "Describe what you want..." },
     });
   }
 }
 
-async function buildStatusPayload(c) {
+async function handleStatus(chatId, c, editMsgId = null) {
   const [inboxRes, prsRes, runsRes, bMain, bLabs, bYt] = await Promise.all([
     c.getInbox().catch((e) => ({ error: e.message })),
     c.gh(`/repos/${c.owner}/${MAIN_REPO}/pulls?state=open&per_page=5`),
@@ -415,27 +444,27 @@ async function buildStatusPayload(c) {
     c.gh(`/repos/${c.owner}/yt-channels/actions/workflows/backup-gitlab.yml/runs?per_page=1`),
   ]);
 
-  const lines = ["⚙️ #SYSTEM — Live Status"];
+  const top = ["<b>⚙️ #SYSTEM — 📊 Live Status</b>"];
   const buttons = [];
 
   if (inboxRes.error) {
-    lines.push(`Inbox: error (${inboxRes.error})`);
+    top.push(`Inbox: <code>${esc(inboxRes.error)}</code>`);
   } else {
     const p = inboxRes.parsed;
-    const pauseTag = p.paused ? " [PAUSED]" : "";
-    lines.push(
-      `Task: ${p.taskId} | Next: ${p.next}${pauseTag}`,
-      `Branch: ${p.branch} (${p.headSha.slice(0, 7)}) | Round ${p.round} | Auto ${p.autoRounds}/4`
+    const pauseTag = p.paused ? " <b>[PAUSED]</b>" : "";
+    top.push(
+      `Task: <code>${esc(p.taskId)}</code> · Next: <b>${esc(p.next)}</b>${pauseTag}`,
+      `Branch: <code>${esc(p.branch)}</code> (<code>${esc(p.headSha.slice(0, 7))}</code>) · Round ${esc(p.round)} · Auto ${p.autoRounds}/4`
     );
   }
 
   const prs = prsRes.ok && Array.isArray(prsRes.json) ? prsRes.json : [];
   if (prs.length === 0) {
-    lines.push("Open PRs: none");
+    top.push("Open PRs: none");
   } else {
-    lines.push(`Open PRs (${prs.length}):`);
+    top.push(`<b>Open PRs (${prs.length}):</b>`);
     for (const pr of prs.slice(0, 3)) {
-      lines.push(`• #${pr.number} ${pr.title} (${pr.head.ref} → ${pr.base.ref})`);
+      top.push(`• <code>#${pr.number}</code> ${esc(pr.title)}`);
       buttons.push([
         { text: `🔀 Merge #${pr.number}`, callback_data: `m:ask:${pr.number}` },
         { text: `💬 Changes #${pr.number}`, callback_data: `pr:chg:${pr.number}` },
@@ -443,43 +472,37 @@ async function buildStatusPayload(c) {
     }
   }
 
+  const details = [];
   const runs = runsRes.ok && runsRes.json?.workflow_runs ? runsRes.json.workflow_runs : [];
   if (runs.length) {
-    lines.push("Latest CI:");
+    details.push("<b>Latest CI:</b>");
     for (const r of runs.slice(0, 3)) {
       const st = r.conclusion || r.status;
       const icon = st === "success" ? "✅" : st === "failure" ? "❌" : "⏳";
-      lines.push(`${icon} ${r.name}: ${st} (${r.head_branch})`);
+      details.push(`${icon} ${esc(r.name)} · <code>${esc(r.head_branch)}</code> (${esc(st)})`);
     }
   }
-
   const fmtB = (name, r) => {
     const run = r.ok && r.json?.workflow_runs?.[0];
     const st = run ? run.conclusion || run.status : "none";
-    return `${name}:${st === "success" ? "✅" : st}`;
+    return `${name} ${st === "success" ? "✅" : esc(st)}`;
   };
-  lines.push(`GitLab backups: ${fmtB("FFmpeg", bMain)} | ${fmtB("labs", bLabs)} | ${fmtB("yt", bYt)}`);
-  lines.push(`Updated: ${new Date().toISOString().slice(11, 19)} UTC (pin this card!)`);
+  details.push(`<b>GitLab backups:</b> ${fmtB("FFmpeg", bMain)} · ${fmtB("labs", bLabs)} · ${fmtB("yt", bYt)}`);
+  details.push(`<i>Updated ${new Date().toISOString().slice(11, 19)} UTC</i>`);
 
+  const text = `${top.join("\n")}\n<blockquote expandable>${details.join("\n")}</blockquote>`;
   buttons.push([
     { text: "🔄 Refresh", callback_data: "act:status_edit" },
     { text: "🔧 CI Runs", callback_data: "act:ci" },
-    { text: "🏠 Menu", callback_data: "act:menu" },
   ]);
-
-  return { text: lines.join("\n"), reply_markup: { inline_keyboard: buttons } };
+  buttons.push([
+    { text: "⬅ Home", callback_data: "tab:home" },
+    { text: "✖ Close", callback_data: "act:close" },
+  ]);
+  await c.tgPanel(chatId, editMsgId, text, { inline_keyboard: buttons });
 }
 
-async function handleStatus(chatId, c, editMessageId = null) {
-  const payload = await buildStatusPayload(c);
-  if (editMessageId) {
-    const res = await c.tgEdit(chatId, editMessageId, payload.text, { reply_markup: payload.reply_markup });
-    if (res && res.ok) return;
-  }
-  await c.tgSend(chatId, payload.text, { reply_markup: payload.reply_markup });
-}
-
-async function handleDigest(chatId, c) {
+async function handleDigest(chatId, c, editMsgId = null) {
   const sinceIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const [cMain, cInbox, cLabs, cYt, prsRes, inboxRes] = await Promise.all([
     c.gh(`/repos/${c.owner}/FFmpegGUI/commits?sha=linux-desktop&since=${sinceIso}&per_page=10`),
@@ -490,90 +513,84 @@ async function handleDigest(chatId, c) {
     c.getInbox().catch(() => null),
   ]);
   const list = (r) => (r.ok && Array.isArray(r.json) ? r.json : []);
-  const mainCommits = list(cMain);
-  const inboxCommits = list(cInbox);
-  const labCommits = list(cLabs);
-  const ytCommits = list(cYt);
-  const openPrs = list(prsRes);
+  const mainC = list(cMain), inboxC = list(cInbox), labC = list(cLabs), ytC = list(cYt), openPrs = list(prsRes);
 
-  const lines = [
-    "⚙️ #SYSTEM — 24h Digest",
-    `BRIEF: ${mainCommits.length} commit(s) on linux-desktop, ${labCommits.length} on labs, ${ytCommits.length} on yt-channels, ${openPrs.length} open PR(s).`,
+  const top = [
+    "<b>⚙️ #SYSTEM — 📈 24h Digest</b>",
+    `• <b>Commits:</b> ${mainC.length} <code>linux-desktop</code> · ${labC.length} <code>labs</code> · ${ytC.length} <code>yt</code> · ${openPrs.length} open PR(s)`,
   ];
   if (inboxRes) {
     const p = inboxRes.parsed;
-    lines.push(`Active task: ${p.taskId} | Next: ${p.next}${p.paused ? " [PAUSED]" : ""} | Round ${p.round} (Auto ${p.autoRounds}/4).`);
+    top.push(`• <b>Task:</b> <code>${esc(p.taskId)}</code> · Next <b>${esc(p.next)}</b>${p.paused ? " [PAUSED]" : ""} · Round ${esc(p.round)} (${p.autoRounds}/4)`);
   }
-  lines.push(`Agent-inbox handoffs (24h): ${inboxCommits.length}.`);
-  if (mainCommits.length) {
-    lines.push("\nLatest on linux-desktop:");
-    for (const cm of mainCommits.slice(0, 4)) {
-      lines.push(`• ${cm.sha.slice(0, 7)} ${(cm.commit?.message || "").split("\n")[0].slice(0, 90)}`);
-    }
+  top.push(`• <b>Handoffs (24h):</b> ${inboxC.length}`);
+
+  const detailLines = [];
+  for (const cm of mainC.slice(0, 4)) {
+    detailLines.push(`• <code>${esc(cm.sha.slice(0, 7))}</code> ${esc((cm.commit?.message || "").split("\n")[0].slice(0, 80))}`);
   }
-  if (ytCommits.length || labCommits.length) {
-    lines.push("\nYT / Labs updates:");
-    for (const cm of [...ytCommits.slice(0, 2), ...labCommits.slice(0, 2)]) {
-      lines.push(`• ${cm.sha.slice(0, 7)} ${(cm.commit?.message || "").split("\n")[0].slice(0, 90)}`);
-    }
+  for (const cm of [...ytC.slice(0, 2), ...labC.slice(0, 2)]) {
+    detailLines.push(`• <code>${esc(cm.sha.slice(0, 7))}</code> ${esc((cm.commit?.message || "").split("\n")[0].slice(0, 80))}`);
   }
-  await c.tgSend(chatId, lines.join("\n"), {
-    reply_markup: { inline_keyboard: [[{ text: "📊 Live Card", callback_data: "act:status" }, { text: "🏠 Menu", callback_data: "act:menu" }]] },
+  const text = detailLines.length
+    ? `${top.join("\n")}\n<blockquote expandable>${detailLines.join("\n")}</blockquote>`
+    : top.join("\n");
+
+  await c.tgPanel(chatId, editMsgId, text, {
+    inline_keyboard: [
+      [{ text: "📊 Live Card", callback_data: "act:status" }, { text: "⬅ Back", callback_data: "tab:status" }, { text: "✖ Close", callback_data: "act:close" }],
+    ],
   });
 }
 
-async function handleCiList(chatId, c) {
+async function handleCiList(chatId, c, editMsgId = null) {
   const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/runs?per_page=6`);
   if (!r.ok || !r.json?.workflow_runs) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nCould not fetch CI runs (HTTP ${r.status}).`);
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\nCould not fetch CI runs (HTTP ${r.status}).`, {
+      inline_keyboard: [[{ text: "⬅ Back", callback_data: "tab:status" }, { text: "✖ Close", callback_data: "act:close" }]],
+    });
     return;
   }
-  const lines = [
-    "⚙️ #SYSTEM — Recent CI Runs",
-    "Tap 🔍 Logs for error lines, 🔁 Re-run to retry failed/flaky jobs, or 🛑 Cancel if stuck:",
-  ];
+  const lines = ["<b>⚙️ #SYSTEM — 🔧 Recent CI Runs</b>"];
   const kb = [];
   for (const run of r.json.workflow_runs) {
     const st = run.conclusion || run.status;
     const icon = st === "success" ? "✅" : st === "failure" ? "❌" : "⏳";
-    lines.push(`${icon} #${run.id} ${run.name} (${run.head_branch}, ${st})`);
+    lines.push(`${icon} <b>${esc(run.name)}</b> · <code>${esc(run.head_branch)}</code> (${esc(st)})`);
     const row = [{ text: `${icon} 🔍 ${run.name.slice(0, 18)}`, callback_data: `ci:log:${run.id}` }];
-    if (st === "failure" || st === "cancelled") {
-      row.push({ text: "🔁 Re-run Failed", callback_data: `ci:rr:${run.id}` });
-    } else if (run.status === "in_progress" || run.status === "queued") {
-      row.push({ text: "🛑 Cancel", callback_data: `ci:cn:${run.id}` });
-    }
+    if (st === "failure" || st === "cancelled") row.push({ text: "🔁 Re-run", callback_data: `ci:rr:${run.id}` });
+    else if (run.status === "in_progress" || run.status === "queued") row.push({ text: "🛑 Cancel", callback_data: `ci:cn:${run.id}` });
     kb.push(row);
   }
-  kb.push([{ text: "🔄 Refresh CI", callback_data: "act:ci" }, { text: "🏠 Menu", callback_data: "act:menu" }]);
-  await c.tgSend(chatId, lines.join("\n"), { reply_markup: { inline_keyboard: kb } });
+  kb.push([{ text: "🔄 Refresh", callback_data: "act:ci" }, { text: "⬅ Back", callback_data: "tab:status" }, { text: "✖ Close", callback_data: "act:close" }]);
+  await c.tgPanel(chatId, editMsgId, lines.join("\n"), { inline_keyboard: kb });
 }
 
-async function handleCiAction(chatId, c, action, runId) {
+async function handleCiAction(chatId, c, cbId, action, runId) {
   if (action === "log") {
     const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-ci-logs.yml/dispatches`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ref: "agent-inbox", inputs: { run_id: String(runId) } }),
     });
-    await c.tgSend(chatId, r.ok ? `⚙️ #SYSTEM\n🔍 Pulling error lines & log file for run #${runId} (~15s)...` : `⚙️ #SYSTEM\n❌ Log dispatch failed (HTTP ${r.status}).`);
+    await c.tgToast(cbId, r.ok ? `🔍 Pulling logs for #${runId} (~15s)...` : `❌ Log dispatch failed (${r.status})`, !r.ok);
   } else if (action === "rr") {
     const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/runs/${runId}/rerun-failed-jobs`, { method: "POST" });
-    await c.tgSend(chatId, r.ok ? `⚙️ #SYSTEM\n🔁 Re-running failed jobs on run #${runId}!` : `⚙️ #SYSTEM\n❌ Could not re-run #${runId} (HTTP ${r.status}): ${r.json?.message || ""}`);
+    await c.tgToast(cbId, r.ok ? `🔁 Re-running failed jobs on #${runId}!` : `❌ Re-run failed (${r.status})`, !r.ok);
   } else if (action === "cn") {
     const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/runs/${runId}/cancel`, { method: "POST" });
-    await c.tgSend(chatId, r.ok ? `⚙️ #SYSTEM\n🛑 Cancel requested for run #${runId}.` : `⚙️ #SYSTEM\n❌ Could not cancel #${runId} (HTTP ${r.status}): ${r.json?.message || ""}`);
+    await c.tgToast(cbId, r.ok ? `🛑 Cancelling #${runId}...` : `❌ Cancel failed (${r.status})`, !r.ok);
   }
 }
 
 async function handleAgentSend(chatId, c, target, text, voiceFileId = "") {
   const clean = String(text || "").trim();
   if (!clean && !voiceFileId) {
-    await c.tgSend(chatId, "⚙️ #SYSTEM\nUsage: @pally <msg>, @hyv <msg>, @mia <msg>, or @all <msg>");
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>@pally</code>, <code>@hyv</code>, <code>@mia</code>, or <code>@all</code> followed by your message.");
     return;
   }
   if (voiceFileId && (target === "MIA" || target === "ALL")) {
-    await c.tgSend(chatId, "⚙️ #SYSTEM\n🎤 Raw voice notes forward straight to 🟣 #PALLY and 🔵 #HYV, but 🟡 #MIA reads text files (`CHAT-MIA.md`) — tap your phone keyboard's mic button to dictate text for Mia!");
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\n🎤 Voice notes go straight to 🟣 #PALLY &amp; 🔵 #HYV; for 🟡 #MIA use your keyboard mic to dictate text.");
     if (target === "MIA") return;
   }
   if (!voiceFileId && (target === "MIA" || target === "ALL")) {
@@ -583,46 +600,39 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "") {
       `STATUS: WAITING_FOR_MIA\nMSG_ID: ${msgId}\nFROM: OWNER\n\n` +
       `## Message from Mohamed\n\n${clean}\n\n` +
       `Mia: replace STATUS with REPLIED_BY_MIA and write your plain-English reply below (3-line BRIEF first), then push CHAT-MIA.md to agent-inbox.\n`;
-    await c.putRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `Direct chat to Mia from Telegram (${msgId})`);
+    await c.putRepoFile(MAIN_REPO, "agent-inbox", "CHAT-MIA.md", miaDoc, existing ? existing.sha : null, `Direct chat to Mia (${msgId})`);
   }
-  const tgTarget = voiceFileId && target === "ALL" ? "ALL" : target;
-  if (tgTarget === "PALLY" || tgTarget === "HYV" || tgTarget === "ALL") {
+  if (target === "PALLY" || target === "HYV" || target === "ALL") {
     const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ref: "agent-inbox",
-        inputs: { mode: "send", target: tgTarget, message: clean, voice_file_id: voiceFileId, wait_seconds: "120", count: "3" },
+        inputs: { mode: "send", target, message: clean, voice_file_id: voiceFileId, wait_seconds: "120", count: "3" },
       }),
     });
     if (!r.ok) {
-      await c.tgSend(chatId, `⚙️ #SYSTEM\n❌ Could not send to ${tgTarget} (HTTP ${r.status}).`);
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not send to ${esc(target)} (HTTP ${r.status}).`);
       return;
     }
   }
-  const kindLabel = voiceFileId ? "🎤 Voice note sent" : "📤 Sent";
-  if (target === "PALLY") {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n${kindLabel} to 🟣 #PALLY. Waiting up to 2 min for reply...`, {
-      reply_markup: { inline_keyboard: [[{ text: "💬 Check Pally Reply", callback_data: "cr:PALLY" }]] },
-    });
-  } else if (target === "HYV") {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n${kindLabel} to 🔵 #HYV. Waiting up to 2 min for reply...`, {
-      reply_markup: { inline_keyboard: [[{ text: "💬 Check Hyv Reply", callback_data: "cr:HYV" }]] },
-    });
-  } else if (target === "MIA") {
-    await c.tgSend(chatId, "⚙️ #SYSTEM\n📤 Queued for 🟡 #MIA in CHAT-MIA.md — her reply will drop here automatically after her next poll.");
+  // Keep chat ultra-clean: short quiet receipt only for Mia/All; for Pally/Hyv reply lands automatically!
+  if (target === "MIA") {
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> · Queued for 🟡 #MIA (<code>CHAT-MIA.md</code>).");
+  } else if (target === "ALL") {
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> · Broadcast sent to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA.");
   } else {
-    await c.tgSend(chatId, "⚙️ #SYSTEM\n📢 Broadcast sent to 🟣 #PALLY, 🔵 #HYV (waiting up to 2 min), and queued for 🟡 #MIA!", {
-      reply_markup: { inline_keyboard: [[{ text: "💬 Check Pally", callback_data: "cr:PALLY" }, { text: "💬 Check Hyv", callback_data: "cr:HYV" }]] },
-    });
+    const badge = target === "PALLY" ? "🟣 #PALLY" : "🔵 #HYV";
+    await c.tgSend(chatId, `<i>${voiceFileId ? "🎤 Voice" : "📤 Sent"} → ${badge}…</i>`);
   }
 }
 
-async function handleCheckReply(chatId, c, actorRaw) {
+async function handleCheckReply(chatId, c, cbId, actorRaw) {
   let actor = String(actorRaw || "").toUpperCase();
   if (actor === "HYVE") actor = "HYV";
   if (actor !== "PALLY" && actor !== "HYV") {
-    await c.tgSend(chatId, "⚙️ #SYSTEM\nUsage: /reply pally  or  /reply hyv");
+    if (cbId) await c.tgToast(cbId, "Pick Pally or Hyv", true);
+    else await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>/reply pally</code> or <code>/reply hyv</code>");
     return;
   }
   const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
@@ -630,38 +640,44 @@ async function handleCheckReply(chatId, c, actorRaw) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ref: "agent-inbox", inputs: { mode: "fetch", target: actor, message: "", voice_file_id: "", wait_seconds: "0", count: "3" } }),
   });
-  await c.tgSend(chatId, r.ok ? `⚙️ #SYSTEM\n💬 Pulling latest replies from ${actor === "PALLY" ? "🟣 #PALLY" : "🔵 #HYV"} (~10s)...` : `⚙️ #SYSTEM\n❌ Fetch failed (HTTP ${r.status}).`);
+  if (cbId) {
+    await c.tgToast(cbId, r.ok ? `💬 Pulling ${actor} replies (~10s)...` : `❌ Failed (${r.status})`, !r.ok);
+  } else if (!r.ok) {
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Fetch failed (HTTP ${r.status}).`);
+  }
 }
 
-async function handlePrs(chatId, c) {
+async function handlePrs(chatId, c, editMsgId = null) {
   const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/pulls?state=open&per_page=10`);
   if (!r.ok || !Array.isArray(r.json)) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nCould not load PRs (HTTP ${r.status}).`);
-    return;
-  }
-  if (r.json.length === 0) {
-    await c.tgSend(chatId, "⚙️ #SYSTEM\nNo open Pull Requests on FFmpegGUI right now.", {
-      reply_markup: { inline_keyboard: [[{ text: "🏠 Menu", callback_data: "act:menu" }]] },
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\nCould not load PRs (HTTP ${r.status}).`, {
+      inline_keyboard: [[{ text: "⬅ Back", callback_data: "tab:status" }, { text: "✖ Close", callback_data: "act:close" }]],
     });
     return;
   }
-  const lines = ["⚙️ #SYSTEM — Open Pull Requests (Merge auto-deletes the branch; Changes sends note to Pally):"];
+  if (r.json.length === 0) {
+    await c.tgPanel(chatId, editMsgId, "<b>⚙️ #SYSTEM — 🔀 Open PRs</b>\nNo open Pull Requests right now.", {
+      inline_keyboard: [[{ text: "⬅ Back", callback_data: "tab:status" }, { text: "✖ Close", callback_data: "act:close" }]],
+    });
+    return;
+  }
+  const lines = ["<b>⚙️ #SYSTEM — 🔀 Open PRs</b>"];
   const kb = [];
   for (const pr of r.json) {
-    lines.push(`• #${pr.number} ${pr.title}\n  ${pr.head.ref} → ${pr.base.ref}`);
+    lines.push(`• <code>#${pr.number}</code> <b>${esc(pr.title)}</b> (<code>${esc(pr.head.ref)}</code> → <code>${esc(pr.base.ref)}</code>)`);
     kb.push([
       { text: `🔀 Merge #${pr.number}`, callback_data: `m:ask:${pr.number}` },
       { text: `💬 Changes #${pr.number}`, callback_data: `pr:chg:${pr.number}` },
     ]);
   }
-  kb.push([{ text: "🏠 Menu", callback_data: "act:menu" }]);
-  await c.tgSend(chatId, lines.join("\n"), { reply_markup: { inline_keyboard: kb } });
+  kb.push([{ text: "⬅ Back", callback_data: "tab:status" }, { text: "✖ Close", callback_data: "act:close" }]);
+  await c.tgPanel(chatId, editMsgId, lines.join("\n"), { inline_keyboard: kb });
 }
 
 async function handlePrRequestChangesSubmit(chatId, c, prNum, note) {
   const prRes = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/pulls/${prNum}`);
   if (!prRes.ok || !prRes.json) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nPR #${prNum} not found (HTTP ${prRes.status}).`);
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\nPR #${esc(prNum)} not found (HTTP ${prRes.status}).`);
     return;
   }
   const pr = prRes.json;
@@ -673,48 +689,47 @@ async function handlePrRequestChangesSubmit(chatId, c, prNum, note) {
   const inbox = await c.getInbox();
   const nextRound = String((Number.parseInt(inbox.parsed.round, 10) || 0) + 1);
   const updated =
-    `TASK_ID: pr-${prNum}-changes\n` +
-    `BRANCH: ${pr.head.ref}\n` +
-    `HEAD_SHA: ${pr.head.sha}\n` +
-    `BASE_SHA: ${pr.base.sha}\n` +
-    `NEXT: PALLY\n` +
-    `ROUND: ${nextRound}\n` +
-    `AUTO_ROUNDS: 0\n` +
-    `PAUSED: false\n` +
-    `PR_URL: ${pr.html_url}\n\n` +
+    `TASK_ID: pr-${prNum}-changes\nBRANCH: ${pr.head.ref}\nHEAD_SHA: ${pr.head.sha}\nBASE_SHA: ${pr.base.sha}\n` +
+    `NEXT: PALLY\nROUND: ${nextRound}\nAUTO_ROUNDS: 0\nPAUSED: false\nPR_URL: ${pr.html_url}\n\n` +
     `## Owner Requested Changes on PR #${prNum}\n\n${note}\n`;
   await c.putInbox(updated, inbox.sha, `Owner requested changes on PR #${prNum} via Telegram`);
-  await c.tgSend(chatId, `⚙️ #SYSTEM\n💬 Posted your comment on PR #${prNum} and set INBOX.md → NEXT: PALLY (Auto 0/4) — waking 🟣 #PALLY now!`);
+  await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · Commented on <code>PR #${esc(prNum)}</code> &amp; woke 🟣 #PALLY (Auto 0/4).`);
 }
 
-async function handleMergeAsk(chatId, c, prNum) {
+async function handleMergeAsk(chatId, c, prNum, editMsgId = null) {
   const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/pulls/${prNum}`);
   if (!r.ok || !r.json) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nPR #${prNum} not found (HTTP ${r.status}).`);
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\nPR #${esc(prNum)} not found.`, {
+      inline_keyboard: [[{ text: "⬅ PRs", callback_data: "act:prs" }, { text: "✖ Close", callback_data: "act:close" }]],
+    });
     return;
   }
   const pr = r.json;
   if (pr.state !== "open") {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nPR #${prNum} is already ${pr.state}.`);
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\nPR <code>#${pr.number}</code> is already <b>${esc(pr.state)}</b>.`, {
+      inline_keyboard: [[{ text: "⬅ PRs", callback_data: "act:prs" }, { text: "✖ Close", callback_data: "act:close" }]],
+    });
     return;
   }
   const willDelete = !PROTECTED_BRANCHES.has(pr.head.ref);
   const msg =
-    `⚙️ #SYSTEM — Confirm merge?\n` +
-    `PR #${pr.number}: ${pr.title}\n` +
-    `Branch: ${pr.head.ref} → ${pr.base.ref}${willDelete ? " (will auto-delete branch after merge)" : ""}\n` +
-    `Files: ${pr.changed_files} (+${pr.additions}/-${pr.deletions})\n${pr.html_url}`;
-  await c.tgSend(chatId, msg, {
-    reply_markup: {
-      inline_keyboard: [[{ text: `✅ Confirm Merge #${pr.number}`, callback_data: `m:go:${pr.number}` }, { text: "❌ Cancel", callback_data: `m:no:${pr.number}` }]],
-    },
+    `<b>⚙️ #SYSTEM — Confirm Merge?</b>\n` +
+    `<b>PR #${pr.number}:</b> ${esc(pr.title)}\n` +
+    `<code>${esc(pr.head.ref)}</code> → <code>${esc(pr.base.ref)}</code>${willDelete ? " (auto-deletes branch)" : ""}\n` +
+    `${pr.changed_files} file(s) · <code>+${pr.additions}/-${pr.deletions}</code>`;
+  await c.tgPanel(chatId, editMsgId, msg, {
+    inline_keyboard: [
+      [{ text: `✅ Confirm Merge #${pr.number}`, callback_data: `m:go:${pr.number}` }, { text: "❌ Cancel", callback_data: "act:prs" }],
+    ],
   });
 }
 
-async function handleMergeConfirm(chatId, c, prNum) {
+async function handleMergeConfirm(chatId, c, prNum, editMsgId = null) {
   const prRes = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/pulls/${prNum}`);
   if (!prRes.ok || !prRes.json) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nPR #${prNum} not found (HTTP ${prRes.status}).`);
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\nPR #${esc(prNum)} not found.`, {
+      inline_keyboard: [[{ text: "✖ Close", callback_data: "act:close" }]],
+    });
     return;
   }
   const pr = prRes.json;
@@ -724,33 +739,41 @@ async function handleMergeConfirm(chatId, c, prNum) {
     body: JSON.stringify({ merge_method: "merge" }),
   });
   if (!mRes.ok) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n❌ Merge failed for PR #${prNum} (HTTP ${mRes.status}): ${mRes.json?.message || mRes.text}`);
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\n❌ Merge failed for <code>#${prNum}</code> (HTTP ${mRes.status}): ${esc(mRes.json?.message || mRes.text)}`, {
+      inline_keyboard: [[{ text: "⬅ PRs", callback_data: "act:prs" }, { text: "✖ Close", callback_data: "act:close" }]],
+    });
     return;
   }
   const extras = [];
   if (!PROTECTED_BRANCHES.has(pr.head.ref)) {
     const del = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/git/refs/heads/${encodeURI(pr.head.ref)}`, { method: "DELETE" });
-    if (del.ok) extras.push(`Deleted merged branch ${pr.head.ref}.`);
+    if (del.ok) extras.push(`Deleted <code>${esc(pr.head.ref)}</code>`);
   }
   try {
     const inbox = await c.getInbox();
     if (inbox.parsed.branch === pr.head.ref) {
-      const updated = updateInboxHeaders(inbox.text, { NEXT: "NONE", AUTO_ROUNDS: "0", PAUSED: "false" });
-      await c.putInbox(updated, inbox.sha, `Mark ${inbox.parsed.taskId} merged via Telegram PR #${prNum}`);
-      extras.push("INBOX.md flipped to NEXT: NONE.");
+      await c.putInbox(updateInboxHeaders(inbox.text, { NEXT: "NONE", AUTO_ROUNDS: "0", PAUSED: "false" }), inbox.sha, `Mark ${inbox.parsed.taskId} merged via PR #${prNum}`);
+      extras.push("<code>INBOX.md</code> → <b>NONE</b>");
     }
   } catch {
     // non-fatal
   }
-  await c.tgSend(chatId, `⚙️ #SYSTEM\n✅ Merged PR #${prNum} (${pr.title}) into ${pr.base.ref}!${extras.length ? "\n" + extras.join("\n") : ""}`);
+  await c.tgPanel(
+    chatId,
+    editMsgId,
+    `<b>⚙️ #SYSTEM — ✅ Merged PR #${pr.number}</b>\n${esc(pr.title)} → <code>${esc(pr.base.ref)}</code>${extras.length ? "\n" + extras.join(" · ") : ""}`,
+    { inline_keyboard: [[{ text: "📊 Live Card", callback_data: "act:status" }, { text: "✖ Close", callback_data: "act:close" }]] }
+  );
 }
 
-async function handleRepoBrowser(chatId, c, repo, prefix, subpath = "") {
+async function handleRepoBrowser(chatId, c, repo, prefix, subpath = "", editMsgId = null) {
   const clean = subpath.replace(/^\/+/, "");
   const apiPath = clean ? `/repos/${c.owner}/${repo}/contents/${encodeURI(clean)}?ref=main` : `/repos/${c.owner}/${repo}/contents?ref=main`;
   const r = await c.gh(apiPath);
   if (!r.ok || !Array.isArray(r.json)) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nCould not browse ${repo}/${clean} (HTTP ${r.status}).`);
+    await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM</b>\nCould not browse <code>${esc(repo)}/${esc(clean)}</code>.`, {
+      inline_keyboard: [[{ text: "⬅ Back", callback_data: "tab:files" }, { text: "✖ Close", callback_data: "act:close" }]],
+    });
     return;
   }
   const kb = [];
@@ -759,17 +782,20 @@ async function handleRepoBrowser(chatId, c, repo, prefix, subpath = "") {
     const cb = item.type === "dir" ? `d:${prefix}:${full}` : `r:${prefix}:${full}`;
     if (utf8Len(cb) <= 64) kb.push([{ text: `${item.type === "dir" ? "📁" : "📄"} ${item.name}${item.type === "dir" ? "/" : ""}`, callback_data: cb }]);
   }
-  if (clean) kb.push([{ text: "⬅ Back to root", callback_data: repo === "yt-channels" ? "act:yt" : "act:labs" }]);
-  kb.push([{ text: "🏠 Menu", callback_data: "act:menu" }]);
-  await c.tgSend(chatId, `⚙️ #SYSTEM — ${repo}${clean ? "/" + clean : ""}\nTap any folder or file:`, { reply_markup: { inline_keyboard: kb.slice(0, 18) } });
+  const nav = [];
+  if (clean) nav.push({ text: "⬅ Root", callback_data: repo === "yt-channels" ? "act:yt" : "act:labs" });
+  else nav.push({ text: "⬅ Files", callback_data: "tab:files" });
+  nav.push({ text: "✖ Close", callback_data: "act:close" });
+  kb.push(nav);
+  await c.tgPanel(chatId, editMsgId, `<b>⚙️ #SYSTEM — ${esc(repo)}${clean ? "/" + esc(clean) : ""}</b>\nTap any folder or file:`, { inline_keyboard: kb.slice(0, 18) });
 }
 
 async function handleInboxDoc(chatId, c) {
   const { text, parsed } = await c.getInbox();
-  await c.tgSendDoc(chatId, "INBOX.md", new TextEncoder().encode(text), `⚙️ #SYSTEM — Task: ${parsed.taskId} | Next: ${parsed.next}${parsed.paused ? " [PAUSED]" : ""} | Round ${parsed.round} (Auto ${parsed.autoRounds}/4)`);
+  await c.tgSendDoc(chatId, "INBOX.md", new TextEncoder().encode(text), `<b>⚙️ #SYSTEM</b> · <code>${esc(parsed.taskId)}</code> · Next <b>${esc(parsed.next)}</b> · Round ${esc(parsed.round)}`);
 }
 
-async function handleReportsList(chatId, c) {
+async function handleReportsList(chatId, c, editMsgId = null) {
   const [handoffs, contexts] = await Promise.all([
     c.gh(`/repos/${c.owner}/${MAIN_REPO}/contents/docs/handoff?ref=linux-desktop`),
     c.gh(`/repos/${c.owner}/${MAIN_REPO}/contents/docs/context?ref=agent-inbox`),
@@ -785,8 +811,8 @@ async function handleReportsList(chatId, c) {
   };
   add("r:c:", "🧠", contexts);
   add("r:h:", "📋", handoffs);
-  kb.push([{ text: "⬅ Files Menu", callback_data: "tab:files" }, { text: "🏠 Home", callback_data: "tab:home" }]);
-  await c.tgSend(chatId, "⚙️ #SYSTEM — Tap any report to download:", { reply_markup: { inline_keyboard: kb.slice(0, 16) } });
+  kb.push([{ text: "⬅ Files", callback_data: "tab:files" }, { text: "✖ Close", callback_data: "act:close" }]);
+  await c.tgPanel(chatId, editMsgId, "<b>⚙️ #SYSTEM — 📑 Reports</b>\nTap any report to download:", { inline_keyboard: kb.slice(0, 16) });
 }
 
 async function handleFileDownload(chatId, c, repo, branch, path) {
@@ -794,35 +820,38 @@ async function handleFileDownload(chatId, c, repo, branch, path) {
   const refQuery = branch ? `?ref=${encodeURIComponent(branch)}` : "";
   const r = await c.gh(`/repos/${c.owner}/${repo}/contents/${encodeURI(cleanPath)}${refQuery}`);
   if (!r.ok || !r.json) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nFile not found: ${repo}/${cleanPath} (HTTP ${r.status}).`);
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\nFile not found: <code>${esc(repo)}/${esc(cleanPath)}</code>.`);
     return;
   }
   if (Array.isArray(r.json)) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM — Folder ${repo}/${cleanPath}:\n${r.json.map((i) => i.name).slice(0, 25).join("\n")}`);
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> — <code>${esc(repo)}/${esc(cleanPath)}</code>\n${r.json.map((i) => esc(i.name)).slice(0, 25).join("\n")}`);
     return;
   }
   if (r.json.size > 10 * 1024 * 1024) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\nFile too large (${(r.json.size / 1048576).toFixed(1)} MB) for direct fetch:\n${r.json.html_url}`);
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\nFile too large (${(r.json.size / 1048576).toFixed(1)} MB):\n${esc(r.json.html_url)}`);
     return;
   }
   const bytes = r.json.content
     ? decodeBase64ToBytes(r.json.content)
     : await c.ghRaw(`/repos/${c.owner}/${repo}/contents/${encodeURI(cleanPath)}${refQuery}`);
-  await c.tgSendDoc(chatId, cleanPath.split("/").pop() || "file.txt", bytes, `⚙️ #SYSTEM — ${repo}/${cleanPath}`);
+  await c.tgSendDoc(chatId, cleanPath.split("/").pop() || "file.txt", bytes, `<b>⚙️ #SYSTEM</b> · <code>${esc(repo)}/${esc(cleanPath)}</code>`);
 }
 
-async function handlePauseResumeReset(chatId, c, mode) {
+async function handlePauseResumeReset(chatId, c, cbId, mode) {
   const inbox = await c.getInbox();
+  let label = "";
   if (mode === "pause") {
     await c.putInbox(updateInboxHeaders(inbox.text, { PAUSED: "true" }), inbox.sha, "Pause agent-inbox auto-loop from Telegram");
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n⏸ Auto-loop PAUSED (was NEXT: ${inbox.parsed.next}). Tap Resume anytime.`);
+    label = `⏸ Loop PAUSED (was ${inbox.parsed.next})`;
   } else if (mode === "resume") {
     await c.putInbox(updateInboxHeaders(inbox.text, { PAUSED: "false" }), inbox.sha, "Resume agent-inbox auto-loop from Telegram");
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n▶ Auto-loop RESUMED (NEXT: ${inbox.parsed.next}).`);
+    label = `▶ Loop RESUMED (${inbox.parsed.next})`;
   } else if (mode === "reset") {
     await c.putInbox(updateInboxHeaders(inbox.text, { AUTO_ROUNDS: "0", PAUSED: "false" }), inbox.sha, "Reset AUTO_ROUNDS to 0 from Telegram");
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n🔄 Reset AUTO_ROUNDS to 0/4 and unpaused (NEXT: ${inbox.parsed.next}).`);
+    label = `🔄 Reset to 0/4 (${inbox.parsed.next})`;
   }
+  if (cbId) await c.tgToast(cbId, label, false);
+  else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · ${esc(label)}`);
 }
 
 async function handleNewTask(chatId, c, description) {
@@ -839,10 +868,10 @@ async function handleNewTask(chatId, c, description) {
     `## Owner Task (from Telegram)\n\n${desc}\n\n` +
     `Pally: inspect the codebase, find the best approach, and ask me plain-English choices (what it does, benefit, cost, your pick) if anything is ambiguous before building.\n`;
   await c.putInbox(newDoc, inbox.sha, `New owner task from Telegram: ${slug}`);
-  await c.tgSend(chatId, `⚙️ #SYSTEM\n🚀 Started ${slug}! INBOX.md → NEXT: PALLY (Round 1, Auto 0/4) — waking 🟣 #PALLY now.`);
+  await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 🚀 Started <code>${esc(slug)}</code> → waking 🟣 #PALLY.`);
 }
 
-async function handleBackup(chatId, c) {
+async function handleBackup(chatId, c, cbId) {
   const results = await Promise.all(
     ALL_REPOS.map(async (repo) => {
       const ref = repo === MAIN_REPO ? "linux-desktop" : "main";
@@ -851,13 +880,15 @@ async function handleBackup(chatId, c) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ref }),
       });
-      return `${repo}: ${r.ok ? "✅ started" : `❌ HTTP ${r.status}`}`;
+      return `${repo}:${r.ok ? "✅" : r.status}`;
     })
   );
-  await c.tgSend(chatId, `⚙️ #SYSTEM\n💾 Triggered GitLab backups:\n${results.join("\n")}`);
+  const summary = `💾 Backups: ${results.join(" ")}`;
+  if (cbId) await c.tgToast(cbId, summary, false);
+  else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · ${esc(summary)}`);
 }
 
-async function handleApk(chatId, c, branchArg = "", variant = "release") {
+async function handleApk(chatId, c, cbId, branchArg = "", variant = "release") {
   let branch = String(branchArg || "").trim();
   if (!branch) {
     try {
@@ -872,17 +903,8 @@ async function handleApk(chatId, c, branchArg = "", variant = "release") {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ref: "agent-inbox", inputs: { branch, variant } }),
   });
-  await c.tgSend(chatId, r.ok ? `⚙️ #SYSTEM\n⏳ Fetching latest ${variant} APK${branch ? ` (preferring ${branch})` : ""} (~20s)...` : `⚙️ #SYSTEM\n❌ APK dispatch failed (HTTP ${r.status}).`);
-}
-
-function toastForCallback(data) {
-  if (data.startsWith("tab:")) return "Switching tab...";
-  if (data.startsWith("ask:")) return "Opening reply box...";
-  if (data === "act:status_edit") return "Refreshing live status...";
-  if (data.startsWith("ci:rr:")) return "Re-running failed jobs...";
-  if (data.startsWith("ci:cn:")) return "Cancelling run...";
-  if (data.startsWith("m:go:")) return "Merging PR...";
-  return "Working...";
+  if (cbId) await c.tgToast(cbId, r.ok ? `📱 Sending ${variant} APK (~20s)...` : `❌ APK failed (${r.status})`, !r.ok);
+  else if (!r.ok) await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ APK dispatch failed (HTTP ${r.status}).`);
 }
 
 export async function processUpdate(update, env, fetchImpl = fetch) {
@@ -896,47 +918,61 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     const fromId = cq.from?.id;
     if (!ownerId || String(chatId) !== ownerId || String(fromId) !== ownerId) return { ignored: true, reason: "unauthorized" };
     const data = String(cq.data || "");
-    await c.tg("answerCallbackQuery", { callback_query_id: cq.id, text: toastForCallback(data) }).catch(() => {});
+
+    // Actions that send their own custom toast handle answerCallbackQuery themselves; navigation answers immediately
+    const customToast =
+      data.startsWith("ci:") ||
+      data.startsWith("cr:") ||
+      data === "act:pause" ||
+      data === "act:resume" ||
+      data === "act:reset" ||
+      data === "act:backup" ||
+      data === "act:apk";
+    if (!customToast) await c.tgToast(cq.id, "");
+
     try {
-      if (data === "act:menu") await showMenu(chatId, c, "home", null);
-      else if (data.startsWith("tab:")) await showMenu(chatId, c, data.slice(4), msgId);
-      else if (data.startsWith("ask:")) await handleAskPrompt(chatId, c, data.slice(4));
-      else if (data === "act:status") await handleStatus(chatId, c, null);
-      else if (data === "act:status_edit") await handleStatus(chatId, c, msgId);
-      else if (data === "act:digest") await handleDigest(chatId, c);
-      else if (data === "act:ci") await handleCiList(chatId, c);
-      else if (data === "act:yt") await handleRepoBrowser(chatId, c, "yt-channels", "y", "");
-      else if (data === "act:labs") await handleRepoBrowser(chatId, c, "labs", "l", "");
+      if (data === "act:close") await c.tgDelete(chatId, msgId);
+      else if (data === "act:menu") {
+        const v = menuView("home");
+        await c.tgPanel(chatId, msgId, v.text, v.reply_markup);
+      } else if (data.startsWith("tab:")) {
+        const v = menuView(data.slice(4));
+        await c.tgPanel(chatId, msgId, v.text, v.reply_markup);
+      } else if (data.startsWith("ask:")) await handleAskPrompt(chatId, c, data.slice(4));
+      else if (data === "act:status" || data === "act:status_edit") await handleStatus(chatId, c, msgId);
+      else if (data === "act:digest") await handleDigest(chatId, c, msgId);
+      else if (data === "act:ci") await handleCiList(chatId, c, msgId);
+      else if (data === "act:yt") await handleRepoBrowser(chatId, c, "yt-channels", "y", "", msgId);
+      else if (data === "act:labs") await handleRepoBrowser(chatId, c, "labs", "l", "", msgId);
       else if (data === "act:inbox") await handleInboxDoc(chatId, c);
-      else if (data === "act:reports") await handleReportsList(chatId, c);
-      else if (data === "act:apk") await handleApk(chatId, c);
-      else if (data === "act:prs") await handlePrs(chatId, c);
-      else if (data === "act:backup") await handleBackup(chatId, c);
-      else if (data === "act:pause") await handlePauseResumeReset(chatId, c, "pause");
-      else if (data === "act:resume") await handlePauseResumeReset(chatId, c, "resume");
-      else if (data === "act:reset") await handlePauseResumeReset(chatId, c, "reset");
-      else if (data.startsWith("cr:")) await handleCheckReply(chatId, c, data.slice(3));
-      else if (data.startsWith("ci:log:")) await handleCiAction(chatId, c, "log", data.slice(7));
-      else if (data.startsWith("ci:rr:")) await handleCiAction(chatId, c, "rr", data.slice(6));
-      else if (data.startsWith("ci:cn:")) await handleCiAction(chatId, c, "cn", data.slice(6));
-      else if (data.startsWith("ci:")) await handleCiAction(chatId, c, "log", data.slice(3));
+      else if (data === "act:reports") await handleReportsList(chatId, c, msgId);
+      else if (data === "act:apk") await handleApk(chatId, c, cq.id);
+      else if (data === "act:prs") await handlePrs(chatId, c, msgId);
+      else if (data === "act:backup") await handleBackup(chatId, c, cq.id);
+      else if (data === "act:pause") await handlePauseResumeReset(chatId, c, cq.id, "pause");
+      else if (data === "act:resume") await handlePauseResumeReset(chatId, c, cq.id, "resume");
+      else if (data === "act:reset") await handlePauseResumeReset(chatId, c, cq.id, "reset");
+      else if (data.startsWith("cr:")) await handleCheckReply(chatId, c, cq.id, data.slice(3));
+      else if (data.startsWith("ci:log:")) await handleCiAction(chatId, c, cq.id, "log", data.slice(7));
+      else if (data.startsWith("ci:rr:")) await handleCiAction(chatId, c, cq.id, "rr", data.slice(6));
+      else if (data.startsWith("ci:cn:")) await handleCiAction(chatId, c, cq.id, "cn", data.slice(6));
+      else if (data.startsWith("ci:")) await handleCiAction(chatId, c, cq.id, "log", data.slice(3));
       else if (data.startsWith("pr:chg:")) {
         const prNum = data.slice(7);
-        await c.tgSend(chatId, `⚙️ #SYSTEM — #PR_CHANGES_${prNum}\nType what Pally should change on PR #${prNum}:`, {
+        await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> #PR_CHANGES_${esc(prNum)} ↩️ Type what Pally should change on PR #${esc(prNum)}:`, {
           reply_markup: { force_reply: true, input_field_placeholder: `Requested changes for PR #${prNum}...` },
         });
-      } else if (data.startsWith("m:ask:")) await handleMergeAsk(chatId, c, data.slice(6));
-      else if (data.startsWith("m:go:")) await handleMergeConfirm(chatId, c, data.slice(5));
-      else if (data.startsWith("m:no:")) await c.tgSend(chatId, `⚙️ #SYSTEM\nCancelled merge of PR #${data.slice(5)}.`);
-      else if (data.startsWith("d:y:")) await handleRepoBrowser(chatId, c, "yt-channels", "y", data.slice(4));
-      else if (data.startsWith("d:l:")) await handleRepoBrowser(chatId, c, "labs", "l", data.slice(4));
+      } else if (data.startsWith("m:ask:")) await handleMergeAsk(chatId, c, data.slice(6), msgId);
+      else if (data.startsWith("m:go:")) await handleMergeConfirm(chatId, c, data.slice(5), msgId);
+      else if (data.startsWith("m:no:")) await handlePrs(chatId, c, msgId);
+      else if (data.startsWith("d:y:")) await handleRepoBrowser(chatId, c, "yt-channels", "y", data.slice(4), msgId);
+      else if (data.startsWith("d:l:")) await handleRepoBrowser(chatId, c, "labs", "l", data.slice(4), msgId);
       else if (data.startsWith("r:c:")) await handleFileDownload(chatId, c, MAIN_REPO, "agent-inbox", `docs/context/${data.slice(4)}`);
       else if (data.startsWith("r:h:")) await handleFileDownload(chatId, c, MAIN_REPO, "linux-desktop", `docs/handoff/${data.slice(4)}`);
       else if (data.startsWith("r:y:")) await handleFileDownload(chatId, c, "yt-channels", "main", data.slice(4));
       else if (data.startsWith("r:l:")) await handleFileDownload(chatId, c, "labs", "main", data.slice(4));
-      else await c.tgSend(chatId, `⚙️ #SYSTEM\nUnknown action: ${data}`);
     } catch (err) {
-      await c.tgSend(chatId, `⚙️ #SYSTEM\n⚠️ Error: ${err.message || err}`);
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
     }
     return { handled: data };
   }
@@ -947,20 +983,20 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
   const fromId = msg.from?.id;
   if (!ownerId || String(chatId) !== ownerId || String(fromId) !== ownerId) return { ignored: true, reason: "unauthorized" };
 
-  // Voice note handling (zero-key forwarding to Pally / Hyv when replying to tagged prompt or message)
+  // Voice note handling + auto-delete temporary ForceReply prompt
   if (msg.voice && msg.voice.file_id) {
     const route = msg.reply_to_message ? detectReplyRoute(msg.reply_to_message.text || msg.reply_to_message.caption || "") : null;
     if (route && route.kind === "agent") {
+      if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
       try {
         await handleAgentSend(chatId, c, route.target, "", msg.voice.file_id);
       } catch (err) {
-        await c.tgSend(chatId, `⚙️ #SYSTEM\n⚠️ Voice forward error: ${err.message || err}`);
+        await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
       }
       return { handled: `voice:${route.target}` };
     }
-    await c.tgSend(chatId, "⚙️ #SYSTEM\n🎤 To send a voice note, tap 👥 Agents → 🟣 Ask Pally or 🔵 Ask Hyv (or swipe-reply one of their messages) first!", {
-      reply_markup: menuView("agents").reply_markup,
-    });
+    const v = menuView("agents");
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\n🎤 Tap 🟣 Ask Pally or 🔵 Ask Hyv (or swipe-reply them) first to send a voice note.", { reply_markup: v.reply_markup });
     return { handled: "voice:unrouted" };
   }
 
@@ -973,21 +1009,22 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     try {
       await handleAgentSend(chatId, c, mention.target, mention.text);
     } catch (err) {
-      await c.tgSend(chatId, `⚙️ #SYSTEM\n⚠️ Error: ${err.message || err}`);
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
     }
     return { handled: `mention:${mention.target}` };
   }
 
-  // 2. Swipe-reply or ForceReply routing (agents, new task, or PR request-changes)
+  // 2. Swipe-reply or ForceReply routing (auto-deletes temporary ForceReply prompt bubble!)
   if (!raw.startsWith("/") && msg.reply_to_message) {
     const route = detectReplyRoute(msg.reply_to_message.text || msg.reply_to_message.caption || "");
     if (route) {
+      if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
       try {
         if (route.kind === "agent") await handleAgentSend(chatId, c, route.target, raw);
         else if (route.kind === "new_task") await handleNewTask(chatId, c, raw);
         else if (route.kind === "pr_changes") await handlePrRequestChangesSubmit(chatId, c, route.prNum, raw);
       } catch (err) {
-        await c.tgSend(chatId, `⚙️ #SYSTEM\n⚠️ Error: ${err.message || err}`);
+        await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
       }
       return { handled: `reply:${route.kind}` };
     }
@@ -1001,36 +1038,40 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
   try {
     if (cmd === "/start" || cmd === "/menu" || cmd === "/help") {
       await c.tg("setMyCommands", { commands: BOT_COMMANDS }).catch(() => {});
-      await showMenu(chatId, c, "home", null);
+      const v = menuView("home");
+      await c.tgSend(chatId, v.text, { reply_markup: v.reply_markup });
     } else if (cmd === "/status") await handleStatus(chatId, c, null);
-    else if (cmd === "/digest") await handleDigest(chatId, c);
-    else if (cmd === "/ci") await handleCiList(chatId, c);
-    else if (cmd === "/reply") await handleCheckReply(chatId, c, rest[0]);
-    else if (cmd === "/yt") await handleRepoBrowser(chatId, c, "yt-channels", "y", arg);
-    else if (cmd === "/labs") await handleRepoBrowser(chatId, c, "labs", "l", arg);
+    else if (cmd === "/digest") await handleDigest(chatId, c, null);
+    else if (cmd === "/ci") await handleCiList(chatId, c, null);
+    else if (cmd === "/reply") await handleCheckReply(chatId, c, null, rest[0]);
+    else if (cmd === "/yt") await handleRepoBrowser(chatId, c, "yt-channels", "y", arg, null);
+    else if (cmd === "/labs") await handleRepoBrowser(chatId, c, "labs", "l", arg, null);
     else if (cmd === "/inbox") await handleInboxDoc(chatId, c);
-    else if (cmd === "/report" || cmd === "/reports") await handleReportsList(chatId, c);
+    else if (cmd === "/report" || cmd === "/reports") await handleReportsList(chatId, c, null);
     else if (cmd === "/file") {
-      if (!arg) await c.tgSend(chatId, "⚙️ #SYSTEM\nUsage: /file CONSTRAINTS.md  or  /file yt-channels Arabic-with-Mohamed.md");
+      if (!arg) await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>/file CONSTRAINTS.md</code> or <code>/file yt-channels Arabic-with-Mohamed.md</code>");
       else if (ALL_REPOS.includes(rest[0]) && rest.length >= 2) {
         await handleFileDownload(chatId, c, rest[0], rest[0] === MAIN_REPO ? "linux-desktop" : "main", rest.slice(1).join(" "));
       } else await handleFileDownload(chatId, c, MAIN_REPO, "linux-desktop", arg);
     } else if (cmd === "/apk") {
       const branch = rest[0] === "debug" || rest[0] === "release" ? "" : rest[0] || "";
       const variant = rest[0] === "debug" || rest[1] === "debug" ? "debug" : "release";
-      await handleApk(chatId, c, branch, variant);
-    } else if (cmd === "/prs") await handlePrs(chatId, c);
+      await handleApk(chatId, c, null, branch, variant);
+    } else if (cmd === "/prs") await handlePrs(chatId, c, null);
     else if (cmd === "/merge") {
-      if (!/^\d+$/.test(arg)) await handlePrs(chatId, c);
-      else await handleMergeAsk(chatId, c, arg);
-    } else if (cmd === "/pause") await handlePauseResumeReset(chatId, c, "pause");
-    else if (cmd === "/resume") await handlePauseResumeReset(chatId, c, "resume");
-    else if (cmd === "/reset") await handlePauseResumeReset(chatId, c, "reset");
+      if (!/^\d+$/.test(arg)) await handlePrs(chatId, c, null);
+      else await handleMergeAsk(chatId, c, arg, null);
+    } else if (cmd === "/pause") await handlePauseResumeReset(chatId, c, null, "pause");
+    else if (cmd === "/resume") await handlePauseResumeReset(chatId, c, null, "resume");
+    else if (cmd === "/reset") await handlePauseResumeReset(chatId, c, null, "reset");
     else if (cmd === "/task") await handleNewTask(chatId, c, arg);
-    else if (cmd === "/backup") await handleBackup(chatId, c);
-    else await showMenu(chatId, c, "home", null);
+    else if (cmd === "/backup") await handleBackup(chatId, c, null);
+    else {
+      const v = menuView("home");
+      await c.tgSend(chatId, v.text, { reply_markup: v.reply_markup });
+    }
   } catch (err) {
-    await c.tgSend(chatId, `⚙️ #SYSTEM\n⚠️ Error: ${err.message || err}`);
+    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
   }
   return { handled: cmd };
 }
@@ -1039,7 +1080,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: 3 }), {
+      return new Response(JSON.stringify({ ok: true, version: 4 }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
