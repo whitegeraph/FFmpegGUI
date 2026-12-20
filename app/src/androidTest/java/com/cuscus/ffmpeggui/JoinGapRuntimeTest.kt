@@ -1052,7 +1052,7 @@ class JoinGapRuntimeTest {
             val inside = stages.filter { it.wallNs in gapFromNs..gapToNs }
             var darkMs = 0.0
             var darkBetween = "none"
-            var previousNs = gapFromNs
+            var previousNs: Long = gapFromNs
             var previousLabel = "gap.from"
             for (stage in inside) {
                 val span = (stage.wallNs - previousNs) / 1_000_000.0
