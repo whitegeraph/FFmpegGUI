@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -30,7 +30,7 @@ jobs:
       - name: Run full ten-minute real inference with sampled RSS
         run: |
           python3 desktop/scripts/check-stems-resources.py --java "$JAVA_HOME/bin/java" --classpath "$(cat desktop/build/runtime-classpath.txt)" --input /tmp/stems-bound/input.wav --model /tmp/stems-bound/bandit.onnx --output /tmp/stems-bound/result
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: stems-resource-proof
