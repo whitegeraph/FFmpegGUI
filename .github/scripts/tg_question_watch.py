@@ -196,15 +196,20 @@ def process_actor_messages(
     if not unseen:
         return [], None, None, False
 
+    # Check per-message first so a real question after an earlier routine message forwards cleanly by itself
+    question_msgs = [m for m in unseen if disp.classify_agent_reply(m[1]) == "question"]
     combined = "\n\n".join(txt.strip() for _, txt, _ in unseen if txt and txt.strip())
     newest_ts = unseen[-1][2]
     ts_str = datetime.fromtimestamp(newest_ts, tz=timezone.utc).strftime("%H:%M UTC") if newest_ts else ""
-    verdict = disp.classify_agent_reply(combined)
+    verdict = "question" if question_msgs else disp.classify_agent_reply(combined)
 
     if verdict == "question":
+        q_body = "\n\n".join(txt.strip() for _, txt, _ in (question_msgs or unseen) if txt and txt.strip())
+        q_ts = (question_msgs[-1][2] if question_msgs else newest_ts)
+        q_ts_str = datetime.fromtimestamp(q_ts, tz=timezone.utc).strftime("%H:%M UTC") if q_ts else ts_str
         return (
-            disp.render_question_html(actor, combined, ts_str),
-            disp.build_question_markup(actor, combined),
+            disp.render_question_html(actor, q_body, q_ts_str),
+            disp.build_question_markup(actor, q_body),
             newest_id,
             is_pending_direct,
         )
@@ -267,9 +272,9 @@ async def run_watch(dry_run: bool = False, replay_latest: bool = False) -> int:
 
             raw_incoming = [m for m in reversed(msgs) if not m.out]
             incoming_tuples = [
-                (m.id, (m.text or "").strip(), m.date.timestamp() if m.date else now_ts)
+                (m.id, (getattr(m, "raw_text", None) or m.text or "").strip(), m.date.timestamp() if m.date else now_ts)
                 for m in raw_incoming
-                if (m.text or "").strip()
+                if (getattr(m, "raw_text", None) or m.text or "").strip()
             ]
             media_only = [m for m in raw_incoming if (getattr(m, "photo", None) or getattr(m, "document", None))]
 
@@ -287,6 +292,7 @@ async def run_watch(dry_run: bool = False, replay_latest: bool = False) -> int:
                 new_cursor = max(new_cursor or 0, media_only[-1].id)
                 clear_pend = True
 
+            print(f"{actor}: last_id={last_id} unseen={len(incoming_tuples)} pending={is_pending} -> forward={len(chunks)} new_cursor={new_cursor}")
             if chunks:
                 forwarded_count += 1
                 if dry_run:

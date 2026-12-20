@@ -28,9 +28,15 @@ from pathlib import Path
 HEADER_RE = re.compile(r"^([A-Z_]+)\s*:\s*(.*)$")
 PR_NUM_RE = re.compile(r"/pull/(\d+)")
 DETAILS_SPLIT_RE = re.compile(r"\n+(?=(?:#+\s*)?details\b[:.\s(]*)", re.I)
-QUESTION_LINE_RE = re.compile(r"^\s*(?:[-*#>]\s*)*[*_`]*question\s+for\s+you[*_`]*\s*:\s*(.*)$", re.I)
+QUESTION_LINE_RE = re.compile(
+    r"^\s*(?:[-*#>]\s*|[^\w\s]\s*)*[*_`~]*questions?\s+for\s+(?:you|mohamed|owner)[*_`~]*(?:\s*[:\-—–?]+\s*[*_`~]*|\s*$)(.*)$",
+    re.I,
+)
 NONE_ANSWER_RE = re.compile(r"^(?:none|no|n/a|nothing)\b[\s.!—–-]*$", re.I)
-APPROVAL_PHRASE_RE = re.compile(r"\b(?:approve the card|approval card|need(?:s)? your (?:approval|go))\b", re.I)
+APPROVAL_PHRASE_RE = re.compile(
+    r"\b(?:approve the card|approval card|need(?:s)? your (?:approval|go|decision|call|input)|waiting (?:on|for) your (?:approval|go|decision|call|input|reply))\b",
+    re.I,
+)
 LETTER_OPT_RE = re.compile(r"^\s*(?:[-*]\s*)?[*_`]*([A-D])\s*[).:\-]\s+\S")
 NUMBER_OPT_RE = re.compile(r"^\s*(?:[-*]\s*)?[*_`]*([1-4])\s*[).:\-]\s+\S")
 
@@ -110,32 +116,41 @@ def extract_question_section(text: str) -> list[str]:
 
 
 def classify_agent_reply(text: str) -> str:
-    """Classify an agent reply after an inbox wake:
-    - 'question': has QUESTION FOR YOU with anything other than 'none', or asks for card approval -> forward immediately!
-    - 'routine_done': explicitly says QUESTION FOR YOU: none -> stay silent and stop waiting.
-    - 'interim': short progress note with no QUESTION FOR YOU yet -> keep waiting for final reply.
+    """Classify an agent reply (single message or multi-message burst):
+    - 'question': ANY QUESTION FOR YOU section is non-'none', asks for approval, or presents A/B/1/2 choices.
+    - 'routine_done': ALL QUESTION FOR YOU sections explicitly say 'none' (and no approval prompt).
+    - 'interim': short progress note with no QUESTION FOR YOU yet -> keep waiting.
     """
     clean = (text or "").strip()
     if not clean:
         return "interim"
 
     lines = clean.splitlines()
+    saw_routine_none = False
     for idx, line in enumerate(lines):
         m = QUESTION_LINE_RE.match(line)
         if not m:
             continue
-        ans = m.group(1).strip().strip("*_`").strip()
+        ans = m.group(1).strip().strip("*_`~").strip()
         if not ans:
             for nxt in lines[idx + 1 :]:
-                s = nxt.strip().strip("*_`").strip()
-                if s:
-                    ans = s
+                s = nxt.strip().strip("*_`~").strip()
+                if not s:
+                    continue
+                if re.match(r"^(?:#+\s*)?(?:details|brief|status)\b", s, re.I) or s == "---":
                     break
+                ans = s
+                break
         if not ans or NONE_ANSWER_RE.match(ans):
-            return "routine_done"
+            saw_routine_none = True
+            continue
         return "question"
 
     if APPROVAL_PHRASE_RE.search(clean):
+        return "question"
+    if saw_routine_none:
+        return "routine_done"
+    if "?" in clean and extract_option_choices(lines):
         return "question"
     return "interim"
 
@@ -489,7 +504,7 @@ async def _telethon_send_and_listen_async(
             if time.monotonic() - seen_first_at < 6 and time.monotonic() < deadline - 3:
                 continue
 
-            combined = "\n\n".join((m.text or "").strip() for m in incoming if (m.text or "").strip())
+            combined = "\n\n".join((getattr(m, "raw_text", None) or m.text or "").strip() for m in incoming if (getattr(m, "raw_text", None) or m.text or "").strip())
             ts = incoming[-1].date.strftime("%H:%M UTC") if incoming[-1].date else ""
             newest_id = incoming[-1].id
             verdict = classify_agent_reply(combined)
@@ -504,7 +519,7 @@ async def _telethon_send_and_listen_async(
         msgs = await client.get_messages(target, min_id=last_id, limit=10)
         incoming = [m for m in reversed(msgs) if not m.out]
         if incoming:
-            combined = "\n\n".join((m.text or "").strip() for m in incoming if (m.text or "").strip())
+            combined = "\n\n".join((getattr(m, "raw_text", None) or m.text or "").strip() for m in incoming if (getattr(m, "raw_text", None) or m.text or "").strip())
             ts = incoming[-1].date.strftime("%H:%M UTC") if incoming[-1].date else ""
             newest_id = incoming[-1].id
             if classify_agent_reply(combined) == "question":

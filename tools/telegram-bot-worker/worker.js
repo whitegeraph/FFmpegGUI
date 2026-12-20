@@ -5,7 +5,7 @@
 // - 1-tap A/B/C/D option buttons + smart plain-text & voice quick-router + End Task / Switch Turn / 2-tap Revert PR
 // - Mia & owner-chat: Live Card status, owner-chat file browser, 1-tap Huddle -> Ask Mia, free Whisper voice-to-Mia, 7-day token expiry tracker
 
-const VERSION = "8.0";
+const VERSION = "8.1";
 const DEFAULT_OWNER = "whitegeraph";
 const MAIN_REPO = "FFmpegGUI";
 const TRUSTED_REF = "linux-desktop";
@@ -1697,8 +1697,24 @@ export async function runCron(cronExpr, env, fetchImpl = fetch, now = new Date()
   }
 
   // Default / 5-minute cron (`*/5 * * * *`):
-  // 1) Reliably dispatch 5-min Pally/Hyv delayed question & late direct-reply watcher on protected linux-desktop
-  const watchDisp = await c.dispatchMainWorkflow("bot-agent-question-watch.yml", { dry_run: false, replay_latest: false });
+  // 1) Dispatch 5-min watcher ONLY if no Telethon workflow is already running/queued (never evict a live direct chat!)
+  const [inProgRes, queuedRes] = await Promise.all([
+    c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/runs?status=in_progress&per_page=10`),
+    c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/runs?status=queued&per_page=10`),
+  ]);
+  const activeRuns = [
+    ...(inProgRes.ok && Array.isArray(inProgRes.json?.workflow_runs) ? inProgRes.json.workflow_runs : []),
+    ...(queuedRes.ok && Array.isArray(queuedRes.json?.workflow_runs) ? queuedRes.json.workflow_runs : []),
+  ];
+  const telethonWorkflows = new Set([
+    "Agent inbox Telegram trigger",
+    "Bot direct agent chat & reply check",
+    "Bot delayed agent question watcher",
+  ]);
+  const telethonBusy = activeRuns.some((r) => telethonWorkflows.has(r.name));
+  const watchDisp = telethonBusy
+    ? { ok: true, skippedBusy: true }
+    : await c.dispatchMainWorkflow("bot-agent-question-watch.yml", { dry_run: false, replay_latest: false });
 
   // 2) Missed-webhook safety net + Daytime-only Stall Watchdog for INBOX.md & owner-chat/CHAT-MIA.md
   const [stateObj, inboxRes, inboxCommits, miaFile, miaCommits] = await Promise.all([
