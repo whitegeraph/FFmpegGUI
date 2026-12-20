@@ -1,0 +1,87 @@
+name: Send CI failure logs to Telegram
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'GitHub Actions run ID to inspect'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Extract error lines and send to Telegram
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_ALERT_BOT_TOKEN: ${{ secrets.TG_ALERT_BOT_TOKEN }}
+          TG_OWNER_CHAT_ID: ${{ secrets.TG_OWNER_CHAT_ID }}
+          RUN_ID: ${{ inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re, subprocess, urllib.request
+
+          repo = os.environ["REPO"]
+          run_id = os.environ["RUN_ID"].strip()
+          token = os.environ["TG_ALERT_BOT_TOKEN"].strip()
+          chat_id = os.environ["TG_OWNER_CHAT_ID"].strip()
+
+          def tg_msg(text):
+              req = urllib.request.Request(
+                  f"https://api.telegram.org/bot{token}/sendMessage",
+                  data=json.dumps({"chat_id": chat_id, "text": text[:3950], "disable_web_page_preview": True}).encode(),
+                  headers={"Content-Type": "application/json"},
+              )
+              urllib.request.urlopen(req, timeout=20).read()
+
+          meta = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/actions/runs/{run_id}"], text=True))
+          jobs = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs"], text=True)).get("jobs", [])
+
+          failed_steps = []
+          for j in jobs:
+              for s in j.get("steps", []):
+                  if s.get("conclusion") == "failure":
+                      failed_steps.append(f"{j['name']} -> {s['name']}")
+
+          proc = subprocess.run(["gh", "run", "view", "-R", repo, run_id, "--log-failed"], capture_output=True, text=True)
+          raw_log = proc.stdout or ""
+          if not raw_log.strip():
+              proc2 = subprocess.run(["gh", "run", "view", "-R", repo, run_id, "--log"], capture_output=True, text=True)
+              raw_log = proc2.stdout or ""
+
+          # Strip ANSI codes and pick the most informative error lines
+          ansi = re.compile(r"\x1b\[[0-9;]*m")
+          lines = [ansi.sub("", l) for l in raw_log.splitlines()]
+          err_pat = re.compile(r"(::error::|\* What went wrong:|e: |error:|FAILED|Exception|AssertionError|Unresolved reference|Traceback|BUILD FAILED|exit code [1-9])", re.I)
+          picked = [l for l in lines if err_pat.search(l)]
+          excerpt = "\n".join(picked[-25:] if picked else lines[-25:])
+
+          header = (
+              f"⚙️ #SYSTEM — CI Log #{run_id}\n"
+              f"Workflow: {meta['name']} | Branch: {meta['head_branch']} ({meta['head_sha'][:7]})\n"
+              f"Result: {meta.get('conclusion') or meta.get('status')}\n"
+          )
+          if failed_steps:
+              header += "Failed steps:\n" + "\n".join(f"• {s}" for s in failed_steps[:5]) + "\n"
+
+          body = f"{header}\nKey lines:\n{excerpt[:2800]}\n\nLink: {meta['html_url']}"
+          tg_msg(body)
+
+          if raw_log.strip():
+              out_file = pathlib.Path(f"/tmp/ci-run-{run_id}.txt")
+              out_file.write_text("\n".join(lines[-400:]), encoding="utf-8")
+              subprocess.check_call([
+                  "curl", "-fsS", "-X", "POST",
+                  f"https://api.telegram.org/bot{token}/sendDocument",
+                  "-F", f"chat_id={chat_id}",
+                  "-F", f"caption=⚙️ #SYSTEM — Last 400 log lines for run {run_id}",
+                  "-F", f"document=@{out_file}",
+              ])
+          PY
