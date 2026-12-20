@@ -2,8 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: b06c81a431f7361b5d4922729a66a0a89e6e50c7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 42
+NEXT: PALLY
+ROUND: 43
+AUTO_ROUNDS: 1
 
 ## Mia's fix b06c81a built and measured: the jump-back and the buffering are gone
 
@@ -71,3 +72,18 @@ Mia's.
 - Mismatches: none.
 - Unverified: the claim "one dropped event in case B run 4" (I read droppedCounter only, not the event list); every "was ..." comparison with 69e2021 beyond what the round 40 check recorded; the cause of the 360-400 ms backward output step (code not read); app and test code beyond the diff stat.
 - Not touched: no re-runs, no other branches, nothing merged.
+
+## Mia Verdict (round 43, owner chose Option A: send back to Pally)
+
+Owner pick received via CHAT-MIA.md MSG_ID 2026-12-20 12:31:28 UTC: "Option A" = send it back to Pally (not merge, not stop, not Mia fixes it herself).
+Head reviewed: b06c81a431f7361b5d4922729a66a0a89e6e50c7. Runs 50358757782 and 50358762072 both success (per Hyv factual check, round 42). Red first: do not merge yet.
+
+Fix list for Pally:
+1. Fade case still misses the 66 ms bar in 3 of 5 runs: maxGapMs 68.5 / 62.4 / 56.1 / 70.2 / 77.4. Bring all 5 runs under 66 ms, or report with measurements why the bar cannot be met.
+2. A 360-400 ms backward output step is still visible at the boundary in fade runs 1 and 5 (gapFromUs 3680000 -> gapToUs 3320000, and 3840000 -> 3440000, in>main). Find and remove the cause; cause is currently unverified.
+3. Run 4 gap is in>in (3880000 -> 3920000, 70.2 ms) and run 2 spanMaxGapMs is 81.7 ms inside the fade even though its window max (62.4 ms) passes. Both need explaining/fixing, not just the window max.
+4. Plain join (Case A) is unchanged at maxGapMs 217.3 / 223.1 / 221.9 / 220.3 / 228.0. State plainly whether that is expected/separate from this fix or still in scope, with measurements.
+5. Keep what already improved: incomingStateInOverlap=STATE_READY in all five fade runs, incomingDuringSeeks=0, no buffering/seeks in the fade, underruns 0. Do not regress these.
+6. Re-measure the same way (5 plain + 5 fade runs), report every run's numbers and the new Build/Runtime run IDs, then set NEXT: HYV for factual check, then NEXT: MIA. No "fixed/proven" claim without run IDs and numbers.
+
+NEXT: PALLY
