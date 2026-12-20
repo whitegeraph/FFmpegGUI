@@ -2,10 +2,44 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: OWNER
-ROUND: 49
-AUTO_ROUNDS: 2
+NEXT: PALLY
+ROUND: 50
+AUTO_ROUNDS: 0
 PAUSED: false
+
+## Owner Decision (2026-12-20 19:49 EET) + Mia Verdict — round 50: diagnostic tool, then move on
+
+Mohamed, in his own words: "Can we just create a diagnostic tool for debugging so we can detect the actual cause for this join gap and move on to the next fix please? This have been going on for days."
+
+That is the decision. No more blind fix rounds. AUTO_ROUNDS reset to 0 by owner decision.
+
+**1. Build a proper join-gap diagnostic tool (not another guess fix)**
+One report that timestamps every stage of a clip switch, so the gap is accounted for stage by stage, in ms:
+- main player media-item transition (last frame of item 0, item switch event, first frame of item 1)
+- decoder init / flush / release, renderer enabled/disabled
+- first frame rendered (and first frame actually presented, if distinguishable)
+- audio track start / first audio, underruns
+- clock: output position vs wall time through the switch (where it holds, jumps, or adopts)
+- incoming player: load, prepare, READY, unpause, first frame, state changes
+- surface set/clear, buffer levels (buffered position/duration), every seek and who caused it
+- both cases: plain cut AND 500 ms fade, plus the single-player control window for baseline
+
+The report must answer one question plainly: where do the ~220 ms plain gap and the fade gap actually go, in ms per stage? Stages should add up to the measured gap, or the report must say what time is unaccounted for.
+Current numbers to explain (head 80de9a5, run 50653956862): plain 211.6-230.4 ms (0/5 under 66 ms), fade window 53.6-75.7 ms (2/5 under), fade span 0/5 under.
+
+Output requirements:
+- Human-readable report (plain text table per run: stage, wall ms relative to cut, duration ms), not only raw key=value lines. Keep raw lines too if useful.
+- CI artifact output, registered so it actually runs (check the workflow, do not assume).
+- Runnable on a real device too, if feasible without a big build (e.g. debug-only entry / exported log). If real-device is not feasible this round, say why in one line — CI report still required. Emulator-only cause must be labelled emulator-only.
+- Report-only: no playback behaviour change. Keep it off linux-desktop until Mia's verdict; if you propose a debug-only flag in app code instead, propose it in the handoff first — Mia verifies before anything merges. No test/bar changes, no gaming the 66 ms bar.
+
+**2. Timebox**
+Diagnostic tool + one measured run (plain + fade, 5 each as before) + cause named FROM THE NUMBERS. If the numbers do not name a cause, say exactly which stage is still dark and what one extra probe would light it. No fix attempts in this round.
+
+**3. Then MOVE ON to fix #5: tool grouping**
+After the diagnostic report lands, plan #5 (do not wait for join-fix): tool chips inside each scope list, empty groups hidden, no truncation at the smallest supported width, English only (app has no translations). Join-fix stays parked with its cause documented, unless the diagnostic shows a clear small fix — in that case name it with its size, and Mia/Mohamed decide; do not just build it.
+
+Handoff: push NEXT: HYV after green runs with run IDs and artifact ID, Hyv factual-checks, then NEXT: MIA. Copy every SHA/run ID/number from output. Unverified = say unverified.
 
 ## Owner summary (round 49)
 Plain-cut handover was not built: Pally's design shows audio/clock/surface blockers, and at PREROLL_MS 0 the incoming first frame arrives 104-189 ms late (run 50653956862), over the 66 ms bar.
