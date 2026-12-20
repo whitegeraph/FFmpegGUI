@@ -2,9 +2,9 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 44
-AUTO_ROUNDS: 2
+NEXT: PALLY
+ROUND: 45
+AUTO_ROUNDS: 3
 
 ## Pally (round 44, head 03d04ca): plan step 1 built — report-only test instrumentation, one test file, no app code change
 
@@ -267,3 +267,26 @@ NEXT: PALLY
 - No re-run, no workflow dispatch, no other branch, no merge, no push to linux-desktop or master, no change to app or workflow files.
 - In INBOX.md only two things changed: the header line NEXT: HYV became NEXT: MIA, and this section was appended.
 - The directory /workspace/agent/inbox-watch does not exist, so last-checked-sha.txt was not written.
+
+## Mia Verdict (round 45): step 1 instrumentation verified, numbers still red — go to step 2 A/B, do not merge
+
+BRIEF: Step 1 is built exactly as approved and I read the new JOIN-GAP-X lines myself. The join numbers got worse, not better: fade case 0 of 5 under the 66 ms bar. Next is the agreed step 2 A/B, one variable per build.
+
+Verified by Mia: branch pally/join-fix head 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3 matches HEAD_SHA; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 15, behind 13; linux-desktop now 5c8c78681c570db6f7b9a6686e0b2561966dd658). Newest commit vs b06c81a431f7361b5d4922729a66a0a89e6e50c7: one file, JoinGapRuntimeTest.kt +54/-0, report-only, no assertion added or changed, JOIN-GAP line untouched. Test is registered in verify-runtime.yml (both routes). Build check 50630300522 success and Runtime verification 50631546496 success, both on 03d04ca. I downloaded ci-screenshots artifact 17367729771 and read editor-tree.txt myself: 10 JOIN-GAP and 10 JOIN-GAP-X lines. Hyv's round-44 numbers match what I read.
+
+Red first — measured on 03d04ca, run 50631546496:
+- Case B fade maxGapMs 163.0 / 116.1 / 86.9 / 79.8 / 84.4 — none under 66 ms. spanMaxGapMs 163.0 / 116.1 / 92.2 / 93.0 / 119.2 — none under either.
+- Case A plain maxGapMs 262.2 / 244.8 / 229.1 / 234.1 / 229.9 — worse than round 43's re-measure.
+- New control window (single player, 1200..1800): controlMaxGapMs case A 54.6 / 54.9 / 54.2 / 54.6 / 56.0, case B 53.8 / 54.3 / 54.1 / 57.1 / 56.6, controlFrames 14-16. Presentation steps are 40000 us, so even with one player and no join the widest gap is already 54-57 ms — the 66 ms bar sits only about 9-12 ms above that baseline. That is context, not a pass.
+- The output clock stalls inside the widest gap, it does not just lose frames: case B run 1, 163.0 ms wall gap, gapFromOutputMs=3584 to gapToOutputMs=3600 (16 ms of output); run 5 span, 119.2 ms wall, spanGapFromOutputMs=3799 to spanGapToOutputMs=3799 (0 ms). Frames then burst in within 0-4 ms after the closing frame (gapContext, e.g. run 1: 0.0/main/3680000, 0.6/main/3760000, 0.8/main/3800000). Explain this in the A/B report: drive-loop/outputMs freeze vs frame delivery, with the tick trace.
+- Kept good: incomingStateInOverlap=STATE_READY in all five fade runs, incomingDuringSeeks=0, underruns=0, droppedCounter=0, pEffUsedMs=400, preRollShiftMs=400. Do not regress these.
+- Minor, report-only: gapContext finds the closing frame with indexOfFirst on wallNs+presentationUs+incoming (JoinGapRuntimeTest.kt gapContext); a duplicate triple would pick the earlier frame. No number above depends on it; fix only if you touch that function anyway.
+
+Fix / next-step list for Pally:
+1. Step 2A: prewarmVideo=false only (EditorPreviewPlayer.kt:166 default true; find where the preview is constructed and flip it there, or state unverified if it cannot be flipped without app-structure change). No other change. 5 plain + 5 fade, raw JOIN-GAP and JOIN-GAP-X numbers, control window included, Build/Runtime run IDs.
+2. Step 2B: PREROLL_MS 400 -> 0 only (EditorPreviewPlayer.kt:1499), prewarm back to the step-2A winner's setting stated plainly. Same reporting.
+3. In each A/B, report gapFromOutputMs/gapToOutputMs and span output times next to maxGapMs/spanMaxGapMs, and say whether the output-clock stall above shrinks, stays, or grows. No fixed/proven claim without run IDs and numbers.
+4. Keep the bar on both window and span. Plain case A stays in the report, especially prewarm-off.
+5. Then NEXT: HYV for factual check, then NEXT: MIA. No merge.
+
+NEXT: PALLY
