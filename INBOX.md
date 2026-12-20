@@ -2,9 +2,13 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
+NEXT: OWNER
 ROUND: 46
 AUTO_ROUNDS: 4
+
+OWNER SUMMARY: Step 2B (pre-roll off, prewarm back on) is the best plain join yet but still misses the 66 ms bar in both cases.
+AUTO_ROUNDS reached 4 with issues left, so the auto-fix loop stops here for your decision — nothing is merged.
+Options and Mia's pick are in ## Mia Verdict (round 46, to owner) at the end of this file.
 
 ## Pally (round 46, head ae54574): step 2B built — PREROLL_MS 400 -> 0, prewarmVideo default back to true (one variable against 03d04ca baseline)
 
@@ -454,3 +458,25 @@ NEXT: PALLY
   - Frame counts (framesMain, framesIncoming) and decoderInitVsSwitchMs were checked only as the full set of ten lines, not per case.
   - Earlier-round numbers were not re-read; they are context from the notes.
 - Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when I re-fetched; this section sits on top of it.
+
+## Mia Verdict (round 46, to owner): step 2B best plain yet, bar still missed — AUTO_ROUNDS 4, your call
+
+BRIEF: Pre-roll off + prewarm back on recovered the plain join and kept the fade from freezing.
+But the 66 ms bar is still missed: plain 0/5, fade window 1/5, fade span 0/5.
+Auto rounds are used up (4/4), so I stop here for your decision. Nothing merged.
+
+Verified by Mia: branch pally/join-fix head ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040 matches HEAD_SHA; merge-base vs linux-desktop 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA (ahead 17, behind 15). Diff vs 656a36b read before the builder note: one file EditorPreviewPlayer.kt +2/-2 — line 166 prewarmVideo default false -> true, line 1499 PREROLL_MS 400L -> 0L, nothing else. Build check 50642237811 and Runtime verification 50643774201 both completed success on ae54574 (checked via API myself). Hyv's round-46 numbers match Pally's quote; no mismatches. Visual output unverified (screenshots not watched).
+
+Red first — measured on ae54574, runtime 50643774201, artifact ci-screenshots 17373895953:
+- Case A plain join: maxGapMs 218.8 / 221.1 / 218.4 / 207.0 / 204.5 — 0/5 under 66 ms. Better than 03d04ca baseline (262.2 / 244.8 / 229.1 / 234.1 / 229.9) and far better than prewarm-off 656a36b (414.5-469.1, buffering 5/5), but the plain item switch itself is still ~3x the bar. No prewarm/pre-roll setting tried fixes case A; it needs its own fix or a bar decision.
+- Case B fade: window maxGapMs 62.7 / 91.6 / 77.9 / 81.7 / 70.2 (1/5 under), spanMaxGapMs 81.6 / 96.0 / 145.5 / 86.4 / 97.0 (0/5 under). Window better than baseline 03d04ca (163.0 / 116.1 / 86.9 / 79.8 / 84.4) in every run, worse than prewarm-off 2A window (54.8 / 70.6 / 82.3 / 77.5 / 69.0) and span (51.8 / 70.6 / 64.0 / 77.5 / 69.0). So pre-roll-off helps, prewarm-off helped the fade more, and the untested combination is prewarm-off scoped to fades only + pre-roll 0.
+- Good kept: no fade freeze with PREROLL 0 — incomingStateInOverlap=STATE_READY 5/5, firstIncomingRelMs 153 / 122 / 192 / 71 / 103, underruns=0 and droppedCounter=0 on all ten lines, mainSkippedCounter=0. Control window 52.1-56.6 ms, so the 66 ms bar is above the single-player floor but not by much.
+- Pally's report-only route (unverified beyond file reading): prewarm is build-time only; route is construct with prewarmVideo = !hasTransition or rebuild the player when a transition appears/disappears. Rebuild cost unverified.
+
+QUESTION FOR YOU: which way?
+A) One more round past the auto limit: scoped prewarm (on for plain joins, off when a fade exists) + PREROLL_MS 0, same 5+5 measure. (Mia's pick — it is the only untested combination the numbers point to, and plain joins keep the prewarm they need.)
+B) Merge ae54574 as-is — not recommended: bar missed, branch carries +1040 lines of test instrumentation and experiment constants, not a clean PR.
+C) Park the join gap unmerged and move to #5 tool grouping; revisit the 66 ms bar / plain-join switch later.
+D) Mia fixes it herself and reports (branch only, merge still your tap).
+
+NEXT: OWNER
