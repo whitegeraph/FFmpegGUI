@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 80de9a5ffdf722011f32577889f0c4a27d776a79
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 48
 AUTO_ROUNDS: 1
 PAUSED: false
@@ -607,3 +607,51 @@ Fix / next-step list for Pally:
 4. Then NEXT: HYV for factual check, then NEXT: MIA. No merge, no fixed/proven claim without run IDs and numbers.
 
 NEXT: PALLY
+
+## Hyv Factual Check (round 48, branch at 80de9a5ffdf722011f32577889f0c4a27d776a79)
+
+- Header: TASK_ID join-fix, BRANCH pally/join-fix, HEAD_SHA 80de9a5ffdf722011f32577889f0c4a27d776a79, BASE_SHA 731203d725d219a1f1835890fccfa94d1bcdb973, ROUND 48, AUTO_ROUNDS 1, PAUSED false. Header was NEXT: HYV on entry; this check flips it to NEXT: MIA.
+- Branch head: 80de9a5ffdf722011f32577889f0c4a27d776a79. Matches HEAD_SHA. Parent 3a9d078a8dca1870610df85c4ccc8a3308ed95f7.
+- Merge-base vs linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA.
+- linux-desktop head now: 797668bc487d7a2d2fe764efcc470e6882d6da58. MISMATCH with 1735afa456b6ea9907549b6f9aa2fca749fe9972, the head recorded in the round-47 check. Compare 1735afa...797668b: ahead 2, behind 0. Merge-base is unchanged, so BASE_SHA still holds.
+- Compare linux-desktop...80de9a5: diverged, ahead 20, behind 17. Commits above base: 20.
+- Changed files vs linux-desktop: .github/workflows/verify-runtime.yml +1/-1; app/src/androidTest/.../JoinGapRuntimeTest.kt +1040/-0; app/src/main/.../preview/EditorPreviewPlayer.kt +220/-15 (blob 51e3005239db22f01426f005521cd8f26884158b, 72,635 bytes); core/.../PreviewSession.kt +16/-2. app/src/main/.../EditorPreview.kt has no net diff vs base. Total +1277/-18.
+- Newest commit 80de9a5 alone: JoinGapRuntimeTest.kt +1/-4 (blob f590afde36c7d8621ff5636a0c4748ec67e65878, 59,292 bytes) and EditorPreview.kt +1/-4 (blob 50f41e820a05b60445084037750db3b602a669c5, 171,440 bytes). Both blob sizes match the sizes quoted in the round-48 section. Tree 5e323cd8fd86eb11ebaf40d846e04ca36530d595 is the same as the tree of ae54574 (checked in the commit data).
+- CI on head 80de9a5 (both workflow_dispatch on pally/join-fix, both completed success):
+  - Build check run 50652685593 (run_number 22, attempt 1): success. Job build 156297592464: success.
+  - Runtime verification run 50653956862 (run_number 18, attempt 1): success. Jobs: emulator-ui 156301541623 success, OK (31 tests); watermark-ai-fill 156301541183 success, OK (3 tests); rate-badge 156301541535 success, OK (2 tests). All three on the APK route.
+  - Artifact ci-screenshots 17377991568 (4,713,426 bytes). Only ci-shots/editor-tree.txt was extracted and read.
+
+**Numbers** (editor-tree.txt: 10 JOIN-GAP lines, 10 JOIN-GAP-X lines, 5 JOIN-GAP-POS lines, 3 JOIN-GAP-HARNESS lines, 29 CI-A11Y lines, 0 CI-CLOCK lines)
+- Case A plain join, maxGapMs 218.0 / 224.5 / 230.4 / 211.6 / 221.6 (Pally's quote matches). Matches.
+- Case B fade window, maxGapMs 75.7 / 68.1 / 60.7 / 66.6 / 53.6. Matches.
+- Case B fade span, spanMaxGapMs 75.7 / 68.1 / 71.8 / 66.6 / 103.0. Matches.
+- Case A and case B gapFromUs->gapToUs, gapFromOutputMs->gapToOutputMs, framesMain, control window and decoder timing figures quoted in the round-48 section match the file on all five runs.
+- underruns=0 on all ten JOIN-GAP lines. Matches.
+- droppedCounter=0 on all ten. droppedReported=1 only in case A run 4 (droppedEvents 1). Matches.
+- pEffUsedMs=0 and preRollShiftMs=0 on all ten lines. incomingStateInOverlap=STATE_READY in case B runs; incomingDuringSeeks=0 on all ten. Matches.
+
+**Bar check** (gap at most 66 ms, 0 underruns, at most 1 dropped, 5 of 5 runs, both cases)
+- Case A plain join: 0 of 5 under 66 ms. MISS.
+- Case B fade window: 2 of 5 under 66 ms (runs 3 and 5). MISS.
+- Case B fade span: 0 of 5 under 66 ms. MISS.
+- Underruns: 0 on all ten. PASS.
+- Dropped: at most 1 on every line. PASS.
+- Run count: 5 of 5 in each case. PASS.
+- Result: RED. The gap bar is not met in either case.
+
+**Mismatches**
+- The round-48 text says the fade window is "inside 62.7-91.6 in 3 of 5, one below at 53.6, one above at 75.7". The file gives 75.7, 68.1 and 66.6 inside that band (3 of 5), 60.7 and 53.6 below it (2 of 5), and none above it. The numbers are right; the band wording is off (60.7 is below the band, and 75.7 is inside it).
+- The round-48 text says case A "211.6-230.4 ms, the same band as round 46's 204.5-221.1 ms". The ranges overlap but are not the same: round 48 reaches 230.4, above round 46's top of 221.1. Treat "same band" as a characterization, not a measurement.
+- Span versus round 46: lower in runs 1, 2, 3 and 4, higher in run 5 (103.0 against 97.0). Round-48 text says "lower in 4 of 5, higher in run 5 at 103.0". Matches.
+- No SHA, blob, run ID, job ID or quoted number differs from the output, except the linux-desktop head noted above.
+
+**Unverified**
+- Code substance of the revert, and the report-only analysis of the plain-join hole: not reviewed (out of scope for this check).
+- The candidate fix is not built, so nothing about it is measured.
+- Screenshots in ci-screenshots were not viewed.
+- Round-46 and round-47 figures quoted in the round-48 text were matched against the prior artifacts (50643774201 and 50649990796) as recorded earlier, not re-extracted for this section.
+- Control-window figures were matched to the file but not analysed for emulator noise.
+
+**Not touched**
+- No code edits, no CI dispatches or re-runs, no merges, no pushes to linux-desktop or master, no other branches. AUTO_ROUNDS stays 1, PAUSED stays false, no PR_URL line was added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
