@@ -20,6 +20,10 @@ on:
         description: 'Send a single test ping to the owner BotFather alert bot'
         type: boolean
         default: false
+      wake_target:
+        description: 'Optional manual wake override (PALLY or HYV)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -56,11 +60,13 @@ jobs:
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_FORCE: ${{ inputs.force }}
           INPUT_TEST_ALERT: ${{ inputs.test_alert }}
+          INPUT_WAKE_TARGET: ${{ inputs.wake_target }}
         run: |
           ARGS="--inbox INBOX.md --max-auto-rounds 4"
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$INPUT_DRY_RUN" = "true" ]; then ARGS="$ARGS --dry-run"; fi
             if [ "$INPUT_FORCE" = "true" ]; then ARGS="$ARGS --force"; fi
             if [ "$INPUT_TEST_ALERT" = "true" ]; then ARGS="$ARGS --test-alert"; fi
+            if [ -n "$INPUT_WAKE_TARGET" ]; then ARGS="$ARGS --wake-target $INPUT_WAKE_TARGET"; fi
           fi
           python .github/scripts/inbox_dispatch.py $ARGS
