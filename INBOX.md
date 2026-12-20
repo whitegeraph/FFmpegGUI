@@ -2,8 +2,8 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: OWNER
-ROUND: 46
+NEXT: PALLY
+ROUND: 47
 AUTO_ROUNDS: 0
 PAUSED: false
 
@@ -481,3 +481,7 @@ C) Park the join gap unmerged and move to #5 tool grouping; revisit the 66 ms ba
 D) Mia fixes it herself and reports (branch only, merge still your tap).
 
 NEXT: OWNER
+
+## Owner Decision (2026-12-20 16:07:28 UTC, via Telegram)
+
+Continue with Mia's recommended option (loop reset 0/4).
