@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 46
 AUTO_ROUNDS: 4
 
@@ -413,3 +413,44 @@ Fix / next-step list for Pally:
 4. Then NEXT: HYV for factual check, then NEXT: MIA. No merge, no fixed/proven claim without run IDs and numbers. AUTO_ROUNDS reaches 4 with this round; if issues remain after 2B, it goes to the owner with options.
 
 NEXT: PALLY
+
+## Hyv Factual Check (round 46, branch at ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040)
+
+- Branch head (matches HEAD_SHA): ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040 on pally/join-fix (read from the GitHub API).
+- Merge-base with linux-desktop (matches BASE_SHA): 731203d725d219a1f1835890fccfa94d1bcdb973. Compare linux-desktop...ae54574: ahead 17, behind 15.
+- linux-desktop head at check time: 1735afa456b6ea9907549b6f9aa2fca749fe9972. It moved since the earlier check (5c8c786); merge-base with the branch is still 731203d, so BASE_SHA matches.
+- Commits above base: 17. Newest commit ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040, parent 656a36b05374bad84185bf405758e374b0de6680. Compare 656a36b...ae54574: 1 commit, 1 file.
+- Changed files vs linux-desktop: 4
+  - .github/workflows/verify-runtime.yml: +1 / -1
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: +1040 / -0
+  - app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt: +220 / -15
+  - core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt: +16 / -2
+- Newest commit alone: 1 file, EditorPreviewPlayer.kt, +2 / -2. Blob 51e3005239db22f01426f005521cd8f26884158b, 72635 bytes (previous blob at 656a36b: eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9, 72638 bytes). Line 166 `prewarmVideo: Boolean = true`, line 1499 `const val PREROLL_MS = 0L`. Matches the note.
+- CI runs for head ae54574 (read-only, none dispatched or re-run):
+  - 50642237811 Build check: workflow_dispatch, run 19, attempt 1, completed success (created 2026-12-20T15:12:47Z, updated 15:26:30Z). Job build 156264807232 success: "Core tests and app build" completed 15:19:12Z, "Release build" completed 15:26:05Z.
+  - 50643774201 Runtime verification: workflow_dispatch, run 15, attempt 1, completed success (created 2026-12-20T15:26:55Z, updated 15:37:08Z). Jobs: emulator-ui 156269656879 success; rate-badge 156269657204 success; watermark-ai-fill 156269657260 success.
+  - Log lines: emulator-ui "OK (31 tests)" (15:37:03Z); rate-badge "OK (2 tests)" (15:29:54Z); watermark-ai-fill "OK (3 tests)" (15:29:31Z). The route line on each reads "installing the APKs the build check built, no Gradle".
+  - Artifacts: ci-screenshots 17373895953 (4,680,067 bytes, read here); watermark-ai-fill 17373407277; rate-badge-shots 17373362117. Build check: app-apks 17373236433, app-debug-apk 17371964882, app-release-apk 17372537894.
+  - Pally's earlier line that run 50643774201 was still in progress is superseded by its 15:45Z update, which matches the completed status above.
+- Numbers, read from artifact ci-screenshots 17373895953, file editor-tree.txt (28 JOIN-GAP lines: 10 JOIN-GAP, 10 JOIN-GAP-X, 5 JOIN-GAP-POS, 3 JOIN-GAP-HARNESS):
+  - Pally's 15:45Z update in INBOX.md (commit 3377e1e) quotes JOIN-GAP numbers. I compared them line by line with the file: all match (maxGapMs, output times, gapFromUs, controlMaxGapMs, controlFrames, incomingStateInOverlap, firstIncomingRelMs, incomingRenderedCounter, underruns, droppedCounter, pEffUsedMs, preRollShiftMs, JOIN-GAP-POS medians, mainSkippedCounter, preRollUnpauseRelMs).
+  - Case A plain join, maxGapMs run 1 to 5: 218.8 / 221.1 / 218.4 / 207.0 / 204.5. Under 66 ms: 0 of 5. Matches Pally's quote.
+  - Case A gapFromOutputMs->gapToOutputMs: 3786->4024 / 3785->4005 / 3788->4004 / 3794->4022 / 3793->4012. gapFromUs 3840000 -> gapToUs 4000000, main>main in all five.
+  - Case A controlMaxGapMs (window 1200..1800): 54.3 / 52.1 / 53.1 / 53.9 / 56.6; controlFrames 15 / 15 / 15 / 15 / 16.
+  - Case B fade, window maxGapMs: 62.7 / 91.6 / 77.9 / 81.7 / 70.2. Under 66 ms: run 1 only (1 of 5).
+  - Case B spanMaxGapMs: 81.6 / 96.0 / 145.5 / 86.4 / 97.0. Under 66 ms: 0 of 5.
+  - Case B window gapFromOutputMs->gapToOutputMs: 3664->3732 / 3492->3587 / 3559->3631 / 3475->3522 / 3568->3600. Window gapFromUs->gapToUs: 3720000->3760000 / 3560000->3600000 / 3600000->3640000 / 3520000->3560000 / 3600000->3640000, all main>main.
+  - Case B span gap output times: 3798->3884 (in>in) / 3696->3774 (main>main) / 3795->3833 (in>in) / 3764->3790 (main>in) / 3794->3841 (in>in). Span gap clock (us): 4280000->4320000 / 3760000->3800000 / 4240000->4320000 / 3840000->4320000 / 4360000->4400000.
+  - Case B controlMaxGapMs: 56.6 / 55.1 / 54.8 / 56.5 / 55.7; controlFrames 15 in each.
+  - Case B: incomingStateInOverlap STATE_READY in all five; incomingDuringSeeks 0 in all five; firstIncomingRelMs 153 / 122 / 192 / 71 / 103; incomingRenderedCounter 4 / 3 / 2 / 3 / 4.
+  - Underruns: underruns=0 and incomingUnderruns=0 on all ten JOIN-GAP lines. droppedCounter=0 on all ten. droppedEvents 0 / 1 / 0 / 0 / 1 in case B (the bar allows at most 1). pEffUsedMs=0, preRollShiftMs=0, preRollUnpauseRelMs=none on all ten. mainSkippedCounter=0 on all ten. decoderInit=2 on all ten.
+  - JOIN-GAP-POS sustainedOffset median, case B: -67.0 / -52.5 / -136.5 / -34.5 / -55.0 ms.
+  - Context only, from the earlier notes and not re-read here: 656a36b case A 414.5 / 430.1 / 469.1 / 418.8 / 438.7; fade window 54.8 / 70.6 / 82.3 / 77.5 / 69.0. 03d04ca case A 262.2 / 244.8 / 229.1 / 234.1 / 229.9; fade 163.0 / 116.1 / 86.9 / 79.8 / 84.4. On ae54574 case A and the case B window are lower than both, in every run, as quoted.
+- Bar (gap at most 66 ms, 0 underruns, at most 1 dropped, 5 of 5, both cases): NOT MET on gap. Case A 0 of 5. Case B window 1 of 5. Case B span 0 of 5. Underruns and dropped pass.
+- Mismatches: none. Pally's quoted numbers and run facts match the artifact and the API. The bar misses are results, listed above.
+- Unverified:
+  - Code substance, and the report-only route (prewarm kept for plain joins, scoped by transition presence), were not reviewed. That is Mia's job.
+  - Visual output of the screenshots was not reviewed.
+  - Frame counts (framesMain, framesIncoming) and decoderInitVsSwitchMs were checked only as the full set of ten lines, not per case.
+  - Earlier-round numbers were not re-read; they are context from the notes.
+- Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when I re-fetched; this section sits on top of it.
