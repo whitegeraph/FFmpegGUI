@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Dispatch agent-inbox handoffs from GitHub Actions to Telegram.
 
-Reads INBOX.md on branch `agent-inbox` and:
-- Wakes @PallyAI_bot on NEXT: PALLY (via spare Telegram account / Telethon).
-- Wakes @usehyvbot on NEXT: HYV (via spare Telegram account / Telethon).
-- Logs no-op on NEXT: MIA (Mia polls INBOX.md) and NEXT: NONE.
-- Sends owner notification via BotFather alert bot on NEXT: OWNER, circuit-breaker trip, or error.
+Supports:
+- PAUSED: true header (freezes auto-wakes until resumed)
+- Explicit --wake-target PALLY|HYV override for /wake commands from Telegram
+- Duplicate guard including AUTO_ROUNDS and PAUSED state
+- Dual 4-round circuit breaker (AUTO_ROUNDS header + git log backstop)
+- Inline tap-buttons on owner alerts (Merge PR, Get APK, Full Inbox, Status, Reset)
 """
 
 from __future__ import annotations
@@ -17,13 +18,12 @@ import os
 import re
 import subprocess
 import sys
-import urllib.error
-import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
 HEADER_RE = re.compile(r"^([A-Z_]+)\s*:\s*(.*)$")
+PR_NUM_RE = re.compile(r"/pull/(\d+)")
 BOT_TARGETS = {
     "PALLY": "@PallyAI_bot",
     "HYV": "@usehyvbot",
@@ -40,11 +40,12 @@ class InboxHeader:
     next_actor: str = "NONE"
     round_num: str = "0"
     auto_rounds: int = 0
+    paused: bool = False
     pr_url: str = ""
     summary_lines: tuple[str, ...] = ()
 
-    def dedupe_key(self) -> tuple[str, str, str, str]:
-        return (self.task_id, self.next_actor, self.head_sha, self.round_num)
+    def dedupe_key(self) -> tuple[str, str, str, str, int, bool]:
+        return (self.task_id, self.next_actor, self.head_sha, self.round_num, self.auto_rounds, self.paused)
 
 
 def _clean_val(raw: str) -> str:
@@ -84,9 +85,12 @@ def parse_inbox(text: str) -> InboxHeader:
 
     auto_raw = fields.get("AUTO_ROUNDS", "0")
     try:
-        auto_rounds = int(re.match(r"^\d+", auto_raw).group(0)) if re.match(r"^\d+", auto_raw) else 0
+        m_num = re.match(r"^\d+", auto_raw)
+        auto_rounds = int(m_num.group(0)) if m_num else 0
     except ValueError:
         auto_rounds = 0
+
+    paused = fields.get("PAUSED", "false").lower() == "true"
 
     return InboxHeader(
         task_id=fields.get("TASK_ID", "unknown"),
@@ -96,6 +100,7 @@ def parse_inbox(text: str) -> InboxHeader:
         next_actor=fields.get("NEXT", "NONE").upper(),
         round_num=fields.get("ROUND", "0"),
         auto_rounds=auto_rounds,
+        paused=paused,
         pr_url=fields.get("PR_URL", ""),
         summary_lines=tuple(summary),
     )
@@ -114,7 +119,6 @@ def git_show_inbox(ref: str, inbox_path: str = "INBOX.md") -> str | None:
 
 
 def count_consecutive_pally_rounds(task_id: str, inbox_path: str = "INBOX.md", limit: int = 25) -> int:
-    """Count distinct ROUND values with NEXT: PALLY for `task_id` since last OWNER/NONE/other task."""
     proc = subprocess.run(
         ["git", "rev-list", f"--max-count={limit}", "HEAD"],
         capture_output=True,
@@ -135,7 +139,9 @@ def count_consecutive_pally_rounds(task_id: str, inbox_path: str = "INBOX.md", l
         hdr = parse_inbox(content)
         if hdr.task_id != task_id:
             break
-        if hdr.next_actor in ("OWNER", "NONE"):
+        if hdr.next_actor in ("OWNER", "NONE") or hdr.auto_rounds == 0:
+            if hdr.next_actor == "PALLY" and hdr.auto_rounds == 0:
+                seen_pally_rounds.add((hdr.round_num, hdr.head_sha))
             break
         if hdr.next_actor == "PALLY":
             seen_pally_rounds.add((hdr.round_num, hdr.head_sha))
@@ -159,13 +165,37 @@ def check_circuit_breaker(
     return False, ""
 
 
-def build_agent_wake_message(hdr: InboxHeader, repo: str, max_auto_rounds: int) -> str:
+def build_agent_wake_message(hdr: InboxHeader, actor: str, repo: str, max_auto_rounds: int) -> str:
     short_sha = hdr.head_sha[:7] if hdr.head_sha != "unknown" else "unknown"
     return (
-        f"INBOX.md updated on {repo} (branch agent-inbox) — NEXT: {hdr.next_actor}\n"
+        f"INBOX.md updated on {repo} (branch agent-inbox) — NEXT: {actor}\n"
         f"Task: {hdr.task_id} | Branch: {hdr.branch} | Head: {short_sha} | Round: {hdr.round_num} | Auto-rounds: {hdr.auto_rounds}/{max_auto_rounds}\n"
         f"Please read INBOX.md on branch agent-inbox in https://github.com/{repo} and take your turn."
     )
+
+
+def build_owner_alert_markup(hdr: InboxHeader, tripped: bool = False) -> dict:
+    rows: list[list[dict[str, str]]] = []
+    if hdr.pr_url:
+        m = PR_NUM_RE.search(hdr.pr_url)
+        if m:
+            pr_num = m.group(1)
+            rows.append([{"text": f"🔀 Merge PR #{pr_num}", "callback_data": f"m:ask:{pr_num}"}])
+    if tripped:
+        rows.append([{"text": "🔄 Reset Rounds (0/4) & Continue", "callback_data": "act:reset"}])
+    rows.append(
+        [
+            {"text": "📱 Get APK", "callback_data": "act:apk"},
+            {"text": "📄 Full Inbox", "callback_data": "act:inbox"},
+        ]
+    )
+    rows.append(
+        [
+            {"text": "📊 Status", "callback_data": "act:status"},
+            {"text": "⏸ Pause Loop", "callback_data": "act:pause"},
+        ]
+    )
+    return {"inline_keyboard": rows}
 
 
 def build_owner_alert_message(hdr: InboxHeader, repo: str, reason: str | None = None) -> str:
@@ -187,19 +217,25 @@ def build_owner_alert_message(hdr: InboxHeader, repo: str, reason: str | None = 
     return "\n".join(parts)
 
 
-def send_botfather_alert(text: str, bot_token: str | None = None, chat_id: str | None = None) -> None:
+def send_botfather_alert(
+    text: str,
+    reply_markup: dict | None = None,
+    bot_token: str | None = None,
+    chat_id: str | None = None,
+) -> None:
     token = bot_token if bot_token is not None else os.environ.get("TG_ALERT_BOT_TOKEN", "").strip()
     cid = chat_id if chat_id is not None else os.environ.get("TG_OWNER_CHAT_ID", "").strip()
     if not token or not cid:
         raise RuntimeError("Missing TG_ALERT_BOT_TOKEN or TG_OWNER_CHAT_ID")
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = json.dumps(
-        {
-            "chat_id": cid,
-            "text": text[:4000],
-            "disable_web_page_preview": True,
-        }
-    ).encode("utf-8")
+    body_obj: dict = {
+        "chat_id": cid,
+        "text": text[:4000],
+        "disable_web_page_preview": True,
+    }
+    if reply_markup:
+        body_obj["reply_markup"] = reply_markup
+    payload = json.dumps(body_obj).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=payload,
@@ -251,6 +287,7 @@ def dispatch(
     dry_run: bool = False,
     force: bool = False,
     test_alert: bool = False,
+    wake_target: str = "",
     telethon_sender=send_spare_telegram_message,
     alert_sender=send_botfather_alert,
 ) -> tuple[int, str]:
@@ -258,10 +295,30 @@ def dispatch(
         msg = f"✅ Test alert from {repo} GitHub Actions — your owner alert bot is connected."
         if dry_run:
             return 0, f"[DRY RUN] Would send test alert: {msg}"
-        alert_sender(msg)
+        alert_sender(msg, None)
         return 0, "Sent live test alert via BotFather alert bot."
 
     hdr = parse_inbox(inbox_text)
+    explicit_actor = wake_target.strip().upper()
+
+    if explicit_actor in BOT_TARGETS:
+        target = BOT_TARGETS[explicit_actor]
+        wake_msg = build_agent_wake_message(hdr, explicit_actor, repo, max_auto_rounds)
+        if dry_run:
+            return 0, f"[DRY RUN] Would force-wake {target}: {wake_msg}"
+        try:
+            telethon_sender(target, wake_msg)
+            return 0, f"Force-woke {target} for task={hdr.task_id}."
+        except Exception as exc:
+            err_msg = f"⚠️ Manual wake to {target} failed ({type(exc).__name__}: {exc}). Tap {target} once."
+            try:
+                alert_sender(err_msg, None)
+            except Exception:
+                pass
+            return 1, f"Telethon failed ({exc})."
+
+    if hdr.paused:
+        return 0, f"Loop is PAUSED (task={hdr.task_id}, next={hdr.next_actor}); skipping wake."
 
     if not force and prev_inbox_text is not None:
         prev_hdr = parse_inbox(prev_inbox_text)
@@ -271,14 +328,15 @@ def dispatch(
     tripped, reason = check_circuit_breaker(hdr, max_auto_rounds, consecutive_pally_count)
     if tripped:
         alert_msg = build_owner_alert_message(hdr, repo, reason=reason)
+        markup = build_owner_alert_markup(hdr, tripped=True)
         if dry_run:
             return 0, f"[DRY RUN] Circuit breaker tripped ({reason}). Would alert owner."
-        alert_sender(alert_msg)
+        alert_sender(alert_msg, markup)
         return 0, f"Circuit breaker tripped ({reason}); alerted owner."
 
     if hdr.next_actor in BOT_TARGETS:
         target = BOT_TARGETS[hdr.next_actor]
-        wake_msg = build_agent_wake_message(hdr, repo, max_auto_rounds)
+        wake_msg = build_agent_wake_message(hdr, hdr.next_actor, repo, max_auto_rounds)
         if dry_run:
             return 0, f"[DRY RUN] Would wake {target}: {wake_msg}"
         try:
@@ -291,7 +349,7 @@ def dispatch(
                 f"Tap {target} once and send 'check INBOX.md'."
             )
             try:
-                alert_sender(err_msg)
+                alert_sender(err_msg, None)
             except Exception as alert_exc:
                 return 1, f"Telethon failed ({exc}) AND alert fallback failed ({alert_exc})."
             return 1, f"Telethon failed ({exc}); sent owner fallback alert."
@@ -301,9 +359,10 @@ def dispatch(
 
     if hdr.next_actor == "OWNER":
         alert_msg = build_owner_alert_message(hdr, repo)
+        markup = build_owner_alert_markup(hdr, tripped=False)
         if dry_run:
             return 0, f"[DRY RUN] Would send owner alert:\n{alert_msg}"
-        alert_sender(alert_msg)
+        alert_sender(alert_msg, markup)
         return 0, f"Alerted owner for task={hdr.task_id} round={hdr.round_num}."
 
     if hdr.next_actor == "NONE":
@@ -312,7 +371,7 @@ def dispatch(
     unknown_msg = f"⚠️ Unknown NEXT value in {repo} INBOX.md: '{hdr.next_actor}' (task={hdr.task_id})."
     if dry_run:
         return 0, f"[DRY RUN] {unknown_msg}"
-    alert_sender(unknown_msg)
+    alert_sender(unknown_msg, None)
     return 0, unknown_msg
 
 
@@ -324,6 +383,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--test-alert", action="store_true")
+    parser.add_argument("--wake-target", default="")
     args = parser.parse_args()
 
     inbox_path = Path(args.inbox)
@@ -349,6 +409,7 @@ def main() -> int:
         max_auto_rounds=args.max_auto_rounds,
         dry_run=args.dry_run,
         force=args.force,
+        wake_target=args.wake_target,
     )
     print(msg)
     return code
