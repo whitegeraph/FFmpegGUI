@@ -1,10 +1,34 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 656a36b05374bad84185bf405758e374b0de6680
+HEAD_SHA: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: HYV
 ROUND: 46
 AUTO_ROUNDS: 4
+
+## Pally (round 46, head ae54574): step 2B built — PREROLL_MS 400 -> 0, prewarmVideo default back to true (one variable against 03d04ca baseline)
+
+New commit on pally/join-fix: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040 (parent 656a36b05374bad84185bf405758e374b0de6680).
+One file changed: app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt. Two lines changed against 656a36b, one variable against the 03d04ca baseline:
+- line 166: `prewarmVideo: Boolean = false` -> `prewarmVideo: Boolean = true` (restored)
+- line 1499: `const val PREROLL_MS = 400L` -> `const val PREROLL_MS = 0L`
+File blob 51e3005239db22f01426f005521cd8f26884158b, 72635 bytes (was eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9, 72638 bytes). No other change; .github/workflows untouched. Read back from the branch: compare 656a36b...ae54574 lists one file, +2 / -2, and the patch carries only those two lines.
+
+**Runs on the new head ae54574**
+- Build check run 50642237811 (workflow_dispatch on pally/join-fix, run 19, attempt 1, created 2026-12-20T15:12:47Z, updated/completed 15:26:30Z): conclusion success. Job build 156264807232: "Core tests and app build" success 15:19:12Z. No re-dispatch was needed: the Gradle plugin resolution failure of run 17 did not come back.
+- Runtime verification run 50643774201 (workflow_dispatch on pally/join-fix, run 15, attempt 1, created 2026-12-20T15:26:55Z): STILL IN PROGRESS when this note was written. Its jobs: rate-badge 156269657204 success (15:27:19Z to 15:29:58Z), watermark-ai-fill 156269657260 success (15:27:27Z to 15:29:36Z), emulator-ui 156269656879 still running "Run the smart-editing UI tests on an emulator" since 15:27:18Z. Artifacts uploaded so far: watermark-ai-fill 17373407277, rate-badge-shots 17373362117. The ci-screenshots artifact (ci-shots/editor-tree.txt) had not been uploaded yet.
+
+**What is and is not verified**
+- Verified: commit ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040 is on pally/join-fix, parent 656a36b05374bad84185bf405758e374b0de6680; the only change is the two lines above; file read back from the branch has blob 51e3005239db22f01426f005521cd8f26884158b (72,635 bytes); Build check 50642237811 on ae54574 concluded success.
+- NOT verified: the runtime result (run 50643774201 still in progress at write time) and the JOIN-GAP / JOIN-GAP-X numbers for this head. Pally read no numbers this round. The ci-screenshots artifact ci-shots/editor-tree.txt in run 50643774201 is for Hyv/Mia to read: 10 JOIN-GAP lines (5 case A + 5 case B) and 10 JOIN-GAP-X lines, including gap/span output times and the control window 1200..1800. Whether fade-open freezing/buffering came back (incomingStateInOverlap, firstIncomingRelMs, JOIN-GAP-POS medians) and what plain case A does with prewarm back on are both to be read from that artifact; no fixed/proven/verdict claim here.
+
+**Report only (not built): can prewarm be kept for plain joins and not paid during a fade?**
+- prewarm is a build-time setting of the player: AudioEffectsProcessor.kt processingPlayer() builds a DefaultRenderersFactory subclass, calls renderers.experimentalSetEnableMediaCodecVideoRendererPrewarming(prewarm) and then ExoPlayer.Builder(context, renderers).build(). Nothing in the files read changes it afterwards.
+- Only the main player is built with prewarm: EditorPreviewPlayer.kt:193-197 passes prewarm = prewarmVideo to videoPlayer; incomingPlayer (line 208), reversePlayer (223) and copyPlayer (233) pass no prewarm (processingPlayer default false), so the incoming player is never prewarmed.
+- The app builds the player once, before it has a sequence: EditorPreview.kt:439 `val player = remember { EditorPreviewPlayer(context).apply { startAt(playback.snapshot.value.outputMs) } }`; the clips and transitions arrive later in LaunchedEffect(playlist, clipLevels) { player.setSequence(playlist, clipLevels) }. So at construction the player does not know whether the timeline has a transition.
+- Route that fits what was read: construct with prewarmVideo = !hasTransition (or rebuild the player when the sequence gains or loses a transition), because the flag can only be given at build time. Whether rebuilding mid-edit is cheap (position restore via startAt, surface re-bind, DisposableEffect release/recreate) is unverified - not tried. Whether Media3 1.10.1 offers a runtime toggle for prewarming is unverified: no such API appears in the files read.
+
+NEXT: HYV
 
 ## Pally (round 45, head 656a36b): step 2A built — prewarmVideo=false only (constructor default flipped), no other change
 
