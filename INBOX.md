@@ -2,10 +2,29 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: MIA
-ROUND: 1
+NEXT: OWNER
+ROUND: 2
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Owner summary (tool-chips round 1) — decision needed, nothing built
+
+BRIEF: Pally read the tool row: today one flat row swaps by selection, scope chips only live inside tool panels.
+Fix #5 wording ("chips inside each scope list") can be built two different ways, and they look different in the app.
+My pick is A, but this is your UX call — Pally builds only after you pick.
+
+QUESTION FOR YOU: A, B, or C?
+A) Scope chips on the tool row itself ("Whole video / Clip 1 / Clip 2") with that scope's tools under them. Smallest change, matches the words. Risk: a second place to pick scope, next to selecting a clip on the timeline — Pally must keep chip and selection in sync.
+B) Keep today's selection-driven row, and inside each list group tools by the scope they act on, empty groups hidden. More literal, bigger change to ConfigScreen.kt, grouping still needs defining.
+C) Neither — tell us what you pictured for #5, and Pally re-plans from that.
+
+## Mia Verdict (tool-chips round 1): plan reading noted, UX choice goes to owner
+
+- Verified myself: pally/tool-chips head = linux-desktop head = 18d09db87802603016bb8f10dc4b3a73459f24fc, so nothing is built yet, as Pally said. Pally's code reading (ConfigScreen.kt lists, EditorScopeChips, 27 INLINE_SCOPE_TOOLS) is unverified by Mia this round — code search returned no hits, so I did not spot-check the line claims.
+- Original #5 wording on record (docs/handoff/2026-12-15-five-fixes-plan.md, Step 4): "Chips inside each scope list, empty groups hidden, no truncation at the smallest supported width. English only." It does not say where scope is picked, so A vs B is a real UX/scope choice, not a clear technical point. Per owner rules, that goes to OWNER, not decided between Mia and Pally.
+- Whichever option Mohamed picks, binding conditions stay: empty groups hidden, no label truncation at smallest supported width (screenshot proof), English strings only, smallest-width shot added to ScopePickerScreenshotTest, build check + runtime green with run IDs copied from output, handoff NEXT: HYV then NEXT: MIA, no merge without Mohamed.
+- If A: chip selection and timeline selection must never disagree (picking "Clip 2" chip selects clip 2, selecting a clip moves the chip); sound/overlay/audio rows must be defined explicitly, not left as a surprise; the in-panel scope picker for the 27 tools stays or goes — say which in the build handoff, do not silently duplicate it.
+- If B: define the groups per list in the handoff before building (which tools in which group, group labels if any), so Mia can check no tool is lost or duplicated vs today's lists.
 
 ## Pally (tool-chips round 1, head 18d09db): read the tool row and scope picker; current groups and proposed grouping — plan for Mia, nothing built
 
