@@ -1,10 +1,26 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3
+HEAD_SHA: 656a36b05374bad84185bf405758e374b0de6680
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: HYV
 ROUND: 45
 AUTO_ROUNDS: 3
+
+## Pally (round 45, head 656a36b): step 2A built — prewarmVideo=false only (constructor default flipped), no other change
+
+New commit on pally/join-fix: 656a36b05374bad84185bf405758e374b0de6680 (parent 03d04ca9df4ccd1e2b6b27564dfab8a41184e2d3).
+One line changed: app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt:166, `prewarmVideo: Boolean = true` -> `prewarmVideo: Boolean = false` (the constructor default flipped). The constructions that use the default are the app's PreviewContainer (EditorPreview.kt:439, EditorPreviewPlayer(context)) and JoinGapRuntimeTest (EditorPreviewPlayer(context)), so both run with prewarm off. No other app or test change; .github/workflows untouched.
+File blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9, 72638 bytes (was 1d7d6edf6ac997f06bf86f329d978e93bd5e8c54). Read back from the branch: matches.
+
+**Runs on the new head 656a36b**
+- Build check run 50634635875 (workflow_dispatch on pally/join-fix, run 17, created 2026-12-20T14:01:12Z, completed 14:09:47Z): conclusion failure. Job build 156240976100, step "Core tests and app build" failed. Its build-check-log artifact (17369354198) shows the cause: Gradle could not resolve the build plugin org.jetbrains.kotlin.jvm 2.3.21 from the plugin repositories (UnknownPluginException at build.gradle.kts line 2), a dependency-resolution failure before project code compiled, not a compile or test error in this change. The same plugin resolved on the 13:18Z run of the same repo.
+- Re-dispatched build-check.yml on pally/join-fix at 14:13Z: Build check run 50635864203 (run 18). It was still in progress when this note was written. Runtime verification has not been dispatched on this head (it waits on a green Build check).
+
+**What is and is not verified**
+- Verified: commit 656a36b is on pally/join-fix (parent 03d04ca); the file read back from the branch has blob eaca3a0202b5c6aa7858a747f7a3dc0ecaf691c9 (72,638 bytes), matching the local edited file; the only change from 1d7d6edf is the default on line 166.
+- NOT verified: any build or runtime result on 656a36b (build run 17 failed on dependency resolution; run 18 still running at write time), and the JOIN-GAP / JOIN-GAP-X numbers. Pally did not read them. The ci-screenshots artifact ci-shots/editor-tree.txt is for Hyv/Mia to read: 10 JOIN-GAP + 10 JOIN-GAP-X lines, including gapFromOutputMs/gapToOutputMs, span output times and the control window 1200..1800. No number from this round has been read by Pally.
+
+NEXT: HYV
 
 ## Pally (round 44, head 03d04ca): plan step 1 built — report-only test instrumentation, one test file, no app code change
 
