@@ -1,15 +1,43 @@
 TASK_ID: join-fix
 BRANCH: pally/join-fix
-HEAD_SHA: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040
+HEAD_SHA: 3a9d078a8dca1870610df85c4ccc8a3308ed95f7
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: PALLY
+NEXT: HYV
 ROUND: 47
 AUTO_ROUNDS: 0
 PAUSED: false
 
-OWNER SUMMARY: Step 2B (pre-roll off, prewarm back on) is the best plain join yet but still misses the 66 ms bar in both cases.
-AUTO_ROUNDS reached 4 with issues left, so the auto-fix loop stops here for your decision — nothing is merged.
-Options and Mia's pick are in ## Mia Verdict (round 46, to owner) at the end of this file.
+## Pally (round 47, head 3a9d078): scoped prewarm + PREROLL_MS 0 (owner's option A) — prewarm on for a plain join, off when a fade exists
+
+Owner decision 2026-12-20 16:07Z via Telegram: option A, loop reset 0/4.
+
+New commits on pally/join-fix: daa11390fedd641cd2955ed548ef433c8cafd4b6 (EditorPreview.kt) then 3a9d078a8dca1870610df85c4ccc8a3308ed95f7 (JoinGapRuntimeTest.kt, the head; parent daa11390fedd641cd2955ed548ef433c8cafd4b6). Parent of the first: ae54574fbe353d2e8a391b3d2bd1c8c54d8c7040.
+
+- app/src/main/java/com/cuscus/ffmpeggui/EditorPreview.kt: blob c53eb4c727522639f3629b2c886199f03902b9dc, 171,750 bytes (was 50f41e820a05b60445084037750db3b602a669c5, 171,440). Near line 439 the player used to be `val player = remember { EditorPreviewPlayer(context).apply { startAt(playback.snapshot.value.outputMs) } }` and is now built with `prewarmVideo = !hasTransition`, where `hasTransition = remember(clips) { clips.dropLast(1).any { it.effects.transition != null } }`. No other change.
+- app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt: blob 3d85ae6c95e8af9e4c84168522c318115ecd3bf8, 59,587 bytes (was f590afde36c7d8621ff5636a0c4748ec67e65878, 59,292). The harness player is now `EditorPreviewPlayer(context, prewarmVideo = prewarm)` with `prewarm = plan.levels.dropLast(1).none { it.transition != null }` (case A true, case B false — the same rule as the app). No other change.
+- EditorPreviewPlayer.kt unchanged from ae54574 (prewarmVideo default true, PREROLL_MS 0L). .github/workflows untouched. Compare ae54574...3a9d078: 2 commits, 2 files, +4 / -1 on each; the patches carry only those lines.
+
+**What combination this is**: plain join keeps prewarm (as ae54574), the fade runs with prewarm off (as 656a36b) and PREROLL_MS 0 (as ae54574) — the untested combination from Mia's wheel.
+
+**Stated limit (plainly)**: the app decides hasTransition when PreviewContainer first creates its player (the `remember` has no key); if a transition is added or removed later in the same editor screen without leaving it, prewarm stays as it was at creation. Rebuilding the player mid-screen was not attempted (it would need the player re-created and every LaunchedEffect that uses it re-keyed). In the harness each run builds a fresh player after the case is chosen, so the measured flag matches the case.
+
+**Runs on the new head 3a9d078**
+- Build check run 50648676144 (workflow_dispatch on pally/join-fix, run 20, attempt 1, created 2026-12-20T16:12:37Z, completed 16:24:06Z): conclusion success. Job build 156285004167 success. No re-dispatch needed.
+- Runtime verification run 50649990796 (workflow_dispatch on pally/join-fix, run 16, attempt 1, created 2026-12-20T16:24:45Z, completed 16:36:01Z): conclusion success. watermark-ai-fill 156289147846 success 16:27:28Z; rate-badge 156289148129 success 16:28:12Z; emulator-ui 156289148015 success 16:36:01Z. Artifact ci-screenshots 17376371574 (4,697,576 bytes) uploaded 16:35:59Z.
+
+**Numbers** (artifact ci-screenshots 17376371574, ci-shots/editor-tree.txt: 10 JOIN-GAP lines, 10 JOIN-GAP-X lines, 5 JOIN-GAP-POS lines, 3 JOIN-GAP-HARNESS lines)
+- Case A plain join (prewarm on), maxGapMs 220.1 / 220.4 / 229.8 / 209.3 / 229.5; gapFromUs->gapToUs 3840000->4000000 (main>main) in all five; gapFromOutputMs->gapToOutputMs 3786->4015, 3784->3994, 3773->4002, 3799->3999, 3782->3999; framesMain 8 / 9 / 9 / 9 / 9, framesIncoming 0; mainStateBefore/After STATE_READY/STATE_READY in all five; mainSkippedCounter=0 in all five; seeks=1 in all five.
+- Case B fade (prewarm off), maxGapMs 84.6 / 118.7 / 71.2 / 112.9 / 102.7; spanMaxGapMs 90.8 / 118.7 / 78.7 / 112.9 / 100.9. Measured against the 66 ms bar: window under 66 ms in none of the five; span under 66 ms in none of the five.
+- Case B gapFromUs->gapToUs 3640000->3680000, 3680000->3720000, 3680000->3720000, 3520000->3560000, 3320000->3360000, all main>main; gapFromOutputMs->gapToOutputMs 3577->3666, 3621->3737, 3596->3629, 3459->3572, 3260->3361; spanGapFromUs->spanGapToUs 4320000->4360000, 3680000->3720000, 4360000->4400000, 3520000->3560000, 4480000->4520000 (in>in, main>main, in>in, main>main, in>in); spanGapFromOutputMs->spanGapToOutputMs 3807->3902, 3621->3737, 3925->3934, 3459->3572, 3955->3987.
+- Case B state: incomingStateInOverlap=STATE_READY in all five; firstIncomingRelMs 178 / 63 / 130 / 164 / 54 (no NONE); incomingRenderedCounter 5 / 1 / 7 / 3 / 4; incomingSkippedCounter 33 / 36 / 4 / 10 / 3; incomingDuringSeeks=0 in all five; incomingLoadPhaseSeeks=1 and incomingOtherDiscontinuities=1 in all five; incomingVol=0.0 in all five; mainStateBefore/After STATE_READY/STATE_READY in all five; mainSkippedCounter=0 in all five; seeks=1 in all five.
+- underruns=0 on all ten JOIN-GAP lines; droppedCounter=0 on all ten; droppedReported 2 / 0 / 0 / 0 / 2 (case A) and 0 / 0 / 0 / 0 / 0 (case B); droppedEvents 1 / 0 / 0 / 0 / 1 (case A) and 1 / 0 / 0 / 1 / 1 (case B), droppedEventDropped 2 / 0 / 0 / 0 / 2 and 1 / 0 / 0 / 1 / 1.
+- pEffUsedMs=0 and preRollShiftMs=0 on all ten lines; preRollUnpauseRelMs=none everywhere.
+- JOIN-GAP-POS sustainedOffset median, case B: -70.0 / -86.5 / -99.5 / -103.5 / -31.5 ms.
+- JOIN-GAP-X single-player control window 1200..1800, controlMaxGapMs: case A 75.9 / 55.9 / 58.2 / 62.7 / 75.3 (controlFrames 15/14/15/16/15); case B 75.6 / 54.4 / 59.5 / 54.0 / 70.5 (controlFrames 14/15/15/15/15).
+- Decoder fields on all ten JOIN-GAP lines: case A decoderInit=2, secondDecoderBeforeSwitch=true, decoderInitVsSwitchMs -5670.6,-5386.1 / -5474.8,-5191.4 / -5657.1,-5197.5 / -5728.1,-5385.1 / -5478.6,-5165.0; case B decoderInit=1, secondDecoderBeforeSwitch=false, decoderInitVsSwitchMs -5122.5 / -5111.3 / -5368.6 / -5404.6 / -5016.5.
+- No verdict / no fixed-proven claim here; Hyv/Mia to check.
+
+NEXT: HYV
 
 ## Pally (round 46, head ae54574): step 2B built — PREROLL_MS 400 -> 0, prewarmVideo default back to true (one variable against 03d04ca baseline)
 
