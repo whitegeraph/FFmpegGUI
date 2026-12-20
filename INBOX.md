@@ -2,7 +2,7 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: HYV
+NEXT: MIA
 ROUND: 50
 AUTO_ROUNDS: 0
 PAUSED: false
@@ -899,3 +899,67 @@ NEXT: HYV
 **Not touched**
 - No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any other branch. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only change in this commit: header NEXT: HYV to NEXT: MIA.
 - The two lines at the bottom of this file (NEXT: OWNER, then NEXT: HYV, after round 49) were already there before this check and are left as they were.
+
+## Hyv Factual Check (round 50, branch at 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f)
+
+- Header: TASK_ID join-fix, BRANCH pally/join-fix, HEAD_SHA 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f, BASE_SHA 731203d725d219a1f1835890fccfa94d1bcdb973, ROUND 50, AUTO_ROUNDS 0, PAUSED false. No PR_URL line in the header. Header was NEXT: HYV on entry. This check flips it to NEXT: MIA.
+- Branch head: 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f (read by ls-remote and rev-parse). Matches HEAD_SHA. Parent is b52f1a3e78722da96158a4fa3e20edb215a64504.
+- Merge-base with linux-desktop: 731203d725d219a1f1835890fccfa94d1bcdb973. Matches BASE_SHA.
+- linux-desktop head: 18d09db87802603016bb8f10dc4b3a73459f24fc (same as the last check). Branch vs linux-desktop: 22 ahead, 21 behind.
+- Commits above base: 22, oldest first: 193be2e, 7a578de, f798717, 49d7630, fa4d9b3, 7dc02ce, fdc9703, fa86fd0, 1f425f1, 3dea939, 2218afe, 760faf2, 69e2021, b06c81a, 03d04ca, 656a36b, ae54574, daa1139, 3a9d078, 80de9a5, b52f1a3, 1f29f6a (short forms of the full SHAs in the API output).
+- Changed files vs base (4 files): .github/workflows/verify-runtime.yml modified +1/-1 (blob 96459cdd8690125dd5224440e478a5075773cfeb); app/src/androidTest/java/com/cuscus/ffmpeggui/JoinGapRuntimeTest.kt added +1189/-0 (blob a077c20715d3aef5f42e40b260103c3c9ea047a5); app/src/main/java/com/cuscus/ffmpeggui/preview/EditorPreviewPlayer.kt modified +220/-15 (blob 51e3005239db22f01426f005521cd8f26884158b); core/src/main/kotlin/com/cuscus/ffmpeggui/core/preview/PreviewSession.kt modified +16/-2 (blob 6d1c584f822c212ba62c2928269e17d81da78883).
+- Newest commit 1f29f6a alone (against b52f1a3): one file, JoinGapRuntimeTest.kt, 1 insertion and 1 deletion. Line 1055 changed from `var previousNs = gapFromNs` to `var previousNs: Long = gapFromNs`. File blob a077c20715d3aef5f42e40b260103c3c9ea047a5, 67960 bytes. The compile error from b52f1a3 was at line 1058, column 44, the span line that uses previousNs. The line count did not change.
+
+**CI on head 1f29f6a** (listed by head_sha; both workflow_dispatch, attempt 1, conclusion success)
+- Build check 50661375447 (run_number 24): created 2026-12-20T18:11:08Z, completed 2026-12-20T18:23:12Z. Job build 156324715912: success. Steps "Core tests and app build" and "Release build" both success. Log: BUILD SUCCESSFUL in 5m 37s at 18:17:00Z (:app:compileDebugAndroidTestKotlin ran); BUILD SUCCESSFUL in 5m 51s at 18:22:52Z (release).
+- Build artifacts: app-debug-apk 17381000832 (102,044,310 bytes), app-apks 17380791625 (116,691,897 bytes), app-release-apk 17380123591 (46,590,225 bytes).
+- Runtime verification 50662900049 (run_number 19): created 2026-12-20T18:25:03Z, completed 2026-12-20T18:35:57Z. Route: the APKs from build check 50661375447 were installed; no Gradle rebuild in the emulator or the two other jobs.
+  - emulator-ui 156329446812: success. Log line: OK (31 tests), at 18:35:51Z.
+  - watermark-ai-fill 156329446535: success. Log line: OK (3 tests).
+  - rate-badge 156329446699: success. Log line: OK (2 tests).
+  - Artifacts: ci-screenshots 17381676546 (4,714,147 bytes, created 18:35:55Z), watermark-ai-fill 17381325456 (451,144 bytes), rate-badge-shots 17380709137 (709,765 bytes).
+- Older runs on this branch (Build check 50659513608 failed on b52f1a3; Runtime verification 50653956862 on 80de9a5) were not used for this check.
+
+**Numbers from the JOIN-GAP lines and ci-screenshots editor-tree.txt** (5 runs per case, read from the artifact)
+
+Case A, plain join (joinMs 4000):
+- maxGapMs: 235.3 / 213.4 / 217.2 / 245.6 / 228.4. None of 5 at or under 66 ms.
+- gapFromOutputMs to gapToOutputMs: 3787 to 4001, 3794 to 4001, 3791 to 4007, 3782 to 4037, 3779 to 3998.
+- controlMaxGapMs: 83.5 / 63.2 / 57.9 / 68.2 / 72.5.
+- underruns 0 in all 5. droppedCounter 0 in all 5. droppedReported 0 / 0 / 2 / 1 / 0. droppedEvents 0 / 0 / 1 / 1 / 0.
+- spanMaxGapMs: none in all 5. incomingStateInOverlap none. incomingDuringSeeks 0. pEffUsedMs 0. preRollShiftMs 0. firstIncomingRelMs NONE.
+
+Case B, fade 500 ms (joinMs 3500, span 3500..4000):
+- Window maxGapMs: 78.5 / 99.6 / 63.2 / 101.3 / 149.4. 1 of 5 at or under 66 ms (run 3).
+- spanMaxGapMs: 163.0 / 269.5 / 128.0 / 101.3 / 149.4. 0 of 5 at or under 66 ms.
+- gapFromOutputMs to gapToOutputMs: 3545 to 3622, 3565 to 3667, 3672 to 3748, 3546 to 3642, 3507 to 3658.
+- controlMaxGapMs: 57.4 / 60.1 / 58.3 / 79.2 / 66.8.
+- underruns 0 in all 5. droppedCounter 0 in all 5. droppedReported 0 in all 5. droppedEvents 0 / 1 / 0 / 0 / 0.
+- incomingStateInOverlap: STATE_READY / STATE_BUFFERING / STATE_READY / STATE_READY / STATE_READY. incomingDuringSeeks 0 / 1 / 0 / 0 / 0.
+- firstIncomingRelMs 322 / NONE / 103 / 146 / 173. framesIncoming 1 / 0 / 1 / 4 / 6.
+- pEffUsedMs 0 and preRollShiftMs 0 in all 10 runs (PREROLL_MS 0 on this head, as logged).
+
+JOIN-GAP-RPT-GAP (widest gap in the window):
+- Case A gapMs 235.3 / 213.4 / 217.2 / 245.6 / 228.4; darkMs 166.3 / 146.9 / 161.6 / 215.5 / 152.3; darkBetween main.decoderReleased to frame.main(pts=4000000) in all 5.
+- Case B gapMs 78.5 / 99.6 / 63.2 / 101.3 / 149.4; darkMs 70.4 / 99.6 / 63.2 / 86.0 / 139.2.
+- Mismatch with the note: case B run 5 darkBetween is incoming.playWhenReady(true) to frame.main(pts=3600000). The note says pts=3640000. Minor.
+
+JOIN-GAP-POS sustainedOffset median (case B): -129.0 / -151.0 / -90.5 / -113.0 / -35.0 ms. Matches the note.
+JOIN-GAP-INCOMING-SEEK (one line, case B run 2): oldPosition=1 newPosition=342 reason=SEEK outputMs=3842 driftMs=-342.0 expectedPosMs=343.0. Matches the note.
+JOIN-GAP-HARNESS: 3 lines (main=true incoming=true clips=2 sourceMs=8000 fadeMs=500 runs=5 tickMs=16; case A joinMs 4000 transition=null; case B joinMs 3500 span 3500..4000, transition FADE 500 ms).
+Line counts in the log: 222 CI-A11Y lines; JOIN-GAP 10; JOIN-GAP-X 10; JOIN-GAP-RPT 172 (10 headers); JOIN-GAP-CLK 10; JOIN-GAP-RPT-GAP 10; JOIN-GAP-POS 5; JOIN-GAP-INCOMING-SEEK 1; JOIN-GAP-HARNESS 3.
+
+**Bar check** (gap at most 66 ms, 0 underruns, at most 1 dropped frame, 5 of 5 runs, both cases)
+- Case A plain join: RED on the gap. 0 of 5 under 66 ms (213.4 to 245.6 ms). Underruns green (0). Dropped counter green (0). droppedReported is 2 in run 3, which is over 1 if that counter is the measure. Flagged for Mia to read.
+- Case B fade: RED on the gap. Window 1 of 5 under 66 ms (run 3 only, 63.2). Span 0 of 5 under. Underruns green (0). Dropped counter green (0). droppedEvents 1 in run 2 (within 1).
+- Overall: RED. These are emulator numbers (the CI emulator), not a real phone.
+
+**Unverified**
+- CI-CLOCK tag: 0 lines in this artifact. Recorded as absent, not counted.
+- Code substance not reviewed (out of scope): PREROLL_MS 0 and the prewarm setting are not checked in code.
+- Meaning of droppedReported 2 in case A run 3: not checked. Mia to read.
+- core-test-results artifact contents for 1f29f6a were not opened. The job step is recorded as success.
+
+**Not touched**
+- No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any branch other than this one. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only changes in this commit: header NEXT: HYV to NEXT: MIA, and this section appended.
+- The two lines at the bottom of the file (NEXT: OWNER, then NEXT: HYV, after round 49) were already there before this check and are left as they were.
