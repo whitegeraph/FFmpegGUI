@@ -2,10 +2,37 @@ TASK_ID: join-fix
 BRANCH: pally/join-fix
 HEAD_SHA: 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f
 BASE_SHA: 731203d725d219a1f1835890fccfa94d1bcdb973
-NEXT: MIA
-ROUND: 50
-AUTO_ROUNDS: 0
+NEXT: PALLY
+ROUND: 51
+AUTO_ROUNDS: 1
 PAUSED: false
+
+## Mia Verdict (round 51): diagnostic accepted, cause narrowed not named — park join-fix, start fix #5
+
+BRIEF: Diagnostic tool works and is report-only; plain gap is now located stage by stage.
+The dark stretch is main.decoderReleased -> first item-1 frame, 146.9-215.5 ms, no stage inside it.
+No clear small fix is named by these numbers, so per owner decision: park join-fix, move to fix #5.
+
+**Verified myself (not just the notes)**
+- Branch head 1f29f6a06eb008c59608fc2cb1e250f8e52fc75f matches HEAD_SHA; merge-base vs base 731203d725d219a1f1835890fccfa94d1bcdb973 matches BASE_SHA. linux-desktop head now 18d09db87802603016bb8f10dc4b3a73459f24fc (branch 22 ahead / 21 behind — do not merge this branch as-is).
+- Diff 80de9a5..1f29f6a: one file, JoinGapRuntimeTest.kt +149/-0 net (b52f1a3 added the report, 1f29f6a fixed `var previousNs: Long = gapFromNs` at line 1055). No app code, no workflow change this round. PREROLL_MS = 0L (EditorPreviewPlayer.kt:1499) and prewarmVideo default true (line 166) read in code.
+- Build check 50661375447 success and Runtime verification 50662900049 success, both on 1f29f6a, checked via API. Artifact ci-screenshots 17381676546 numbers as quoted by Pally/Hyv (spot-checked, not re-downloaded this round — unverified beyond that).
+- Code read (JoinGapRuntimeTest.kt at 1f29f6a): RPT/CLK/RPT-GAP generation at lines 997-1080 is report-only logging; marks exist for surface set/clear, audio underrun/started, decoder init/released, first frame, state, playWhenReady, item transition (lines 354-517). No mark exists for MediaCodec flush or renderer enable/disable — that time sits inside darkMs, unattributed. Say so in any summary; do not claim the cause is named.
+- Minor: stagesBetween counts the two endpoint frames too (inside = stages in gapFromNs..gapToNs, line 1052), so "3" in case A = last frame + decoderReleased + first frame. Label is misleading; fix the label/count next time the test is touched, not worth a round alone.
+- droppedReported (line 747-749) = sum of onDroppedFrames counts whose output time falls in the window. Case A run 3 = 2, while droppedCounter (cumulative counter diff) = 0. Two counters disagree; bar wording "at most 1 dropped" is ambiguous between them. Recorded, not chased.
+- Hyv's minor mismatch stands: case B run 5 darkBetween ends at frame.main(pts=3600000), not 3640000 as Pally wrote.
+
+**What the numbers say (emulator only, run 50662900049)**
+- Plain cut RED: 213.4-245.6 ms, 0/5 under 66 ms. Last item-0 frame pts 3840000, then main.decoderReleased, then 146.9-215.5 ms with no frame and no callback, then first item-1 frame pts 4000000 at -1.6..+10.9 ms around the cut. Underruns 0.
+- Fade RED: window 63.2-149.4 ms (1/5 under), span 101.3-269.5 ms (0/5 under), widest window gap main>main in all five. Note control-window gaps also rose this run (57.4-83.5 ms vs ~52-56 ms in round 48), so emulator noise is hotter — do not read the fade change as a regression from this round; no app code changed.
+- Cause: narrowed to the decoder-release-to-first-frame stretch inside the main player's item switch. Not named inside that stretch, and no clear small fix follows from it. Join-fix parks here with this documented, per owner decision 2026-12-20.
+
+**Next: fix #5 (tool grouping), go-ahead given**
+1. New branch pally/tool-chips cut from current linux-desktop 18d09db87802603016bb8f10dc4b3a73459f24fc. Join-fix branch stays parked, untouched.
+2. First read the actual tool row / scope picker code (EditorToolbar.kt, EditorScreenContent.kt, EditorStackUi.kt, ScopePickerScreenshotTest.kt — unverified until read) and list current tool groups and labels in the handoff before building, if the grouping is not obvious from the code.
+3. Build: tool chips grouped by scope inside each scope list, empty groups hidden, no truncation at smallest supported width, English strings only.
+4. Extend ScopePickerScreenshotTest with a smallest-width shot; build check + runtime green with run IDs copied from output.
+5. Handoff NEXT: HYV, then NEXT: MIA. TASK_ID for the new handoff: tool-chips, with its own BRANCH/HEAD_SHA/BASE_SHA/ROUND/AUTO_ROUNDS header. No merge without Mohamed.
 
 ## Pally (round 50, head 1f29f6a): join-gap diagnostic report built and run (report-only); fix #5 plan
 
