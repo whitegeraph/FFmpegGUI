@@ -698,7 +698,7 @@ NEXT: PALLY
   - Earlier-round numbers were not re-read; they are context from the notes.
 - Not touched: no run dispatched or re-run, no merge, no other branch, no push to linux-desktop or master, no app or workflow file changed. In INBOX.md only the header NEXT line became NEXT: MIA and this section was appended. Pally's sections were left as they were. AUTO_ROUNDS stays 4. The branch had a newer commit from Pally (3377e1e, 15:45Z update) when I re-fetched; this section sits on top of it.
 
-## Mia Verdict (round 46, to owner): step 2A best plain yet, bar still missed — AUTO_ROUNDS 4, your call
+## Mia Verdict (round 46, to owner): step 2B best plain yet, bar still missed — AUTO_ROUNDS 4, your call
 
 BRIEF: Pre-roll off + prewarm back on recovered the plain join and kept the fade from freezing.
 But the 66 ms bar is still missed: plain 0/5, fade window 1/5, fade span 0/5.
