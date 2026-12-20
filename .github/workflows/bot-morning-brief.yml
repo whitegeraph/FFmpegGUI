@@ -28,7 +28,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import base64, datetime, json, os, re, subprocess, urllib.request
+          import base64, datetime, html, json, os, re, subprocess, urllib.request
 
           repo = os.environ["REPO"]
           token = os.environ["TG_ALERT_BOT_TOKEN"].strip()
@@ -36,11 +36,12 @@ jobs:
           force = os.environ.get("FORCE_SEND", "false").lower() == "true"
           since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+          def esc(s):
+              return html.escape(str(s or ""), quote=False)
+
           def gh_json(path):
               p = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-              if p.returncode != 0:
-                  return []
-              return json.loads(p.stdout)
+              return json.loads(p.stdout) if p.returncode == 0 else []
 
           main_commits = gh_json(f"repos/{repo}/commits?sha=linux-desktop&since={since}&per_page=10")
           inbox_commits = gh_json(f"repos/{repo}/commits?sha=agent-inbox&since={since}&per_page=10")
@@ -60,28 +61,26 @@ jobs:
           round_num = hdr("ROUND", "0")
           auto_rounds = hdr("AUTO_ROUNDS", "0")
 
-          nothing_new = (len(main_commits) == 0 and len(inbox_commits) == 0 and len(open_prs) == 0 and next_actor == "NONE")
-          if nothing_new and not force:
-              print("Quiet day (0 commits, 0 PRs, NEXT: NONE) — staying silent.")
+          if len(main_commits) == 0 and len(inbox_commits) == 0 and len(open_prs) == 0 and next_actor == "NONE" and not force:
+              print("Quiet day — staying silent.")
               raise SystemExit(0)
 
           lines = [
-              "⚙️ #SYSTEM — Morning Brief (last 24h)",
-              f"• FFmpegGUI: {len(main_commits)} commit(s) on linux-desktop, {len(inbox_commits)} handoff(s), {len(open_prs)} open PR(s).",
-              f"• Active task: {task_id} | Next: {next_actor} | Round {round_num} (Auto {auto_rounds}/4).",
+              "<b>⚙️ #SYSTEM — ☀️ Morning Brief (24h)</b>",
+              f"• <b>Activity:</b> {len(main_commits)} commit(s) on <code>linux-desktop</code> · {len(inbox_commits)} handoff(s) · {len(open_prs)} open PR(s)",
+              f"• <b>Task:</b> <code>{esc(task_id)}</code> · Next <b>{esc(next_actor)}</b> · Round {esc(round_num)} ({esc(auto_rounds)}/4)",
           ]
           if open_prs:
-              lines.append("• Open PRs: " + ", ".join(f"#{p['number']} {p['title'][:40]}" for p in open_prs[:3]))
+              pr_list = "\n".join(f"• <code>#{p['number']}</code> {esc(p['title'][:55])}" for p in open_prs[:4])
+              lines.append(f"<blockquote expandable>{pr_list}</blockquote>")
 
           payload = {
               "chat_id": chat_id,
               "text": "\n".join(lines),
+              "parse_mode": "HTML",
               "disable_web_page_preview": True,
               "reply_markup": {
-                  "inline_keyboard": [
-                      [{"text": "📊 Live Card", "callback_data": "act:status"}, {"text": "📈 Full Digest", "callback_data": "act:digest"}],
-                      [{"text": "🏠 Menu", "callback_data": "act:menu"}],
-                  ]
+                  "inline_keyboard": [[{"text": "📊 Live Card", "callback_data": "act:status"}, {"text": "✖ Close", "callback_data": "act:close"}]]
               },
           }
           req = urllib.request.Request(
@@ -91,5 +90,5 @@ jobs:
               method="POST",
           )
           urllib.request.urlopen(req, timeout=20).read()
-          print("Sent morning brief.")
+          print("Sent HTML morning brief.")
           PY
