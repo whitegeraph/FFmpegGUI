@@ -232,7 +232,13 @@ def tg_send_media(
             raise RuntimeError(f"Telegram {method} error: {res}")
 
 
-def download_telegram_file(file_id: str, dest_dir: Path, default_name: str = "media.bin", bot_token: str | None = None) -> Path:
+def download_telegram_file(
+    file_id: str,
+    dest_dir: Path,
+    default_name: str = "media.bin",
+    preferred_name: str = "",
+    bot_token: str | None = None,
+) -> Path:
     token = (bot_token or os.environ.get("TG_ALERT_BOT_TOKEN", "")).strip()
     if not token:
         raise RuntimeError("Missing TG_ALERT_BOT_TOKEN")
@@ -247,23 +253,31 @@ def download_telegram_file(file_id: str, dest_dir: Path, default_name: str = "me
     if not info.get("ok") or not info.get("result", {}).get("file_path"):
         raise RuntimeError(f"Telegram getFile failed: {info}")
     remote_path = info["result"]["file_path"]
-    out_path = dest_dir / (Path(remote_path).name or default_name)
+    safe_pref = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(preferred_name).name).strip("._") if preferred_name else ""
+    out_name = safe_pref or Path(remote_path).name or default_name
+    out_path = dest_dir / out_name
     with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{remote_path}", timeout=30) as dl:
         out_path.write_bytes(dl.read())
     return out_path
 
 
-def parse_media_spec(voice_file_id: str, photo_file_id: str = "") -> tuple[str, str]:
-    """Return (kind, file_id) where kind is 'photo', 'voice', or ''."""
+def parse_media_spec(voice_file_id: str, photo_file_id: str = "") -> tuple[str, str, str]:
+    """Return (kind, file_id, preferred_name) where kind is 'photo', 'doc', 'voice', or ''."""
     p = (photo_file_id or "").strip()
     if p:
-        return "photo", p
+        return "photo", p, ""
     v = (voice_file_id or "").strip()
     if not v:
-        return "", ""
+        return "", "", ""
     if v.startswith("photo:"):
-        return "photo", v[6:].strip()
-    return "voice", v
+        return "photo", v[6:].strip(), ""
+    if v.startswith("doc:"):
+        rest = v[4:].strip()
+        if "|" in rest:
+            fid, fname = rest.split("|", 1)
+            return "doc", fid.strip(), fname.strip()
+        return "doc", rest, ""
+    return "voice", v, ""
 
 
 def parse_mia_chat(text: str) -> dict[str, str]:
@@ -664,7 +678,7 @@ async def _run_telethon_send(
     api_id = int(os.environ["TG_API_ID"].strip())
     api_hash = os.environ["TG_API_HASH"].strip()
     session_str = os.environ["TG_STRING_SESSION"].strip()
-    media_kind, media_fid = parse_media_spec(voice_file_id, photo_file_id)
+    media_kind, media_fid, media_name = parse_media_spec(voice_file_id, photo_file_id)
 
     with tempfile.TemporaryDirectory() as td:
         media_path: Path | None = None
@@ -672,6 +686,8 @@ async def _run_telethon_send(
             media_path = download_telegram_file(media_fid, Path(td), default_name="voice.ogg")
         elif media_kind == "photo" and media_fid:
             media_path = download_telegram_file(media_fid, Path(td), default_name="screenshot.jpg")
+        elif media_kind == "doc" and media_fid:
+            media_path = download_telegram_file(media_fid, Path(td), default_name="document.bin", preferred_name=media_name)
 
         client = TelegramClient(
             StringSession(session_str),
@@ -692,12 +708,13 @@ async def _run_telethon_send(
                 last_ids[actor] = recent[0].id if recent else 0
                 if media_path is not None and media_kind == "voice":
                     await client.send_file(handle, str(media_path), voice_note=True)
-                elif media_path is not None and media_kind == "photo":
+                elif media_path is not None and media_kind in ("photo", "doc"):
                     cap = (message or "").strip()
+                    force_doc = media_kind == "doc"
                     if len(cap) <= 1000:
-                        await client.send_file(handle, str(media_path), caption=cap or None)
+                        await client.send_file(handle, str(media_path), caption=cap or None, force_document=force_doc)
                     else:
-                        await client.send_file(handle, str(media_path))
+                        await client.send_file(handle, str(media_path), force_document=force_doc)
                         await client.send_message(handle, cap[:4000])
                 else:
                     await client.send_message(handle, message[:4000])

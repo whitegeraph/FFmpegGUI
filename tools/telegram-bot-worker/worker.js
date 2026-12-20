@@ -17,26 +17,13 @@ const IDEA_TARGETS = {
 };
 
 const BOT_COMMANDS = [
-  { command: "menu", description: "Open single in-place Command Center" },
-  { command: "discuss", description: "Team Huddle: Pally & Hyv debate (+ Mia)" },
-  { command: "idea", description: "Save YouTube or Labs idea (+ notify Mia)" },
-  { command: "status", description: "Live pinnable dashboard (refresh in place)" },
-  { command: "health", description: "Check Worker, GitHub, backups & Telethon" },
-  { command: "digest", description: "24-hour 3-line summary across all 3 repos" },
-  { command: "ci", description: "CI runs: folded error logs, 1-tap rerun, cancel" },
-  { command: "prs", description: "Open PRs: 2-tap merge or request changes" },
-  { command: "reply", description: "Check latest reply (/reply pally or /reply hyv)" },
-  { command: "yt", description: "Browse YouTube channel playbooks" },
-  { command: "labs", description: "Browse labs style experiments" },
-  { command: "apk", description: "Send latest green APK straight here" },
-  { command: "inbox", description: "Download full INBOX.md" },
-  { command: "report", description: "Download handoff & context reports" },
-  { command: "file", description: "Fetch any file (/file path or /file repo path)" },
-  { command: "task", description: "Start a new task for Pally (/task ...)" },
-  { command: "pause", description: "Pause automatic agent loop" },
-  { command: "resume", description: "Resume automatic agent loop" },
-  { command: "reset", description: "Reset AUTO_ROUNDS to 0/4" },
-  { command: "backup", description: "Trigger GitLab backup on all 3 repos" },
+  { command: "menu", description: "Open Command Center" },
+  { command: "discuss", description: "Team Huddle: Pally & Hyv (+ Mia)" },
+  { command: "idea", description: "Save YouTube or Labs idea (+ Mia)" },
+  { command: "task", description: "Start a task for Pally" },
+  { command: "status", description: "Live status card" },
+  { command: "health", description: "Check bot, GitHub & Telegram health" },
+  { command: "file", description: "Download any repo file" },
 ];
 
 export function esc(s) {
@@ -418,6 +405,20 @@ function makeClients(env, fetchImpl = fetch) {
     await tg("answerCallbackQuery", { callback_query_id: callbackId, text: String(text).slice(0, 190), show_alert: showAlert }).catch(() => {});
   }
 
+  async function tgReact(chatId, messageId, emoji) {
+    if (!messageId) return false;
+    try {
+      const res = await tg("setMessageReaction", {
+        chat_id: chatId,
+        message_id: messageId,
+        reaction: [{ type: "emoji", emoji }],
+      });
+      return Boolean(res && res.ok);
+    } catch {
+      return false;
+    }
+  }
+
   async function tgSendDoc(chatId, filename, bytes, caption = "") {
     const form = new FormData();
     form.append("chat_id", String(chatId));
@@ -485,7 +486,7 @@ function makeClients(env, fetchImpl = fetch) {
     return putRepoFile(MAIN_REPO, "agent-inbox", "INBOX.md", newText, sha, message);
   }
 
-  return { owner, gh, ghRaw, tg, tgSend, tgPanel, tgDelete, tgToast, tgSendDoc, tgDownloadFile, getRepoFile, putRepoFile, putRepoBytes, getInbox, putInbox };
+  return { owner, gh, ghRaw, tg, tgSend, tgPanel, tgDelete, tgToast, tgReact, tgSendDoc, tgDownloadFile, getRepoFile, putRepoFile, putRepoBytes, getInbox, putInbox };
 }
 
 async function handleAskPrompt(chatId, c, kind) {
@@ -691,7 +692,7 @@ async function appendToMiaChat(c, sectionTitle, sectionBody, commitPrefix = "Dir
   return msgId;
 }
 
-async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwardedFrom = "") {
+async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwardedFrom = "", ackMsgId = null) {
   const clean = String(text || "").trim();
   if (!clean && !voiceFileId) {
     await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\nUsage: <code>@pally</code>, <code>@hyv</code>, <code>@mia</code>, or <code>@all</code> followed by your message (or swipe-reply any bubble).");
@@ -718,20 +719,13 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwar
       return;
     }
   }
+  const emoji = target === "MIA" ? "👀" : "⚡";
+  if (await c.tgReact(chatId, ackMsgId, emoji)) return;
+  // Automatic fallback if reaction fails (e.g. missing messageId)
   if (target === "MIA") {
-    await c.tgSend(
-      chatId,
-      forwardedFrom
-        ? `<b>⚙️ #SYSTEM</b> · ↪️ Forwarded ${esc(forwardedFrom)} → 🟡 #MIA (<code>CHAT-MIA.md</code>).`
-        : "<b>⚙️ #SYSTEM</b> · Queued for 🟡 #MIA (<code>CHAT-MIA.md</code>)."
-    );
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> · Queued for 🟡 #MIA (<code>CHAT-MIA.md</code>).");
   } else if (target === "ALL") {
-    await c.tgSend(
-      chatId,
-      forwardedFrom
-        ? `<b>⚙️ #SYSTEM</b> · ↪️ Forwarded ${esc(forwardedFrom)} → all 3 agents.`
-        : "<b>⚙️ #SYSTEM</b> · Broadcast sent to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA."
-    );
+    await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b> · Broadcast sent to 🟣 #PALLY, 🔵 #HYV &amp; 🟡 #MIA.");
   } else {
     const badge = target === "PALLY" ? "🟣 #PALLY" : "🔵 #HYV";
     const prefix = forwardedFrom ? `↪️ Forwarded ${esc(forwardedFrom)}` : voiceFileId ? "🎤 Voice" : "📤 Sent";
@@ -739,7 +733,12 @@ async function handleAgentSend(chatId, c, target, text, voiceFileId = "", forwar
   }
 }
 
-async function handlePhotoSend(chatId, c, target, fileId, caption = "") {
+function sanitizeFileName(name, fallback = "file.bin") {
+  const base = String(name || "").split(/[\\/]/).pop() || fallback;
+  return base.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+/, "").slice(0, 60) || fallback;
+}
+
+async function handlePhotoSend(chatId, c, target, fileId, caption = "", ackMsgId = null, cbId = null) {
   const cap = String(caption || "").trim();
   let miaMediaPath = "";
   if (target === "MIA" || target === "ALL") {
@@ -765,17 +764,71 @@ async function handlePhotoSend(chatId, c, target, fileId, caption = "") {
       }),
     });
     if (!r.ok) {
-      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not send screenshot to ${esc(tgTarget)} (HTTP ${r.status}).`);
+      if (cbId) await c.tgToast(cbId, `❌ Failed (${r.status})`, true);
+      else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not send screenshot to ${esc(tgTarget)} (HTTP ${r.status}).`);
       return;
     }
   }
-  if (target === "MIA") {
-    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 📷 Saved privately to <code>labs/${esc(miaMediaPath)}</code> &amp; queued for 🟡 #MIA.`);
-  } else if (target === "ALL") {
-    await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 📷 Screenshot sent to 🟣 #PALLY &amp; 🔵 #HYV, plus saved privately in <code>labs/${esc(miaMediaPath)}</code> for 🟡 #MIA.`);
-  } else {
-    const badge = target === "PALLY" ? "🟣 #PALLY" : "🔵 #HYV";
-    await c.tgSend(chatId, `<i>📷 Screenshot → ${badge}…</i>`);
+  const emoji = target === "MIA" ? "👀" : "⚡";
+  const reacted = await c.tgReact(chatId, ackMsgId, emoji);
+  if (cbId) {
+    await c.tgToast(cbId, target === "MIA" ? "👀 Saved privately in labs for Mia" : `⚡ Screenshot sent to ${target}`);
+  } else if (!reacted) {
+    await c.tgSend(chatId, target === "MIA" ? `<b>⚙️ #SYSTEM</b> · 📷 Saved privately in <code>labs/${esc(miaMediaPath)}</code> for 🟡 #MIA.` : `<i>📷 Screenshot → ${esc(target)}…</i>`);
+  }
+}
+
+async function handleDocumentSend(chatId, c, target, fileId, rawFileName, fileSize, caption = "", ackMsgId = null, cbId = null) {
+  const cap = String(caption || "").trim();
+  const safeName = sanitizeFileName(rawFileName, "document.bin");
+  if (fileSize && fileSize > 20 * 1024 * 1024) {
+    const msg = "⚠️ File exceeds Telegram's 20 MB bot limit.";
+    if (cbId) await c.tgToast(cbId, msg, true);
+    else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n${msg}`);
+    return;
+  }
+  let miaMediaPath = "";
+  if (target === "MIA" || target === "ALL") {
+    if (fileSize && fileSize > 6 * 1024 * 1024) {
+      const msg = "⚠️ Files for Mia must be under 6 MB (Pally/Hyv accept up to 20 MB).";
+      if (cbId) await c.tgToast(cbId, msg, true);
+      else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n${msg}`);
+      if (target === "MIA") return;
+    } else {
+      const { bytes } = await c.tgDownloadFile(fileId);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+      miaMediaPath = `inbox-media/${stamp}-${safeName}`;
+      await c.putRepoBytes("labs", "main", miaMediaPath, bytes, null, `Private file for Mia (${safeName})`);
+      await appendToMiaChat(
+        c,
+        "Private File from Mohamed",
+        `Saved privately in \`${c.owner}/labs\` (branch \`main\`) at \`${miaMediaPath}\`.\n\n${cap || "(No caption — please inspect this file.)"}`,
+        `Private file for Mia (${safeName})`
+      );
+    }
+  }
+  if (target === "PALLY" || target === "HYV" || target === "ALL") {
+    const tgTarget = target === "ALL" ? "ALL" : target;
+    const r = await c.gh(`/repos/${c.owner}/${MAIN_REPO}/actions/workflows/bot-agent-chat.yml/dispatches`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ref: "agent-inbox",
+        inputs: { mode: "send", target: tgTarget, message: cap, voice_file_id: `doc:${fileId}|${safeName}`, wait_seconds: "120", count: "3" },
+      }),
+    });
+    if (!r.ok) {
+      if (cbId) await c.tgToast(cbId, `❌ Failed (${r.status})`, true);
+      else await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not send file to ${esc(tgTarget)} (HTTP ${r.status}).`);
+      return;
+    }
+  }
+  const emoji = target === "MIA" ? "👀" : "⚡";
+  const reacted = await c.tgReact(chatId, ackMsgId, emoji);
+  if (cbId) {
+    await c.tgToast(cbId, target === "MIA" ? `👀 Saved ${safeName} privately in labs for Mia` : `⚡ Sent ${safeName} to ${target}`);
+  } else if (!reacted) {
+    await c.tgSend(chatId, target === "MIA" ? `<b>⚙️ #SYSTEM</b> · 📎 Saved privately in <code>labs/${esc(miaMediaPath)}</code> for 🟡 #MIA.` : `<i>📎 ${esc(safeName)} → ${esc(target)}…</i>`);
   }
 }
 
@@ -796,7 +849,7 @@ async function handleIdeaPicker(chatId, c, replyToMsgId, ideaText) {
   });
 }
 
-async function handleIdeaSave(chatId, c, key, rawIdea) {
+async function handleIdeaSave(chatId, c, key, rawIdea, ackMsgId = null, cbId = null) {
   const spec = IDEA_TARGETS[key];
   if (!spec) throw new Error("Unknown idea target");
   const idea = String(rawIdea || "").replace(/^\/idea(?:@\S+)?\s*/i, "").trim();
@@ -812,7 +865,9 @@ async function handleIdeaSave(chatId, c, key, rawIdea) {
     `Saved to private repo \`${c.owner}/${spec.repo}\` → \`${spec.path}\`:\n\n> ${idea}\n\nPlease organize or act on this according to the channel/lab playbook.`,
     `Quick idea for Mia (${spec.repo})`
   );
-  await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 💡 Saved to <code>${esc(spec.repo)}/${esc(spec.path)}</code> &amp; notified 🟡 #MIA.`);
+  const reacted = await c.tgReact(chatId, ackMsgId, "👀");
+  if (cbId) await c.tgToast(cbId, `💡 Saved to ${spec.label} & notified Mia!`);
+  else if (!reacted) await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b> · 💡 Saved to <code>${esc(spec.repo)}/${esc(spec.path)}</code> &amp; notified 🟡 #MIA.`);
 }
 
 async function handleHealth(chatId, c, editMsgId = null) {
@@ -853,7 +908,7 @@ async function handleHealth(chatId, c, editMsgId = null) {
 
   const lines = [
     "<b>⚙️ #SYSTEM — 🩺 Health Check</b>",
-    `• <b>Worker:</b> v6 ✅`,
+    `• <b>Worker:</b> v6.1 ✅`,
     `• <b>GitHub PAT:</b> ${rateRes.ok ? `✅ (${rem ?? "?"} req left)` : `❌ HTTP ${rateRes.status}`}`,
     `• <b>Repos:</b> FFmpeg ${repoOk(rMain)} · labs ${repoOk(rLabs)} · yt ${repoOk(rYt)}`,
     `• <b>Spare Telegram:</b> ${tgCheck.ok ? "⏳ verifying (~10s)…" : `❌ dispatch ${tgCheck.status}`}`,
@@ -881,7 +936,7 @@ async function handleWake(chatId, c, cbId, actorRaw) {
   await c.tgToast(cbId, r.ok ? `🔔 Waking ${actor} now...` : `❌ Wake failed (${r.status})`, !r.ok);
 }
 
-async function handleDiscuss(chatId, c, topic) {
+async function handleDiscuss(chatId, c, topic, ackMsgId = null) {
   const clean = String(topic || "").trim();
   if (!clean) {
     await handleAskPrompt(chatId, c, "DISCUSS");
@@ -899,6 +954,7 @@ async function handleDiscuss(chatId, c, topic) {
     await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n❌ Could not start Team Huddle (HTTP ${r.status}).`);
     return;
   }
+  if (await c.tgReact(chatId, ackMsgId, "⚡")) return;
   await c.tgSend(chatId, "<i>💬 Team Huddle started → 🟣 #PALLY → 🔵 #HYV → 🟣 #PALLY (+ 🟡 #MIA)…</i>");
 }
 
@@ -1226,6 +1282,9 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
       data.startsWith("ci:") ||
       data.startsWith("cr:") ||
       data.startsWith("wake:") ||
+      data.startsWith("img:") ||
+      data.startsWith("doc:") ||
+      data.startsWith("idea:") ||
       data === "act:pause" ||
       data === "act:resume" ||
       data === "act:reset" ||
@@ -1269,13 +1328,20 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
         const photos = orig?.photo;
         const fileId = Array.isArray(photos) && photos.length ? photos[photos.length - 1].file_id : "";
         await c.tgDelete(chatId, msgId);
-        if (!fileId) await c.tgSend(chatId, "<b>⚙️ #SYSTEM</b>\n⚠️ Could not read original photo — please resend it.");
-        else await handlePhotoSend(chatId, c, target, fileId, orig?.caption || "");
+        if (!fileId) await c.tgToast(cq.id, "⚠️ Original photo not found — resend it", true);
+        else await handlePhotoSend(chatId, c, target, fileId, orig?.caption || "", orig?.message_id, cq.id);
+      } else if (data.startsWith("doc:")) {
+        const target = data.slice(4);
+        const orig = cq.message?.reply_to_message;
+        const doc = orig?.document;
+        await c.tgDelete(chatId, msgId);
+        if (!doc?.file_id) await c.tgToast(cq.id, "⚠️ Original file not found — resend it", true);
+        else await handleDocumentSend(chatId, c, target, doc.file_id, doc.file_name, doc.file_size, orig?.caption || "", orig?.message_id, cq.id);
       } else if (data.startsWith("idea:")) {
         const key = data.slice(5);
         const orig = cq.message?.reply_to_message;
         await c.tgDelete(chatId, msgId);
-        await handleIdeaSave(chatId, c, key, orig?.text || orig?.caption || "");
+        await handleIdeaSave(chatId, c, key, orig?.text || orig?.caption || "", orig?.message_id, cq.id);
       } else if (data.startsWith("cr:")) await handleCheckReply(chatId, c, cq.id, data.slice(3));
       else if (data.startsWith("ci:log:")) await handleCiAction(chatId, c, cq.id, "log", data.slice(7));
       else if (data.startsWith("ci:rr:")) await handleCiAction(chatId, c, cq.id, "rr", data.slice(6));
@@ -1318,13 +1384,13 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
         if (msg.reply_to_message && String(msg.reply_to_message.text || "").includes("↩️")) {
           await c.tgDelete(chatId, msg.reply_to_message.message_id);
         }
-        await handlePhotoSend(chatId, c, capMention.target, fileId, capMention.text);
+        await handlePhotoSend(chatId, c, capMention.target, fileId, capMention.text, msg.message_id);
         return { handled: `photo:${capMention.target}` };
       }
       const route = msg.reply_to_message ? detectReplyRoute(msg.reply_to_message.text || msg.reply_to_message.caption || "") : null;
       if (route && route.kind === "agent") {
         if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
-        await handlePhotoSend(chatId, c, route.target, fileId, caption);
+        await handlePhotoSend(chatId, c, route.target, fileId, caption, msg.message_id);
         return { handled: `photo:${route.target}` };
       }
       await c.tgSend(chatId, "<b>⚙️ #SYSTEM — 📷 Send screenshot to:</b>", {
@@ -1344,13 +1410,50 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     }
   }
 
+  // Document / PDF / text / log file handling (captioned @mention, swipe-reply, or 1-tap target picker)
+  if (msg.document && msg.document.file_id) {
+    const doc = msg.document;
+    const caption = String(msg.caption || "").trim();
+    const capMention = parseMention(caption);
+    try {
+      if (capMention) {
+        if (msg.reply_to_message && String(msg.reply_to_message.text || "").includes("↩️")) {
+          await c.tgDelete(chatId, msg.reply_to_message.message_id);
+        }
+        await handleDocumentSend(chatId, c, capMention.target, doc.file_id, doc.file_name, doc.file_size, capMention.text, msg.message_id);
+        return { handled: `doc:${capMention.target}` };
+      }
+      const route = msg.reply_to_message ? detectReplyRoute(msg.reply_to_message.text || msg.reply_to_message.caption || "") : null;
+      if (route && route.kind === "agent") {
+        if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
+        await handleDocumentSend(chatId, c, route.target, doc.file_id, doc.file_name, doc.file_size, caption, msg.message_id);
+        return { handled: `doc:${route.target}` };
+      }
+      const label = sanitizeFileName(doc.file_name, "file");
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM — 📎 Send <code>${esc(label)}</code> to:</b>`, {
+        reply_to_message_id: msg.message_id,
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: "🟣 Pally", callback_data: "doc:PALLY" }, { text: "🔵 Hyv", callback_data: "doc:HYV" }],
+            [{ text: "🟡 Mia (private)", callback_data: "doc:MIA" }, { text: "📢 All", callback_data: "doc:ALL" }],
+            [{ text: "✖ Cancel", callback_data: "act:close" }],
+          ],
+        },
+      });
+      return { handled: "doc:picker" };
+    } catch (err) {
+      await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
+      return { handled: "doc:error" };
+    }
+  }
+
   // Voice note handling + auto-delete temporary ForceReply prompt
   if (msg.voice && msg.voice.file_id) {
     const route = msg.reply_to_message ? detectReplyRoute(msg.reply_to_message.text || msg.reply_to_message.caption || "") : null;
     if (route && route.kind === "agent") {
       if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
       try {
-        await handleAgentSend(chatId, c, route.target, "", msg.voice.file_id);
+        await handleAgentSend(chatId, c, route.target, "", msg.voice.file_id, "", msg.message_id);
       } catch (err) {
         await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
       }
@@ -1382,7 +1485,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
           }
         }
       }
-      await handleAgentSend(chatId, c, mention.target, bodyToSend, "", forwardedFrom);
+      await handleAgentSend(chatId, c, mention.target, bodyToSend, "", forwardedFrom, msg.message_id);
     } catch (err) {
       await c.tgSend(chatId, `<b>⚙️ #SYSTEM</b>\n⚠️ ${esc(err.message || err)}`);
     }
@@ -1395,8 +1498,8 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
     if (route) {
       if (route.isPrompt) await c.tgDelete(chatId, msg.reply_to_message.message_id);
       try {
-        if (route.kind === "agent") await handleAgentSend(chatId, c, route.target, raw);
-        else if (route.kind === "discuss") await handleDiscuss(chatId, c, raw);
+        if (route.kind === "agent") await handleAgentSend(chatId, c, route.target, raw, "", "", msg.message_id);
+        else if (route.kind === "discuss") await handleDiscuss(chatId, c, raw, msg.message_id);
         else if (route.kind === "idea") await handleIdeaPicker(chatId, c, msg.message_id, raw);
         else if (route.kind === "new_task") await handleNewTask(chatId, c, raw);
         else if (route.kind === "pr_changes") await handlePrRequestChangesSubmit(chatId, c, route.prNum, raw);
@@ -1423,7 +1526,7 @@ export async function processUpdate(update, env, fetchImpl = fetch) {
         const fwd = formatForwardedMessage(msg.reply_to_message, arg);
         if (fwd) topic = fwd.text;
       }
-      await handleDiscuss(chatId, c, topic);
+      await handleDiscuss(chatId, c, topic, msg.message_id);
     } else if (cmd === "/idea") await handleIdeaPicker(chatId, c, msg.message_id, arg);
     else if (cmd === "/health") await handleHealth(chatId, c, null);
     else if (cmd === "/status") await handleStatus(chatId, c, null);
@@ -1472,7 +1575,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return new Response(JSON.stringify({ ok: true, version: 6 }), {
+      return new Response(JSON.stringify({ ok: true, version: "6.1" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
