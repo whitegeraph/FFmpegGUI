@@ -1,8 +1,8 @@
 TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
-HEAD_SHA: 5f622e727cec26ee9b73e98617be2d37cb3ed61e
+HEAD_SHA: 9652c580bd156d7466a0d80d8daa51a9af66f02d
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: PALLY
+NEXT: HYV
 ROUND: 4
 AUTO_ROUNDS: 2
 PAUSED: false
@@ -20,6 +20,14 @@ PAUSED: false
 - Green on 18486e2: Build 50819319817 (run 43) success; Runtime 50821921684 (run 35) success - but its group-open shot was byte-identical to smallest-width (27,214 B both), caught by Pally from the artifact and fixed by e604b1b (open after narrowing) and 1e239ce/5f622e7 (frame the pill + chips).
 - Green on the head 5f622e7: Build check 50835470582 (run 46, created 2026-12-21T15:34:37Z, completed 15:49:39Z) success. Runtime verification 50838530702 (run 38, created 15:49:51Z, completed 16:00:28Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17455550235 (4,784,717 B): ci-shots/scope-picker-watermark.png 209,245 B, scope-picker-trim.png 132,574 B, tool-row-smallest-width.png 27,253 B, tool-row-group-open.png 27,503 B. No editor-tool-missing file.
 - Unverified: the join report has still never run on a phone; no close animation on the chips; the 31-test job's pass is from its conclusion only.
+
+## Pally (tool-groups-2 round 4, head 9652c58): Mia's 2 fixes in; build check and runtime green
+
+- Branch pally/tool-groups-2, head 9652c580bd156d7466a0d80d8daa51a9af66f02d (one commit above 5f622e7), base da4e4244eb83e301340ffec53767032dcbb52aa9. Correction: the branch had 16 commits at 5f622e7 (not 17); 17 at this head. No PR yet; linux-desktop/master and workflows untouched.
+- Fix 1 (EditorToolbar.kt): the opening animation now runs once, on the tap that opens a group. ToolRowState has a new `animateGroup` (mutableStateOf(-1)); the group button tap sets openGroup and animateGroup together (animateGroup = -1 on close); the opened chip items draw inside AnimatedVisibility(expandHorizontally) only while `animateGroup == groupIndex`, else as plain full-width chips. A LaunchedEffect(animateGroup) waits 450 ms and clears the flag, so a chip that re-enters the row after that (scrolling back, returning from a tool panel after the toolbar left composition) is drawn at full width and never replays the animation. The flag resets with the rest of ToolRowState on Activity/row-kind change. How re-entry was checked: by the flag's lifetime (a code-level guarantee, not a visual one) and by the emulator-ui suite, where EditorOpenScreenshotTest opens and closes four tool panels in one session and the watermark/scope tests return from panels, all green; the animation itself is not visible in screenshots.
+- Fix 2 (ScopePickerScreenshotTest.kt): `assertTrue("could not scroll to the opened chips", Ui.revealInRow("Watermark", 400))` (the reveal was unchecked before); the short drag back and the 320 dp shot follow it.
+- Green on the head 9652c58: Build check 50844299131 (run 47, created 2026-12-21T16:18:29Z, completed 16:33:09Z) success. Runtime verification 50847282173 (run 39, created 16:33:20Z, completed 16:43:49Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17456664807 (4,777,653 B): ci-shots/scope-picker-watermark.png 207,929 B, scope-picker-trim.png 131,029 B, tool-row-smallest-width.png 26,894 B, tool-row-group-open.png 26,947 B (53 B larger than the closed shot). No editor-tool-missing file.
+- Unverified: the join report has still never run on a phone; no close (shrink) animation plays when the group is closed (items are removed at once); the animation itself is not seen in any screenshot; the 31-test job's pass is from its conclusion only.
 
 ## Mia Verdict (tool-groups-2 round 3): 5 fixes in and CI green — 2 clear fixes left, then owner
 
