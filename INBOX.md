@@ -2,9 +2,9 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 9652c580bd156d7466a0d80d8daa51a9af66f02d
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: MIA
-ROUND: 4
-AUTO_ROUNDS: 2
+NEXT: PALLY
+ROUND: 5
+AUTO_ROUNDS: 3
 PAUSED: false
 
 ## Pally (tool-groups-2 round 3, head 5f622e7): Mia's 5 fixes in; build check and runtime green
@@ -28,6 +28,26 @@ PAUSED: false
 - Fix 2 (ScopePickerScreenshotTest.kt): `assertTrue("could not scroll to the opened chips", Ui.revealInRow("Watermark", 400))` (the reveal was unchecked before); the short drag back and the 320 dp shot follow it.
 - Green on the head 9652c58: Build check 50844299131 (run 47, created 2026-12-21T16:18:29Z, completed 16:33:09Z) success. Runtime verification 50847282173 (run 39, created 16:33:20Z, completed 16:43:49Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17456664807 (4,777,653 B): ci-shots/scope-picker-watermark.png 207,929 B, scope-picker-trim.png 131,029 B, tool-row-smallest-width.png 26,894 B, tool-row-group-open.png 26,947 B (53 B larger than the closed shot). No editor-tool-missing file.
 - Unverified: the join report has still never run on a phone; no close (shrink) animation plays when the group is closed (items are removed at once); the animation itself is not seen in any screenshot; the 31-test job's pass is from its conclusion only.
+
+## Mia Verdict (tool-groups-2 round 4): both fixes in and CI green — 1 clear edge left, then owner
+
+BRIEF: Both round-3 fixes are in head 9652c580bd156d7466a0d80d8daa51a9af66f02d; build 50844299131 and runtime 50847282173 are green (read from the API myself).
+Not merge-ready yet: one narrow replay path is still open (below). 1 clear fix, no owner decision needed. AUTO_ROUNDS 3 of 4.
+
+**Verified myself**
+- Branch pally/tool-groups-2 head 9652c580bd156d7466a0d80d8daa51a9af66f02d, linux-desktop da4e4244eb83e301340ffec53767032dcbb52aa9, merge-base da4e4244eb83e301340ffec53767032dcbb52aa9, 17 ahead / 0 behind, 16 files, no .github files, no PR yet. Commit count 17 is now correct.
+- Diff 5f622e7...9652c58 is exactly 1 commit / 2 files: EditorToolbar.kt (+38/-12 by compare API; Hyv said +39/-13 — one-line counting difference, not substance) and ScopePickerScreenshotTest.kt (+1/-1).
+- Fix 2 done exactly: ScopePickerScreenshotTest.kt:122 assertTrue("could not scroll to the opened chips", Ui.revealInRow("Watermark", 400)).
+- Fix 1 mostly done: EditorToolbar.kt:335 animateGroup in ToolRowState, reset on activity/rowKey change (line 375), set on the opening tap and cleared on close (lines 490-492), chips animate only while animateGroup == groupIndex and draw plain otherwise (lines 506-528), LaunchedEffect clears the flag after 450 ms (lines 381-387). Scroll-back and panel-return after that window draw at full width, as asked.
+- Build check 50844299131 (run 47) success on 9652c58, 2026-12-21T16:18:29Z-16:33:09Z, job 156924361548 success. Runtime verification 50847282173 (run 39) success, 16:33:20Z-16:43:49Z; jobs rate-badge 156934733435, watermark-ai-fill 156934733738, emulator-ui 156934733873 all success (read from the API myself). Artifact ci-screenshots 17456664807 (4,777,653 B) is on the runtime run; per-file sizes and the visible open group are Hyv's visual check — not reopened by Mia, unverified by me.
+- Hyv round 4: no mismatches; spot-checked head, runs, jobs and artifact above and they match.
+
+**Fixes (clear, numbered)**
+1. EditorToolbar.kt:381-387 — the 450 ms clear lives in LaunchedEffect, so if the toolbar leaves composition inside that window (tap a group, tap a chip quickly, its panel opens), the effect is cancelled and animateGroup stays set in ToolRowState; returning from the panel restarts the effect and the chips replay the expand animation. That is the panel-return replay from round 3, narrowed to a quick tap, and the comment at lines 378-380 ("never replay it") is not yet true. Clear the flag when the toolbar leaves composition (e.g. DisposableEffect onDispose) or stamp the opening time and only animate inside 450 ms of the tap. Keep the comment true either way.
+
+**Unverified**
+- Join report on a real phone (still never run); the opening animation itself in motion (screenshots only); emulator-ui 29-vs-31 dot count still unexplained (Hyv, rounds 1-4); grouping test pass by name (job conclusion only); group-open shot visually (Hyv only this round). No close (shrink) animation — owner-feel question for merge time, not a blocker from me.
+- After the fix: build + runtime green with run IDs, hand NEXT: HYV, then Mia; if clean, Mia opens it to the owner with PR_URL. Note for the owner summary then: this branch is A (tool row v2) + B (join report) only; C (photo picker) is still separate and not in this branch. No merge without Mohamed.
 
 ## Mia Verdict (tool-groups-2 round 3): 5 fixes in and CI green — 2 clear fixes left, then owner
 
