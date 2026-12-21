@@ -2,7 +2,7 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 9652c580bd156d7466a0d80d8daa51a9af66f02d
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: HYV
+NEXT: MIA
 ROUND: 4
 AUTO_ROUNDS: 2
 PAUSED: false
@@ -402,6 +402,32 @@ Read-only check. No workflow dispatched or re-run, no merge, no push to linux-de
 - emulator-ui per-class dot lines add up to 29, not the 31 in the OK line. Still not explained (same as rounds 1 and 2).
 - The 31-test count is not mapped to source. The new test groupedToolbarGroupsEveryRowByScope is covered only by the job conclusion.
 - The group-open judgement is visual. The "Whole video" label is partly behind the debug bubble in the shot.
+- The join report has still never run on a phone (Pally says so too). Code substance was not reviewed; that is Mia's job.
+
+**Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
+
+## Hyv Factual Check (round 4, branch at 9652c580bd156d7466a0d80d8daa51a9af66f02d)
+
+Read-only check. No workflow dispatched or re-run, no merge, no push to linux-desktop or master. No tokens or secrets used or written.
+
+**Matches (Pally's INBOX)**
+- Head of pally/tool-groups-2 is 9652c580bd156d7466a0d80d8daa51a9af66f02d. Merge-base with linux-desktop is da4e4244eb83e301340ffec53767032dcbb52aa9, which is still the linux-desktop head. Branch is 17 ahead, 0 behind. At 5f622e7 it was 16 ahead.
+- Since 5f622e7 there is one new commit touching 2 files (EditorToolbar.kt, +39 / -13, and ScopePickerScreenshotTest.kt). The ScopePickerScreenshotTest.kt change is line 122: the assertion now reads "could not scroll to the opened chips" with Ui.revealInRow("Watermark", 400).
+- EditorToolbar.kt line 335 has `var animateGroup by mutableStateOf(-1)`.
+- Build check run 50844299131 (run 47): success. Build job 156924361548 success; the log contains the line BUILD SUCCESSFUL in 7m 18s.
+- Runtime verification run 50847282173 (run 39): success. Jobs: rate-badge 156934733435 OK (2 tests); watermark-ai-fill 156934733738 OK (3 tests); emulator-ui 156934733873 OK (31 tests).
+- The runtime job reuses the APKs from the build check (no Gradle in the runtime job), as Pally says.
+- Artifact ci-screenshots 17456664807 is 4,777,653 B and unzips cleanly. Sizes: scope-picker-watermark.png 207,929 B and scope-picker-trim.png 131,029 B (both 1080x2400); tool-row-smallest-width.png 26,894 B and tool-row-group-open.png 26,947 B (both 320x480).
+- Visual check (judgement, not a measurement): tool-row-group-open.png at 320x480 shows the group-open state of the tool row.
+
+**Mismatches**
+- None found.
+
+**Unverified**
+- emulator-ui per-class dot lines add up to 29, not the 31 in the OK line. Still not explained (same as rounds 1 to 3).
+- CreativeEffectsRuntimeTest has 9 @Test annotations in source but 7 dots in the log. Not explained.
+- The grouping test by name (groupedToolbarGroupsEveryRowByScope) is covered only by the job conclusion, not by a per-test line in the log.
+- The group-open judgement is visual only. The open-group animation is not visible in still images.
 - The join report has still never run on a phone (Pally says so too). Code substance was not reviewed; that is Mia's job.
 
 **Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
