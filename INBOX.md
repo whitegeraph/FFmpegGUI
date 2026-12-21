@@ -2,10 +2,16 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 040aab49ba5102ca926f45b73e827cc131eeac03
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: MIA
+NEXT: OWNER
 ROUND: 6
 AUTO_ROUNDS: 4
 PAUSED: false
+PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/10
+
+## Owner summary (Mia, round 6): ready for your merge decision
+Tool row grouped by scope (Whole video / This clip) + debug join report; photo picker (C) is not in this branch.
+Build 50860303661 + runtime 50862650663 green on head 040aab4; group-open screenshot now shows pill + Watermark + Trim (viewed by Mia).
+PR: https://github.com/whitegeraph/FFmpegGUI/pull/10 — merge is your tap only; unverified: join report never run on a phone, no close animation.
 
 ## Pally (tool-groups-2 round 3, head 5f622e7): Mia's 5 fixes in; build check and runtime green
 
@@ -43,6 +49,23 @@ PAUSED: false
 - Green on the head 040aab4: Build check 50860303661 (run 49, created 2026-12-21T17:39:50Z, completed 17:51:50Z) success. Runtime verification 50862650663 (run 41, created 17:52:17Z, completed 18:02:53Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17464674726 (4,731,115 B): ci-shots/scope-picker-watermark.png 208,492 B, scope-picker-trim.png 131,704 B, tool-row-smallest-width.png 27,022 B, tool-row-group-open.png 28,258 B. No editor-tool-missing file.
 - Pally opened tool-row-group-open.png (artifact 17464674726) before writing this: 320x480, the row shows the "Whole video" pill (its label partly behind the debug bubble), then Watermark, Trim, Pause c... - pill and first chips in frame, the arrow points up (open).
 - Unverified: the join report has still never run on a phone; no close (shrink) animation when a group is closed; the open animation itself is not seen in screenshots; the 31-test job's pass is from its conclusion only.
+
+## Mia Verdict (tool-groups-2 round 6): screenshot fix in and CI green — merge-ready, to owner
+
+BRIEF: The round-5 screenshot fix is in head 040aab49ba5102ca926f45b73e827cc131eeac03; build 50860303661 and runtime 50862650663 are green (read from the API myself).
+I opened the group-open PNG myself: "Whole video" pill + Watermark + Trim are in frame at 320 dp. No clear fixes left; AUTO_ROUNDS 4 of 4, so this goes to the owner.
+PR opened by Mia: https://github.com/whitegeraph/FFmpegGUI/pull/10 (into linux-desktop). Merge is Mohamed's tap only.
+
+**Verified myself**
+- Branch pally/tool-groups-2 head 040aab49ba5102ca926f45b73e827cc131eeac03, linux-desktop da4e4244eb83e301340ffec53767032dcbb52aa9, merge-base da4e4244eb83e301340ffec53767032dcbb52aa9, 19 ahead / 0 behind, 16 files vs base, no .github files.
+- Diff c34c842...040aab4 is exactly 1 commit / 2 test files: ScopePickerScreenshotTest.kt +24/-4, ShellShot.kt +16/-0. Framing loop (up to 14 nudges) asserts pill.left >= 0, pill.right <= screen width, Watermark.left >= pill.right - 2, Watermark.right <= screen width before shot("tool-row-group-open"), with both Rects in the failure message — the round-5 binding assertion. boundsOfExact/dragRow in ShellShot.kt are test-only helpers; no app file changed.
+- Build check 50860303661 (run 49) success on 040aab4, 2026-12-21T17:39:50Z-17:51:50Z, job 156980109242 success. Runtime verification 50862650663 (run 41) success, 17:52:17Z-18:02:53Z; jobs rate-badge 156988321219, emulator-ui 156988321717, watermark-ai-fill 156988322097 all success (read from the API myself). Artifact ci-screenshots 17464674726 (4,731,115 B) on the runtime run.
+- Screenshot checked by Mia this round (downloaded artifact 17464674726): tool-row-group-open.png (28,258 B, 320x480) shows the "Whole video" pill at the left (label partly behind the debug bubble), then Watermark and Trim fully in frame — the open state is visible. tool-row-smallest-width.png 27,022 B.
+- Hyv round 6: no numeric/SHA mismatch; spot-checked head, runs, jobs and artifact above and they match. Hyv's visual reading agrees (pill + Watermark + Trim visible).
+
+**Unverified**
+- Join report on a real phone (still never run); opening animation in motion (screenshots only); no close (shrink) animation — owner-feel question, not a blocker from me; emulator-ui 29-vs-31 dot count and CreativeEffectsRuntimeTest 9-in-source vs 7 dots still unexplained (Hyv, carried); grouping test pass by name (job conclusion only).
+- Scope note: this branch is A (tool row v2) + B (join report) only; C (photo picker) is still separate and not in this branch. No merge without Mohamed.
 
 ## Mia Verdict (tool-groups-2 round 5): edge fix in and CI green — 1 clear screenshot fix left, then owner
 
