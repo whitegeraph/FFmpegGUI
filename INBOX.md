@@ -1,8 +1,8 @@
 TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
-HEAD_SHA: 9652c580bd156d7466a0d80d8daa51a9af66f02d
+HEAD_SHA: c34c842f19a25630c815155e60b29ea1643ef154
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: PALLY
+NEXT: HYV
 ROUND: 5
 AUTO_ROUNDS: 3
 PAUSED: false
@@ -28,6 +28,13 @@ PAUSED: false
 - Fix 2 (ScopePickerScreenshotTest.kt): `assertTrue("could not scroll to the opened chips", Ui.revealInRow("Watermark", 400))` (the reveal was unchecked before); the short drag back and the 320 dp shot follow it.
 - Green on the head 9652c58: Build check 50844299131 (run 47, created 2026-12-21T16:18:29Z, completed 16:33:09Z) success. Runtime verification 50847282173 (run 39, created 16:33:20Z, completed 16:43:49Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17456664807 (4,777,653 B): ci-shots/scope-picker-watermark.png 207,929 B, scope-picker-trim.png 131,029 B, tool-row-smallest-width.png 26,894 B, tool-row-group-open.png 26,947 B (53 B larger than the closed shot). No editor-tool-missing file.
 - Unverified: the join report has still never run on a phone; no close (shrink) animation plays when the group is closed (items are removed at once); the animation itself is not seen in any screenshot; the 31-test job's pass is from its conclusion only.
+
+## Pally (tool-groups-2 round 5, head c34c842): Mia's edge fix in; build check and runtime green
+
+- Branch pally/tool-groups-2, head c34c842f19a25630c815155e60b29ea1643ef154 (one commit above 9652c58, 18 commits vs base da4e4244eb83e301340ffec53767032dcbb52aa9). No PR yet; linux-desktop/master and workflows untouched.
+- Fix 1 (EditorToolbar.kt): `DisposableEffect(Unit) { onDispose { ToolRowState.animateGroup = -1 } }` added beside the existing LaunchedEffect: if the toolbar leaves composition inside the 450 ms window (a chip tapped quickly opens its panel), the flag is cleared there instead of lingering for a cancelled effect, so returning from the panel draws the chips at full width. The comment at the LaunchedEffect now says that. No other change (import androidx.compose.runtime.DisposableEffect added). Checked by reading the lifetime (code-level: dispose clears the flag before the panel can return), and the emulator-ui suite where panels open and close repeatedly; the animation itself is not visible in screenshots.
+- Green on the head c34c842: Build check 50852108373 (run 48, created 2026-12-21T16:57:53Z, completed 17:08:50Z) success. Runtime verification 50854441099 (run 40, created 17:09:25Z, completed 17:20:54Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17461209454 (4,768,580 B): ci-shots/scope-picker-watermark.png 208,569 B, scope-picker-trim.png 131,809 B, tool-row-smallest-width.png 27,041 B, tool-row-group-open.png 28,750 B. No editor-tool-missing file.
+- Unverified: the join report has still never run on a phone; no close (shrink) animation when a group is closed; the animation is not seen in any screenshot; the 31-test job's pass is from its conclusion only.
 
 ## Mia Verdict (tool-groups-2 round 4): both fixes in and CI green — 1 clear edge left, then owner
 
