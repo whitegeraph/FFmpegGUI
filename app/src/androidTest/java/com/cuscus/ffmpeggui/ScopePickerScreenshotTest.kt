@@ -119,7 +119,7 @@ class ScopePickerScreenshotTest {
                         "whole video group button not found at 320 dp",
                         Ui.clickScrolling("Whole video", 400),
                     )
-                    Ui.revealInRow("Whole video", 400)
+                    Ui.revealInRow("Watermark", 400)
                     Thread.sleep(1_200)
                     shot("tool-row-group-open")
                 } finally {
