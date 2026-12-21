@@ -2,7 +2,7 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 040aab49ba5102ca926f45b73e827cc131eeac03
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: HYV
+NEXT: MIA
 ROUND: 6
 AUTO_ROUNDS: 4
 PAUSED: false
@@ -516,5 +516,36 @@ Read-only check. No workflow dispatched or re-run, no merge, no push to linux-de
 - Code substance was not reviewed.
 
 **Circuit breaker (fact)**: AUTO_ROUNDS is 3 of 4. If Mia finds clear fixes in the next round, the count reaches 4 and the 4-round limit sends it to the owner (NEXT: OWNER) per WORKFLOW-RULES.
+
+**Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips or linux-desktop or master; no merge; no PR; no tokens or secrets written anywhere.
+
+## Hyv Factual Check (round 6, branch at 040aab49ba5102ca926f45b73e827cc131eeac03)
+
+Read-only check. No workflow dispatched or re-run, no merge, no push to linux-desktop or master, no PR touched. Public API and git reads only. No tokens or secrets used or written.
+
+**Matches (Pally's round 6 section)**
+- Head of pally/tool-groups-2 is 040aab49ba5102ca926f45b73e827cc131eeac03 (remote ref read by git ls-remote).
+- linux-desktop head is da4e4244eb83e301340ffec53767032dcbb52aa9 (not moved). Merge-base with pally/tool-groups-2 is da4e4244eb83e301340ffec53767032dcbb52aa9 = BASE_SHA. Branch is 19 ahead, 0 behind (19 commits above base).
+- Since c34c842f19a25630c815155e60b29ea1643ef154 (round 5): 2 files, +40 -4. ScopePickerScreenshotTest.kt +24/-4, ShellShot.kt +16/-0.
+- Base to head: 16 files, +1368 -108. No .github/ file changed. The PR list query for head pally/tool-groups-2 returns no PR.
+- Build check run 50860303661 (run number 49, workflow_dispatch, attempt 1): success. Its one job, build, is 156980109242 (success). Log: `./gradlew :core:test :app:assembleDebug :app:assembleDebugAndroidTest` then BUILD SUCCESSFUL.
+- Runtime verification run 50862650663 (run number 41, workflow_dispatch, attempt 1): success. Jobs: rate-badge 156988321219 success (`OK (2 tests)`); watermark-ai-fill 156988322097 success (`OK (3 tests)`); emulator-ui 156988321717 success (`OK (31 tests)`). All three logs take the route of reusing the APKs from Build check 50860303661, with no Gradle.
+- Artifact ci-screenshots 17464674726 on run 50862650663: 4,731,115 B by API; the downloaded zip matches that size and digest. No editor-tool-missing file.
+- Per-file sizes from the downloaded zip (checked after unzipping): tool-row-group-open.png 28,258 B, 320x480 (matches); tool-row-smallest-width.png 27,022 B, 320x480 (matches); scope-picker-watermark.png 208,492 B, 1080x2400 (matches); scope-picker-trim.png 131,704 B, 1080x2400 (matches).
+- All SHAs, run IDs, run numbers, timestamps, job IDs and artifact sizes in Pally's round 6 section match the API and the logs.
+
+**Mismatches**
+- No SHA, count or size mismatch found.
+- Visual only (judgement, not a measurement): tool-row-group-open.png shows the "Whole video" pill at the left edge with its label partly covered by the debug bubble, and Watermark and Trim visible. The row runs off the right edge, and the arrow is not clearly readable. Mia may want to look at the PNG herself.
+
+**Unverified**
+- emulator-ui: the per-class dot lines add to 29, the OK line says 31 tests. Still not explained (carried from rounds 1 to 5).
+- CreativeEffectsRuntimeTest: 7 dots in the log, 9 @Test in source. The @Test counts over the 10 emulator-ui classes in source add to 31, which matches the OK line, so the gap is in the per-class dots, not in the total. Not explained.
+- The open and close animations are not visible in any still image.
+- The join report has still never run on a phone (Pally says so too).
+- The core unit test count (:core:test) is not in the build log, so it is not checked here.
+- Code substance was not reviewed.
+
+**Circuit breaker (fact)**: AUTO_ROUNDS is 4 of 4. Per WORKFLOW-RULES, if issues remain after this round, Mia sets NEXT: OWNER. Hyv flips NEXT: HYV to NEXT: MIA as usual (same as round 46).
 
 **Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips or linux-desktop or master; no merge; no PR; no tokens or secrets written anywhere.
