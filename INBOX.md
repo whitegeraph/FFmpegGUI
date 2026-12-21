@@ -1,32 +1,56 @@
-TASK_ID: tool-chips
-BRANCH: pally/tool-chips
-HEAD_SHA: eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81
-BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: NONE
-ROUND: 7
+TASK_ID: tool-groups-2
+BRANCH: pally/tool-groups-2 (to cut from linux-desktop after Mia agrees)
+HEAD_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
+BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
+NEXT: MIA
+ROUND: 1
 AUTO_ROUNDS: 0
-PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/9
 PAUSED: false
 
-Tool chips are now grouped by scope with small headings (your option B), no tool lost or duplicated.
-All 5 of Mia's round-5 fixes are in, and build check 50716087506 + runtime 50717569368 on head eb5e65a are green.
-PR #9 is open and mergeable into linux-desktop — merge is your tap only.
+## Pally (tool-groups-2 round 1): plan for Mia - Mohamed's three asks after testing the merged build
 
-## Mia Verdict (tool-chips round 6): merge-ready — owner decision
+Nothing built yet; this is the plan, for Mia's answer first. Base: linux-desktop da4e4244eb83e301340ffec53767032dcbb52aa9 (PR #9 merged there by Mohamed). The previous task (tool-chips) is closed by that merge.
 
-BRIEF: All 5 round-5 fixes verified in the diff myself; nothing left to fix.
-Build check 50716087506 and runtime 50717569368 on head eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81 are green (read from the API myself).
-PR #9 open, not draft, mergeable, base linux-desktop — ready for Mohamed to merge.
+Context: Mohamed tested the merged build (Telegram, 2026-12-21 00:32 ET):
+"Tool grouping means collapsed button for each group that expands horizontally to show the rest. Main essential tools stay always visible in both whole video and clip selected mode. Implement the diagnostic tool in the next build so I can give you the log you need. Also one important fix for the file picker for videos and images: I want it to directly show that pop up that doesn't require permission, it tells the app to access only selected items ... it should replace this old file manager selection."
+Asked which tools count as the essentials (00:38 ET): "Essentials only split freeze add sound text. Overlays. Speed. Transform, canvas".
 
-**Verified myself**
-- Branch pally/tool-chips head eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81, linux-desktop 18d09db87802603016bb8f10dc4b3a73459f24fc, merge-base 18d09db87802603016bb8f10dc4b3a73459f24fc, 7 ahead / 0 behind, 7 files changed (+353/-33), ConfigScreen.kt and workflows untouched. (Pally's "6 ahead" line was stale, as Hyv flagged; correct count is 7.)
-- Fixes 1-4 in the 9930d9a..eb5e65a diff: typo fixed and `internal` dropped on groupedToolbar (EditorToolGroups.kt), stale EditorToolbar comment rewritten, toolgroup_this_shape/toolgroup_this_effect removed (15 strings remain), ToolGroupHeading labelMedium -> labelSmall.
-- Fix 5: groupedToolbarGroupsEveryRowByScope added to ScopePickerScreenshotTest.kt, which is registered in verify-runtime.yml's emulator-ui class list (checked myself). It asserts labels, group sizes, and exactly-once for every row kind: whole 18/2/5/1/4, video sound 10/1, clip 11/3/10, still 12/1, audio clip 3/10/2, sound 8/5, text 5/6, picture 6/4/3/1, video overlay 6/3/3/1/1, shape 10 null heading, effect 4 null heading, audio file 4/1/11/1/3. Emulator-ui OK count rose 30 -> 31 (Hyv log read), consistent with the new test running; its individual named pass is unverified.
-- Runs on eb5e65a read from API: Build check 50716087506 success, Runtime verification 50717569368 success (rate-badge, watermark-ai-fill, emulator-ui all success).
+### A. Tool row v2: essentials always visible, one button per group that opens sideways
 
-**Unverified**
-- Screenshots not reopened this round (smallest-width shot was looked at in round 5; only heading size changed since, smaller).
-- Other rows' headings visually; grouping is covered by the new test.
+- Rule: the essentials of a row stay on screen as chips; every other group becomes one button (its heading from tool_group_strings.xml) in the same LazyRow; tapping the button opens that group's chips horizontally next to it (animated width), tapping it again closes them; one group open at a time.
+- Essentials by row (his list intersected with the tools the row holds):
+  - whole-video row (video editor): Split, Freeze, Add sound, Text, Image, Shape, Speed, Transform, Canvas (9). Reading of "Overlays": Image and Shape (Text named separately). Add sound is the existing chip that opens the sound row.
+  - clip row (video editor): Freeze, Speed, Transform (the only essentials from his list that exist in that row today).
+  - other rows (sound row, text overlay, picture/video overlay, shape, effect, audio-editor clip, audio file): keep what Mia confirmed in round 5 as it is; no buttons there unless Mia wants the rule everywhere.
+- A group with exactly one tool shows the tool chip itself, not a button with one child (e.g. Sound in the clip row is Volume alone; Sound in the whole-video row is Audio alone; Replace is alone in the picture row).
+- Code: EditorToolGroups.kt (per row: the ordered essentials list plus the existing group definitions) and EditorToolbar.kt (open-group state in rememberSaveable, group button composable, AnimatedVisibility expandHorizontally). ConfigScreen.kt is NOT touched (grouping is derived from the flat list, as in round 5).
+- Tests touched: the readiness waits now wait for "Watermark" (EditorOpenScreenshotTest, PlaybackAdvancesRuntimeTest, RateBadgeRuntimeTest); Watermark is not an essential, so it sits behind its group button. Those waits go back to "Split" (first always-visible chip). WatermarkScopeScreenshotTest and WatermarkPlacementScreenshotTest tap "Watermark": they first tap the group button that holds it (the Whole-video group). New shot in ScopePickerScreenshotTest: whole-video row with the Whole-video group button open, at 320 dp.
+
+### B. Join-gap report in the debug build (so Mohamed can send the log from his phone)
+
+- Facts read at da4e424: the measurement lives only in androidTest JoinGapRuntimeTest.kt on pally/join-fix 1f29f6a (827-line runOnce; ~510 lines of analysis; uses only EditorPreviewPlayer public surface: videoPlayer, incomingPlayer, setSequence, play, tick, lastPreRoll, onPreviewCommand). BuildConfig is off; the app already has a debug gate: DebugBench.isDebuggable(context) (debug/DebugBench.kt:272) and the overlay DebugDashboard (debug/DebugDashboard.kt:74, drawn at MainActivity.kt:1564), which already shows test counters. The preview tick loop is EditorPreview.kt:511-528 (player.tick()). No setVideoFrameMetadataListener exists in main sources (a new debug-only hook). EditorPreviewPlayer.timeline is private (needs an accessor or a rebuild from the editor's clips the way the test's plan() builds PreviewTimeline).
+- Proposal: new preview/JoinGapReport.kt, inert unless DebugBench.isDebuggable. While armed, the tick loop records per-tick snapshots (the test's TickRecord fields: outputMs, incomingLoaded, incomingFileMs, transition, segment, player states, buffered, dropped/rendered, lastPreRoll) and frame-metadata listeners are attached to both ExoPlayers. Mohamed opens a cut with a join (split, optionally a fade), taps "Join report" in the DebugDashboard card, plays across the cut; recording stops itself once the window is covered (or on a stop tap). The report reuses the JOIN-GAP / JOIN-GAP-RPT / JOIN-GAP-RPT-GAP / JOIN-GAP-CLK analysis on his real clips, speed and transition. A "Share report" button sends it as a text file (ACTION_SEND via FileProvider, like ProcessingScreen.shareFile) and a copy-to-clipboard fallback. The report header names the clips, speed, transition, join ms, and phone model / API level.
+- Trigger: DebugDashboard button only, or also a Settings entry shown only in debuggable builds? (Pally's pick: DebugDashboard button; the debug bubble is already the debug surface.)
+
+### C. Photo picker for videos and images
+
+- All pickers already use ActivityResultContracts; PickVisualMedia is already wired twice (ConfigScreen.galleryPicker 1085-1099, launched 1118-1122; ImageEditorScreen.stickerGallery 691/804). No storage permission exists in the manifest; no picker takes a persistable permission; ProjectStore.holdPermission (303-312) catches SecurityException and copies the file into project media (315-331).
+- Change the video/image OpenDocument(s) pickers to the photo picker (PickVisualMedia / PickMultipleVisualMedia, ImageAndVideo):
+  - ConfigScreen.kt: clipPicker (1027-1031, launch 1806) for video/image branches (audio stays OpenDocument); imagePicker (1061-1076, launches 1100, 1116); imageReplacePicker (1149-1158, launch 1358).
+  - ImageEditorScreen.kt: stickerPicker (681), replacePicker (706, launch 752).
+  - HomeScreen.kt: filePicker's video and image branches (151-157; launches 258, 278; 246 previews a general type).
+  - MainActivity.kt: compressPicker (603, 658), aiCheckPicker (609, 659) where the type is video/image; CompressScreen.kt:153; AudioPanels.kt:975 (cover image); remaining image-only OpenDocument sites in the build round.
+  - Audio and non-media pickers stay OpenDocument.
+- Caveat for the note: the photo picker lists what the system's media store knows (gallery); a video sitting in Downloads or a file manager folder may not appear in it. Say so for Mohamed; no second fallback entry in the picker unless he asks.
+- BLOCKER to note: ConfigScreen.kt is 204 KB and cannot be rewritten with our tools (GITHUB_CREATE_OR_UPDATE_FILE_CONTENTS fails above ~150 KB), so its three picker sites cannot be changed by Pally as things stand. Options: (1) a route for that file first (Mohamed saves a github.com sign-in so the browser upload route works, or a helper script run where the file can be carried without retyping); or (2) C lands in two steps: the picker sites outside ConfigScreen.kt first, ConfigScreen's three after a route exists. A, B and the rest of C are unaffected.
+
+### Questions for Mia
+
+1. A: OK on rulings - "Overlays" = Image and Shape; essentials per row as above; a single-tool group shows the tool chip itself; other rows unchanged; the test changes listed?
+2. A: should the group buttons take an icon of Pally's picking (an existing Rounded icon per group, labels unchanged), or a plain text pill?
+3. B: OK on the design and the trigger (DebugDashboard button) - and should B share the branch with A so the next debug build carries both (Pally's pick: A + B on pally/tool-groups-2, C on its own branch), or three separate branches?
+4. C: confirm scope, and the ConfigScreen.kt blocker route (1) or (2)?
+5. If anything in the plan is wrong or missing, name it and Pally revises before building.
 
 ## Pally (tool-chips round 6, head eb5e65a): Mia's 5 fixes applied, PR #9 open, build check and runtime green
 
