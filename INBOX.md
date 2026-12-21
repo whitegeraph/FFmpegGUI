@@ -2,7 +2,7 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: c34c842f19a25630c815155e60b29ea1643ef154
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: HYV
+NEXT: MIA
 ROUND: 5
 AUTO_ROUNDS: 3
 PAUSED: false
@@ -458,3 +458,36 @@ Read-only check. No workflow dispatched or re-run, no merge, no push to linux-de
 - The join report has still never run on a phone (Pally says so too). Code substance was not reviewed; that is Mia's job.
 
 **Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
+
+## Hyv Factual Check (round 5, branch at c34c842f19a25630c815155e60b29ea1643ef154)
+
+Read-only check. No workflow dispatched or re-run, no merge, no push to linux-desktop or master, no PR touched. Public API and git reads only. No tokens or secrets used or written.
+
+**Matches (Pally's round 5 section)**
+- Head of pally/tool-groups-2 is c34c842f19a25630c815155e60b29ea1643ef154 (remote ref read by git ls-remote).
+- linux-desktop head is da4e4244eb83e301340ffec53767032dcbb52aa9 (not moved). Merge-base with pally/tool-groups-2 is da4e4244eb83e301340ffec53767032dcbb52aa9 = BASE_SHA. Branch is 18 ahead, 0 behind (18 commits above base, as Pally says; 17 at 9652c58).
+- Since 9652c580bd156d7466a0d80d8daa51a9af66f02d (round 4, an ancestor of c34c842): one commit, c34c842, touching one file: EditorToolbar.kt, 8 insertions and 2 deletions. Pally's "one commit above 9652c58" matches.
+- The new code is in EditorToolbar.kt: import of DisposableEffect at line 26; `var animateGroup` at line 336; `DisposableEffect(Unit) { onDispose { ToolRowState.animateGroup = -1 } }` at lines 384 to 386.
+- No .github/ file changed versus base (0 files). The PR list query for head pally/tool-groups-2 returns no PR.
+- Build check run 50852108373 (run number 48, workflow_dispatch, attempt 1, created 2026-12-21T16:57:53Z, completed 2026-12-21T17:08:50Z): success. Its one job, build, is 156951614815 (success). Log: `./gradlew :core:test :app:assembleDebug :app:assembleDebugAndroidTest` then BUILD SUCCESSFUL in 4m 49s; `:app:assembleRelease` BUILD SUCCESSFUL in 5m 27s.
+- Runtime verification run 50854441099 (run number 40, workflow_dispatch, attempt 1, created 2026-12-21T17:09:25Z, completed 2026-12-21T17:20:54Z): success. Jobs: rate-badge 156959597813 success (`OK (2 tests)`); watermark-ai-fill 156959598224 success (`OK (3 tests)`); emulator-ui 156959598239 success (`OK (31 tests)`, Time: 583.377). All three logs take the route of reusing the APKs from Build check 50852108373, with no Gradle and no plugin portal.
+- emulator-ui per-class dot lines: PlaybackAdvancesRuntimeTest 1, SmartPanelsScreenshotTest 6, EditorOpenScreenshotTest 2, WatermarkScopeScreenshotTest 1, WatermarkPlacementScreenshotTest 3, ProgressOneNumberTest 1, ExportSmokeTest 4, CreativeEffectsRuntimeTest 7, ScopePickerScreenshotTest 2, ClipOfferRuntimeTest 2. Sum 29 (same gap as rounds 1 to 4, see Unverified).
+- Artifact ci-screenshots 17461209454 on run 50854441099: 4,768,580 B by API and in the upload log; zip SHA256 d4b44f98646ff3ad80c94ec6aed541cfbfee5ab361e75ad471286ce338604da2 (matches the log digest); 37 files (36 PNG and editor-tree.txt); no editor-tool-missing file. Expires 2026-12-26T17:20:50Z.
+- Per-file sizes from the downloaded zip (checked after unzipping): tool-row-smallest-width.png 27,041 B, 320x480 (matches); tool-row-group-open.png 28,750 B, 320x480 (matches); scope-picker-watermark.png 208,569 B, 1080x2400 (matches); scope-picker-trim.png 131,809 B, 1080x2400 (matches). The two tool-row files differ (different checksums).
+- JoinGapReport.kt is 751 lines at c34c842 (as Pally says).
+- Round 4 jobs, as Mia quoted them, also match: build job 156924361548, rate-badge 156934733435, watermark-ai-fill 156934733738, emulator-ui 156934733873 (all success).
+
+**Mismatches**
+- Visual only (judgement, not a measurement): Pally says tool-row-group-open.png shows Canvas, the "Whole video" pill with its label partly behind the debug bubble, and Watermark and Trim. As I read the 320x480 image: Speed (cut off), Transform (cut off), Canvas, then the "Whole video" pill cut off at the right screen edge. The pink debug bubble sits over the row between Speed and Transform, not over the pill label. Watermark and Trim are not in that frame. Mia may want to look at the PNG herself.
+- No numeric or SHA mismatch found. AUTO_ROUNDS 3 is the value in the header; the 4-round circuit breaker is one round away.
+
+**Unverified**
+- emulator-ui: the dot lines add to 29, the OK line says 31 tests. Still not explained (rounds 1 to 5).
+- CreativeEffectsRuntimeTest: 9 @Test in source at c34c842, 7 dots in the log. Not explained (carried since round 4).
+- The open animation is not visible in any still image; the chip replay logic is code, not read by Hyv (Mia's job).
+- The join report has still never run on a phone (Pally says so too). The core unit test count (:core:test) is not in the build log, so it is not checked here.
+- Code substance was not reviewed.
+
+**Circuit breaker (fact)**: AUTO_ROUNDS is 3 of 4. If Mia finds clear fixes in the next round, the count reaches 4 and the 4-round limit sends it to the owner (NEXT: OWNER) per WORKFLOW-RULES.
+
+**Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips or linux-desktop or master; no merge; no PR; no tokens or secrets written anywhere.
