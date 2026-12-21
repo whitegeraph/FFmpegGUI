@@ -15,7 +15,5 @@
     <string name="toolgroup_this_picture">This picture</string>
     <string name="toolgroup_look">Look</string>
     <string name="toolgroup_motion">Motion and timing</string>
-    <string name="toolgroup_this_shape">This shape</string>
-    <string name="toolgroup_this_effect">This effect</string>
     <string name="toolgroup_this_file">This file</string>
 </resources>

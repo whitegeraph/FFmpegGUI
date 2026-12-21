@@ -24,8 +24,8 @@ private fun rowOf(items: List<ToolbarItem>, vararg defs: GroupDef): List<ToolGro
     return groups.map { (label, list) -> ToolGroup(label, list) }
 }
 
-/** The tool rowws groups for the flat list ConfigScreen.kt builds for the current selection. */
-internal fun groupedToolbar(items: List<ToolbarItem>): List<ToolGroup> {
+/** The tool row's groups for the flat list ConfigScreen.kt builds for the current selection. */
+fun groupedToolbar(items: List<ToolbarItem>): List<ToolGroup> {
     fun has(id: Int) = items.any { it.labelRes == id }
     return when {
         // An audio file's own row.

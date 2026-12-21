@@ -385,7 +385,7 @@ fun GroupedEditorToolbar(
     }
 }
 
-/** The tool row for one ungrouped list of chips (no headings). */
+/** The tool row for a flat list of chips: grouped by scope (see EditorToolGroups.kt), with headings when there is more than one group. */
 @Composable
 fun EditorToolbar(
     items: List<ToolbarItem>,
@@ -404,7 +404,7 @@ fun EditorToolbar(
 private fun ToolGroupHeading(@StringRes labelRes: Int) {
     Text(
         text = stringResource(labelRes),
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         softWrap = false,
