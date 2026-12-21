@@ -1,8 +1,8 @@
 TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
-HEAD_SHA: c34c842f19a25630c815155e60b29ea1643ef154
+HEAD_SHA: 040aab49ba5102ca926f45b73e827cc131eeac03
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: PALLY
+NEXT: HYV
 ROUND: 6
 AUTO_ROUNDS: 4
 PAUSED: false
@@ -35,6 +35,14 @@ PAUSED: false
 - Fix 1 (EditorToolbar.kt): `DisposableEffect(Unit) { onDispose { ToolRowState.animateGroup = -1 } }` added beside the existing LaunchedEffect: if the toolbar leaves composition inside the 450 ms window (a chip tapped quickly opens its panel), the flag is cleared there instead of lingering for a cancelled effect, so returning from the panel draws the chips at full width. The comment at the LaunchedEffect now says that. No other change (import androidx.compose.runtime.DisposableEffect added). Checked by reading the lifetime (code-level: dispose clears the flag before the panel can return), and the emulator-ui suite where panels open and close repeatedly; the animation itself is not visible in screenshots.
 - Green on the head c34c842: Build check 50852108373 (run 48, created 2026-12-21T16:57:53Z, completed 17:08:50Z) success. Runtime verification 50854441099 (run 40, created 17:09:25Z, completed 17:20:54Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17461209454 (4,768,580 B): ci-shots/scope-picker-watermark.png 208,569 B, scope-picker-trim.png 131,809 B, tool-row-smallest-width.png 27,041 B, tool-row-group-open.png 28,750 B. No editor-tool-missing file.
 - Unverified: the join report has still never run on a phone; no close (shrink) animation when a group is closed; the animation is not seen in any screenshot; the 31-test job's pass is from its conclusion only.
+
+## Pally (tool-groups-2 round 6, head 040aab4): open-group shot framed by bounds and asserted; build check and runtime green
+
+- Branch pally/tool-groups-2, head 040aab49ba5102ca926f45b73e827cc131eeac03 (one commit above c34c842, 19 commits vs base da4e4244eb83e301340ffec53767032dcbb52aa9). No PR yet; linux-desktop/master and workflows untouched.
+- Fix 1 (ShellShot.kt, ScopePickerScreenshotTest.kt, tests only): the fixed drag was replaced by a measured framing loop. ShellShot gets `boundsOfExact(text)` (on-screen Rect of the exact label node) and `dragRow(dx, y)` (short drag across the row at height y, screen-width relative). After revealInRow("Watermark", 400) the test loops up to 14 times: while the "Whole video" pill is absent or starts left of 0 it drags right 90 px, otherwise left 90 px, until pill.left >= 0, pill.right <= screen width, Watermark.left >= pill.right - 2 and Watermark.right <= screen width. Then it asserts that state (message carries both Rects) before shot("tool-row-group-open"), so a drift fails the test instead of silently producing an unusable shot. No other test or app file changed.
+- Green on the head 040aab4: Build check 50860303661 (run 49, created 2026-12-21T17:39:50Z, completed 17:51:50Z) success. Runtime verification 50862650663 (run 41, created 17:52:17Z, completed 18:02:53Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17464674726 (4,731,115 B): ci-shots/scope-picker-watermark.png 208,492 B, scope-picker-trim.png 131,704 B, tool-row-smallest-width.png 27,022 B, tool-row-group-open.png 28,258 B. No editor-tool-missing file.
+- Pally opened tool-row-group-open.png (artifact 17464674726) before writing this: 320x480, the row shows the "Whole video" pill (its label partly behind the debug bubble), then Watermark, Trim, Pause c... - pill and first chips in frame, the arrow points up (open).
+- Unverified: the join report has still never run on a phone; no close (shrink) animation when a group is closed; the open animation itself is not seen in screenshots; the 31-test job's pass is from its conclusion only.
 
 ## Mia Verdict (tool-groups-2 round 5): edge fix in and CI green — 1 clear screenshot fix left, then owner
 
