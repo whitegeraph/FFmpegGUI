@@ -185,18 +185,25 @@ object Ui {
         Thread.sleep(600)
     }
 
-    /** Clicks [text], swiping the tool strip left a few times to bring it in view. */
+    private fun swipeRowPixels(fromX: Int, toX: Int, y: Int) {
+        ui.executeShellCommand("input swipe $fromX $y $toX $y 250").use { it.fileDescriptor }
+        Thread.sleep(400)
+    }
+
+    /**
+     * Clicks [text], finding it anywhere in the tool row: the row is first wound back to its
+     * start, then swept forward one screenful at a time until the label shows. The earlier
+     * two-way wobble only visited two neighbouring positions, so a chip a few screens in (or
+     * one only shown after its group button is tapped) was never met.
+     */
     fun clickScrolling(text: String): Boolean {
-        // The tool row scrolls both ways: a swipe one way brings the later tools in, the
-        // other brings the earlier ones back. Trying only one way left the row at its start
-        // and the tool out of reach, which read as "the panel never opened".
-        // Alternating directions, so a row that was scrolled past the tool comes back to it
-        // instead of walking away in one direction and giving up.
-        repeat(8) { step ->
+        repeat(8) {
             if (click(text)) return true
-            val swipe = if (step % 2 == 0) "1000 2175 200 2175" else "200 2175 1000 2175"
-            ui.executeShellCommand("input swipe $swipe 250").use { it.fileDescriptor }
-            Thread.sleep(500)
+            swipeRowPixels(300, 1000, 2175)
+        }
+        repeat(28) { step ->
+            if (click(text)) return true
+            if (step < 27) swipeRowPixels(1000, 300, 2175)
         }
         android.util.Log.i("CI-A11Y", "clickScrolling: '$text' was never in the tool row")
         return false
