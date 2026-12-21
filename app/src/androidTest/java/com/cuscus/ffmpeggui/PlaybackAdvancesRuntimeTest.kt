@@ -114,14 +114,14 @@ class PlaybackAdvancesRuntimeTest {
             repeat(6) {
                 if (!opened) {
                     Ui.click("MP4")
-                    opened = waitFor("Split", 20_000)
+                    opened = waitFor("Watermark", 20_000)
                 }
             }
             if (!opened) {
                 log("the editor never showed its toolbar")
                 Ui.dump()
             }
-            assertTrue("editor toolbar never showed 'Split'", opened)
+            assertTrue("editor toolbar never showed 'Watermark'", opened)
             Thread.sleep(2_500)
             log("before play: " + lastTickLine())
             assertTrue("no play control in the editor", Ui.click("Play"))
