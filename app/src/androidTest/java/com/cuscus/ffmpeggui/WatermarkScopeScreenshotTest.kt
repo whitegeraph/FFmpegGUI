@@ -58,7 +58,8 @@ class WatermarkScopeScreenshotTest {
                 Thread.sleep(1_500)
                 shot("watermark-after-format-pick")
                 Ui.dump()
-                assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
+                // Split is the first chip always visible in the whole-video row.
+                assertTrue("editor never showed 'Split'", Ui.waitFor("Split", 90_000))
                 // The timeline's own nodes, read before any tool's panel is open: a tool's sheet
                 // sits over the timeline and takes its nodes out of the tree, so this has to
                 // happen first. One node for each clip, and a tap on one selects it, which is
@@ -84,10 +85,13 @@ class WatermarkScopeScreenshotTest {
                 // The tool: the scope card is the first thing in it, before a box exists,
                 // because where it applies is the first thing to settle. With a clip selected
                 // the editor starts on that clip.
-                // The clip's own row holds more tools than fit on the screen and the watermark
-                // sits near its end, so the row is walked one way, checking as it goes, rather
-                // than left to clickScrolling, which alternates and so never gets past the
-                // first screen.
+                // In row v2 the clip row keeps its other tools behind the "This clip" group
+                // button, which opens them sideways; Watermark sits near the end of that group,
+                // so the row is walked one way after opening the group.
+                if (!Ui.click("This clip")) {
+                    assertTrue("the clip's group button never came into the row", Ui.clickScrolling("This clip"))
+                }
+                Thread.sleep(700)
                 var found = Ui.click("Watermark")
                 repeat(6) {
                     if (!found) {

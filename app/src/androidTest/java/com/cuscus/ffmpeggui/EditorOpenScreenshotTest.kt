@@ -81,7 +81,8 @@ class EditorOpenScreenshotTest {
                 assertTrue("four-clip project not on home screen", found)
                 assertTrue("could not open four-clip project", Ui.tap(name))
                 assertTrue("four clips did not reach the editor", Ui.waitFor("Clip 1 of 4", 40_000))
-                assertTrue("Watermark missing from tool rail", Ui.waitFor("Watermark", 10000))
+                // Split is the first chip always visible in the whole-video row.
+                assertTrue("Split missing from tool rail", Ui.waitFor("Split", 10000))
                 assertTrue("project name missing in editor", Ui.waitFor(name, 10000))
                 assertTrue("could not press Play", Ui.tap("Play"))
                 Thread.sleep(3600)
@@ -108,7 +109,8 @@ class EditorOpenScreenshotTest {
                 assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
                 shot("editor-format-chooser")
                 assertTrue("could not pick MP4", Ui.click("MP4"))
-                assertTrue("editor toolbar never showed 'Watermark'", Ui.waitFor("Watermark", 60_000))
+                // Split is the first chip always visible in the whole-video row.
+                assertTrue("editor toolbar never showed 'Split'", Ui.waitFor("Split", 60_000))
             } catch (e: Throwable) {
                 Ui.dump()
                 shot("editor-timeout")
@@ -119,11 +121,35 @@ class EditorOpenScreenshotTest {
             // before the next one can be reached: this test used to fail on the second tool
             // because the first one's panel was still open, and "Scenes" is not in the tree
             // behind it. Closed with its own tick, or the system back if that is not there.
+            // In row v2 the smart tools sit behind a group button that opens its chips sideways,
+            // and a tool that changes the selection (Scenes splits the clip, selecting a clip)
+            // brings a different row kind with its own group buttons. So a tool is reached
+            // adaptively: directly if it is on screen, else by opening whichever group button of
+            // this row holds it. A tap on a button that was already open would close its group,
+            // so each button is tapped again when the first tap did not bring the tool in.
+            fun clickTool(tool: String): Boolean {
+                if (Ui.clickScrolling(tool)) return true
+                for (group in listOf("Whole video", "This clip", "Smart", "Sound")) {
+                    if (!Ui.clickScrolling(group)) continue
+                    if (Ui.clickScrolling(tool)) return true
+                    Ui.clickScrolling(group)
+                    if (Ui.clickScrolling(tool)) return true
+                }
+                return false
+            }
             listOf("Pause cuts", "Scenes", "Beats", "Follow crop").forEach { tool ->
-                assertTrue("tool not clickable: $tool", Ui.clickScrolling(tool))
+                val ok = clickTool(tool)
+                if (!ok) {
+                    android.util.Log.i("CI-A11Y", "missing $tool; texts on screen: " + Ui.texts().joinToString(" | "))
+                    Ui.dump()
+                    shot("editor-tool-missing-" + tool.lowercase().replace(' ', '-'))
+                }
+                assertTrue("tool not clickable: $tool", ok)
                 shot("editor-tool-" + tool.lowercase().replace(' ', '-'))
-                if (!Ui.click("Done")) Ui.back()
+                val closed = Ui.click("Done")
+                if (!closed) Ui.back()
                 Thread.sleep(700)
+                android.util.Log.i("CI-A11Y", "after $tool (closed=$closed): " + Ui.texts().joinToString(" | "))
             }
         }
     }

@@ -2,12 +2,19 @@
 
 package com.cuscus.ffmpeggui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.layout.widthIn
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +23,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +101,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.CropRotate
 import androidx.compose.material.icons.rounded.Details
@@ -121,6 +130,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -313,16 +323,43 @@ val PANEL_HEADER_HEIGHT = 56.dp
 val PANEL_CONTENT_MAX_WIDTH = 720.dp
 
 /**
- * The tool row, grouped: every non-empty group is drawn under its heading when
- * there is more than one group (a row of one group looks as it did before),
- * empty groups are left out. With [onBack] (a clip is selected) a back button
- * leads, which returns to the tools of the whole video; [leading], when given,
- * comes next, before the tools (a selected clip's way into another editor, see
- * OpenInEditorButton). Both are the first items of the row and scroll away
- * with the tools, a thin line after them: nothing stays in the tools' way.
+ * The open tool group, held outside the toolbar's composition: when a tool's panel
+ * opens the toolbar leaves composition, and state remembered inside it is lost, so
+ * closing the panel would collapse the group again. Keyed on the row kind so
+ * switching selection never opens a stale group in another row.
+ */
+private object ToolRowState {
+    var rowKey by mutableStateOf("")
+    var openGroup by mutableStateOf(-1)
+    var activity: Activity? = null
+    /** The group whose chips are playing their opening animation right now (-1: none). */
+    var animateGroup by mutableStateOf(-1)
+}
+
+/** The Activity hosting this Context, through any wrapper. */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * The tool row. With no [essentials] it is drawn as it was before grouping: every
+ * non-empty group's chips under its heading when there is more than one group, empty
+ * groups left out. With [essentials] (row v2), those chips stay on screen first, then
+ * each non-empty group: a group of one tool shows that tool's chip directly, a bigger
+ * group is one button that opens its chips sideways beside it (one group open at a
+ * time; tapping the open button closes it). The open group is keyed on the row kind,
+ * so switching selection never opens a stale group in another row. With [onBack] (a
+ * clip is selected) a back button leads, which returns to the tools of the whole
+ * video; [leading], when given, comes next, before the tools (a selected clip's way
+ * into another editor, see OpenInEditorButton). Both are the first items of the row
+ * and scroll away with the tools, a thin line after them: nothing stays in the
+ * tools' way.
  */
 @Composable
 fun GroupedEditorToolbar(
+    essentials: List<ToolbarItem>,
     groups: List<ToolGroup>,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -330,6 +367,31 @@ fun GroupedEditorToolbar(
 ) {
     val shown = groups.filter { it.items.isNotEmpty() }
     val headed = shown.size > 1
+    val rowKey = essentials.joinToString(",") { it.labelRes.toString() } + "|" +
+        groups.joinToString(",") { it.labelRes?.toString() ?: "-" }
+    val activity = LocalContext.current.findActivity()
+    if (ToolRowState.activity !== activity || ToolRowState.rowKey != rowKey) {
+        ToolRowState.rowKey = rowKey
+        ToolRowState.openGroup = -1
+        ToolRowState.animateGroup = -1
+        ToolRowState.activity = activity
+    }
+    // The opening animation runs once, on the tap that opens the group: the flag is cleared
+    // a moment later, or at once if the toolbar leaves composition first (a chip tapped inside
+    // that window opens its panel and the effect would be cancelled), so chips that re-enter
+    // the row (scrolling back, returning from a tool panel) are drawn at full width and never
+    // replay it.
+    DisposableEffect(Unit) {
+        onDispose { ToolRowState.animateGroup = -1 }
+    }
+    LaunchedEffect(ToolRowState.animateGroup) {
+        val g = ToolRowState.animateGroup
+        if (g >= 0) {
+            kotlinx.coroutines.delay(450)
+            if (ToolRowState.animateGroup == g) ToolRowState.animateGroup = -1
+        }
+    }
+    val openGroup = ToolRowState.openGroup
     val rowState = rememberLazyListState()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -365,11 +427,24 @@ fun GroupedEditorToolbar(
                         )
                     }
                 }
-                shown.forEachIndexed { groupIndex, group ->
-                    if (headed && group.labelRes != null) {
-                        item(key = "toolbar-group-$groupIndex") { ToolGroupHeading(group.labelRes) }
+                if (essentials.isEmpty()) {
+                    shown.forEachIndexed { groupIndex, group ->
+                        if (headed && group.labelRes != null) {
+                            item(key = "toolbar-group-$groupIndex") { ToolGroupHeading(group.labelRes) }
+                        }
+                        itemsIndexed(group.items) { _, item ->
+                            ToolButton(
+                                labelRes = item.labelRes,
+                                icon = item.icon,
+                                enabled = item.enabled,
+                                highlighted = false,
+                                family = item.family,
+                                onClick = item.onClick,
+                            )
+                        }
                     }
-                    itemsIndexed(group.items) { _, item ->
+                } else {
+                    itemsIndexed(essentials) { _, item ->
                         ToolButton(
                             labelRes = item.labelRes,
                             icon = item.icon,
@@ -379,25 +454,168 @@ fun GroupedEditorToolbar(
                             onClick = item.onClick,
                         )
                     }
+                    shown.forEachIndexed { groupIndex, group ->
+                        val single = group.items.singleOrNull()
+                        if (single != null) {
+                            item(key = "toolbar-single-$groupIndex") {
+                                ToolButton(
+                                    labelRes = single.labelRes,
+                                    icon = single.icon,
+                                    enabled = single.enabled,
+                                    highlighted = false,
+                                    family = single.family,
+                                    onClick = single.onClick,
+                                )
+                            }
+                        } else if (group.labelRes == null) {
+                            // A group without a heading cannot be a button that names it: its chips
+                            // stay out, each as its own row item so none is clipped at the edge.
+                            itemsIndexed(
+                                group.items,
+                                key = { itemIndex, _ -> "toolbar-plain-$groupIndex-$itemIndex" },
+                            ) { _, item ->
+                                ToolButton(
+                                    labelRes = item.labelRes,
+                                    icon = item.icon,
+                                    enabled = item.enabled,
+                                    highlighted = false,
+                                    family = item.family,
+                                    onClick = item.onClick,
+                                )
+                            }
+                        } else {
+                            // The button and its chips are separate LazyRow items: a group's chips
+                            // inside one item get clipped at the row's edge and the row cannot
+                            // scroll to the ones past it. As items they scroll into reach, which is
+                            // what opens the group sideways.
+                            item(key = "toolbar-group-button-$groupIndex") {
+                                ToolGroupButton(
+                                    labelRes = group.labelRes,
+                                    open = openGroup == groupIndex,
+                                    onClick = {
+                                        val opening = ToolRowState.openGroup != groupIndex
+                                        ToolRowState.openGroup = if (opening) groupIndex else -1
+                                        ToolRowState.animateGroup = if (opening) groupIndex else -1
+                                    },
+                                )
+                            }
+                            if (openGroup == groupIndex) {
+                                itemsIndexed(
+                                    group.items,
+                                    key = { itemIndex, _ -> "toolbar-opened-$groupIndex-$itemIndex" },
+                                ) { _, item ->
+                                    // Each chip is its own row item (so the row can scroll to it).
+                                    // On the tap that opens the group its width grows from nothing;
+                                    // after that (scroll back, return from a panel) it draws at
+                                    // full width. Closing removes the items at once.
+                                    if (ToolRowState.animateGroup == groupIndex) {
+                                        AnimatedVisibility(
+                                            visibleState = remember {
+                                                MutableTransitionState(false).apply { targetState = true }
+                                            },
+                                            enter = expandHorizontally(),
+                                            exit = shrinkHorizontally(),
+                                        ) {
+                                            ToolButton(
+                                                labelRes = item.labelRes,
+                                                icon = item.icon,
+                                                enabled = item.enabled,
+                                                highlighted = false,
+                                                family = item.family,
+                                                onClick = item.onClick,
+                                            )
+                                        }
+                                    } else {
+                                        ToolButton(
+                                            labelRes = item.labelRes,
+                                            icon = item.icon,
+                                            enabled = item.enabled,
+                                            highlighted = false,
+                                            family = item.family,
+                                            onClick = item.onClick,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** The tool row for a flat list of chips: grouped by scope (see EditorToolGroups.kt), with headings when there is more than one group. */
+/** The tool row for a flat list of chips: its essentials and groups come from EditorToolGroups.kt. */
 @Composable
 fun EditorToolbar(
     items: List<ToolbarItem>,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
-) = GroupedEditorToolbar(
-    groups = groupedToolbar(items),
-    onBack = onBack,
-    modifier = modifier,
-    leading = leading,
-)
+) {
+    val row = toolRow(items)
+    GroupedEditorToolbar(
+        essentials = row.essentials,
+        groups = row.groups,
+        onBack = onBack,
+        modifier = modifier,
+        leading = leading,
+    )
+}
+
+/** One group button of the v2 row: a plain text pill with an arrow that turns as it opens. */
+@Composable
+private fun ToolGroupButton(
+    @StringRes labelRes: Int,
+    open: Boolean,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val arrow by animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        label = "toolGroupArrow",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .widthIn(min = 68.dp)
+            .clip(CircleShape)
+            .background(
+                if (pressed || open) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .padding(horizontal = 12.dp),
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Icon(
+            imageVector = Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer { rotationZ = arrow },
+        )
+    }
+}
 
 /** The heading of one group of tools in the row: small, quiet, scrolling with its chips. */
 @Composable

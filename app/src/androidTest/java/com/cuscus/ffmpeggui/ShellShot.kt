@@ -185,20 +185,61 @@ object Ui {
         Thread.sleep(600)
     }
 
-    /** Clicks [text], swiping the tool strip left a few times to bring it in view. */
-    fun clickScrolling(text: String): Boolean {
-        // The tool row scrolls both ways: a swipe one way brings the later tools in, the
-        // other brings the earlier ones back. Trying only one way left the row at its start
-        // and the tool out of reach, which read as "the panel never opened".
-        // Alternating directions, so a row that was scrolled past the tool comes back to it
-        // instead of walking away in one direction and giving up.
-        repeat(8) { step ->
+    /** A swipe across the tool row at height [y], sized to the screen's width (works at 320 dp too). */
+    private fun swipeRowPixels(forward: Boolean, y: Int) {
+        val w = android.content.res.Resources.getSystem().displayMetrics.widthPixels
+        val left = (w * 0.15f).toInt()
+        val right = (w * 0.85f).toInt()
+        val fromX = if (forward) right else left
+        val toX = if (forward) left else right
+        ui.executeShellCommand("input swipe $fromX $y $toX $y 250").use { it.fileDescriptor }
+        Thread.sleep(400)
+    }
+
+    /**
+     * Clicks [text], finding it anywhere in the tool row: the row is first wound back to its
+     * start, then swept forward one screenful at a time until the label shows. [y] is the row's
+     * height on screen (2175 on the full-size phone screen, about 400 on the 320x480 screen).
+     */
+    fun clickScrolling(text: String, y: Int = 2175): Boolean {
+        repeat(8) {
             if (click(text)) return true
-            val swipe = if (step % 2 == 0) "1000 2175 200 2175" else "200 2175 1000 2175"
-            ui.executeShellCommand("input swipe $swipe 250").use { it.fileDescriptor }
-            Thread.sleep(500)
+            swipeRowPixels(false, y)
+        }
+        repeat(28) { step ->
+            if (click(text)) return true
+            if (step < 27) swipeRowPixels(true, y)
         }
         android.util.Log.i("CI-A11Y", "clickScrolling: '$text' was never in the tool row")
         return false
+    }
+
+    /** Brings [text] into the tool row's view without clicking it (same wind-back and sweep). */
+    fun revealInRow(text: String, y: Int = 2175): Boolean {
+        repeat(8) {
+            if (find(text) != null) return true
+            swipeRowPixels(false, y)
+        }
+        repeat(28) { step ->
+            if (find(text) != null) return true
+            if (step < 27) swipeRowPixels(true, y)
+        }
+        return false
+    }
+
+    /** The on-screen bounds of the node labelled exactly [text], or null when absent. */
+    fun boundsOfExact(text: String): android.graphics.Rect? {
+        val node = all().firstOrNull { label(it).equals(text, ignoreCase = true) } ?: return null
+        val r = android.graphics.Rect().also { node.getBoundsInScreen(it) }
+        return if (r.isEmpty) null else r
+    }
+
+    /** A short drag across the tool row: [dx] > 0 moves the row's content right, < 0 left. */
+    fun dragRow(dx: Int, y: Int) {
+        val w = android.content.res.Resources.getSystem().displayMetrics.widthPixels
+        val start = w / 2
+        val end = (start + dx).coerceIn(4, w - 4)
+        ui.executeShellCommand("input swipe $start $y $end $y 300").use { it.fileDescriptor }
+        Thread.sleep(350)
     }
 }

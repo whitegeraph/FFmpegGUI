@@ -162,6 +162,8 @@ import com.cuscus.ffmpeggui.playback.NowPlaying
 import com.cuscus.ffmpeggui.playback.PreviewMediaSession
 import com.cuscus.ffmpeggui.effects.transitionEffects
 import com.cuscus.ffmpeggui.preview.EditorPreviewPlayer
+import com.cuscus.ffmpeggui.preview.JoinGapReport
+import com.cuscus.ffmpeggui.debug.DebugBench
 import com.cuscus.ffmpeggui.preview.CopySourceSize
 import com.cuscus.ffmpeggui.preview.PictureCache
 import com.cuscus.ffmpeggui.preview.PreviewSnapshot
@@ -444,13 +446,17 @@ fun PreviewContainer(
     var videoHeight by remember { mutableIntStateOf(0) }
 
     DisposableEffect(player) {
+        if (DebugBench.isDebuggable(context)) JoinGapReport.attachPlayer(player)
         player.onVideoSize = { width, height ->
             videoHeight = height
             decodedRatio = width.toFloat() / height.toFloat()
         }
         // A call, another app or unplugged headphones paused it.
         player.onInterrupted = { isPlaying = false }
-        onDispose { player.release() }
+        onDispose {
+            JoinGapReport.detachPlayer(player)
+            player.release()
+        }
     }
 
     LaunchedEffect(playlist, clipLevels) { player.setSequence(playlist, clipLevels) }
@@ -519,6 +525,7 @@ fun PreviewContainer(
             if (now - lastTick < MIN_TICK_NANOS) continue
             lastTick = now
             val current = player.tick()
+            JoinGapReport.onTick(player, current)
             snapshot.value = current
             playback.playheadMs.longValue = current.playheadMs
             playback.frameRate.floatValue = player.frameRate

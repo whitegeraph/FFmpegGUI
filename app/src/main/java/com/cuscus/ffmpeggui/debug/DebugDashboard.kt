@@ -56,6 +56,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.cuscus.ffmpeggui.preview.JoinGapReport
 import com.cuscus.ffmpeggui.ui.expressive.ConnectedChoiceGroup
 import com.cuscus.ffmpeggui.ui.expressive.MorphingContainer
 import kotlin.math.roundToInt
@@ -264,6 +265,41 @@ private fun DashboardCard(drag: Modifier, onFold: () -> Unit) {
             DebugBench.testReport?.let {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text("Join gap report", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { if (JoinGapReport.armed) JoinGapReport.stop() else JoinGapReport.arm(context) },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                ) {
+                    Text(if (JoinGapReport.armed) "Stop" else "Join report", maxLines = 1)
+                }
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { JoinGapReport.shareReport(context) },
+                    enabled = JoinGapReport.report != null,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                ) {
+                    Text("Share report", maxLines = 1)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { JoinGapReport.copyReport(context) },
+                    enabled = JoinGapReport.report != null,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                ) {
+                    Text("Copy", maxLines = 1)
+                }
+            }
+            if (JoinGapReport.status.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(JoinGapReport.status, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             Spacer(modifier = Modifier.height(4.dp))
             TextButton(onClick = DebugBench::resetCounts, modifier = Modifier.align(Alignment.End)) {
