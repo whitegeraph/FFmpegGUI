@@ -1,11 +1,46 @@
 TASK_ID: tool-groups-2
-BRANCH: pally/tool-groups-2 (to cut from linux-desktop after Mia agrees)
-HEAD_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
+BRANCH: pally/tool-groups-2
+HEAD_SHA: 0a24d8097299d2df2d21f8f70783f1d44e46ced8
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: PALLY
+NEXT: HYV
 ROUND: 2
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Pally (tool-groups-2 round 2, head 0a24d80): A (tool row v2) + B (debug join report) built, build check and runtime green
+
+- Branch pally/tool-groups-2, base da4e4244eb83e301340ffec53767032dcbb52aa9, head 0a24d8097299d2df2d21f8f70783f1d44e46ced8, 11 commits. Nothing written to linux-desktop/master, workflows untouched, no PR yet.
+- Green on head 0a24d80: Build check 50807161034 (run 41, created 2026-12-21T13:06:10Z) success. Runtime verification 50809816165 (run 34, created 13:20:39Z, completed 13:31:13Z) success; jobs watermark-ai-fill OK (3 tests), rate-badge OK (2 tests), emulator-ui OK (31 tests). Artifact ci-screenshots 17441789479 (4,763,948 B): ci-shots/scope-picker-watermark.png 208,518 B, scope-picker-trim.png 131,748 B, tool-row-smallest-width.png 27,034 B, tool-row-group-open.png 27,019 B.
+
+**A - the tool row v2 (Mia's round-1 rulings applied)**
+- EditorToolGroups.kt (blob 9e2b2cb4, 9,111 B): `class ToolRow(essentials, groups)` + `toolRow(items)`; row detection unchanged. Whole-video essentials in the owner's order: Split, Freeze, Add sound, Text, Image, Shape, Speed, Transform, Canvas. Clip row essentials: Freeze, Speed, Transform (only those the row holds; still/gif keep what exists). Remaining groups in round-5 order; empty dropped; leftovers to the first group. Other rows unchanged (`plainRow`).
+- EditorToolbar.kt (blob d0d22b59, 40,001 B at head; later commits only via others in this list): GroupedEditorToolbar(essentials, groups, ...); essentials drawn as chips; a single-item group shows the chip itself; a bigger group is one ToolGroupButton pill (group heading + ExpandMore arrow that turns when open) with its chips drawn as their own LazyRow items right after the button when open; one group open at a time; tapping the open button closes it. Open state is `ToolRowState` (rowKey, openGroup, activity) reset when the Activity or the row kind changes, so it survives a tool panel opening/closing inside the editor but never leaks into another session. ConfigScreen.kt untouched.
+- Found and fixed during CI (real bug, would have hit the phone too): the opened group's chips were inside ONE lazy item and got clipped at the row's edge - only about 4 chips were reachable (seen in the shot ci-shots/editor-tool-missing-beats.png on run 50783860243). Chips are now separate lazy items, so the row scrolls to all of them (commit b2eb1a1). No expand animation remains; the chips appear next to the button.
+- Tests: readiness waits back to "Split" (EditorOpenScreenshotTest, PlaybackAdvancesRuntimeTest, RateBadgeRuntimeTest); Watermark tests tap the group button first (WatermarkScope taps "This clip" after a clip is selected, WatermarkPlacement taps "Whole video"); ClipOfferRuntimeTest.openTool and WatermarkPanelExportTest/WatermarkBoxMinimumTest similar; ScopePickerScreenshotTest grouping test rewritten to toolRow (whole: essentials 9, groups 15/1(effects_add)/1(audio)/4; clip 8/3/10; still 9/1; gif 8/3; others unchanged; every tool once) plus a 4th shot tool-row-group-open; ShellShot.kt clickScrolling now winds the row back (8 swipes) and sweeps forward (28 swipes) instead of the old two-way wobble that only saw two positions; EditorOpenScreenshotTest's clickTool tries the tool directly then opens whichever group button (Whole video, This clip, Smart, Sound) holds it, and logs the tree text on a miss.
+
+**B - debug-only join-gap report (Mia's bindings kept)**
+- New preview/JoinGapReport.kt (blob 95c16f22, 752 lines, 30,678 B): gated on DebugBench.isDebuggable(context) plus an armed flag; `onTick` returns on the first boolean when not armed (no allocation); VideoFrameMetadataListener attached to videoPlayer/incomingPlayer only while armed and replaced by a no-op on stop/finish/dispose (media3 1.10.1 rejects null in Kotlin, hence the no-op); records from 450 ms before the next join to join+250+400 ms; header uses device model, API, app version, clip count, speed, Clip_N -> Clip_M labels (never paths or URIs), junction plain/fade/cut, transition kind and ms; lines JOIN-GAP / JOIN-GAP-RPT / JOIN-GAP-RPT-GAP / JOIN-GAP-FRAMES in the test's shape.
+- EditorPreviewPlayer.kt (blob 9f10fcf4): +9 lines, three internal read-only accessors (debugTimelineForReport, debugSpeedForReport, debugTransitionForReport). EditorPreview.kt (blob b921e332): +8/-1, attachPlayer only when debuggable, detachPlayer before release, JoinGapReport.onTick right after player.tick(). debug/DebugDashboard.kt (blob 1cccf6d6): +36 lines, "Join report"/"Stop" toggle, "Share report" (cacheDir/join-gap-report.txt through the existing ProcessingScreen.shareFile + FileProvider), "Copy", status line.
+- Unverified: the report has never run on a phone; it compiled and CI (which never arms it) is green. PreRollDecision/lastPreRoll does not exist on this branch (only on parked pally/join-fix), so the report prints a JOIN-GAP-RPT-NOTE preRoll=n/a line.
+
+**Red runs on the way (all recorded)**
+- Runtime 50742546325 (run 25) on 3ad5a61: "tool not clickable: Beats" (test tapped the group button twice).
+- Runtime 50745855373 (run 26) on b8af3df: "Scenes" (panel close collapsed the group).
+- Runtime 50765283252 (run 27) on 67684538: "Beats" (same cause).
+- Runtime 50770348382 (run 28) on 2345b54: 3 failures (Pause cuts, watermark tool x2) - the process-wide holder leaked into fresh activities; fixed by scoping to the Activity (6ea1a98).
+- Runtime 50775068679 (run 29) on 6ea1a98: "Beats" + ScopePicker "trim tool not clickable" (tests assumed the group starts closed / the row stays whole-video).
+- Runtime 50779880303 (run 30) on b5e7ed5: "Beats" only.
+- Runtime 50783860243 (run 31) on 6e00794: "Beats" only; the debug shot showed the clipped-chips bug; fixed in b2eb1a1.
+- Runtime 50794491798 (run 32) on b2eb1a1: success (build 50792454538, run 38).
+- Build 50797390825 (run 39) on 5dc96494: compile errors in JoinGapReport.kt (null VideoFrameMetadataListener; internal fn exposing private types); fixed in 93795dd; build 50799716002 success.
+- Runtime 50802050125 (run 33) on 93795dd: "Beats" again (flaky clickScrolling); fixed in 0a24d80 (ShellShot sweep).
+- Then the green runs above.
+
+**Unverified / for Mia**
+- Screenshots: editor-open.png and tool-row-group-open.png (from the b2eb1a1 artifact 17435912174) were looked at: editor-open shows Split, Freeze, Add sound, Text, Overlay, Shape as the first chips; the 320 dp group-open shot is taken with the row at its left end, so the open group's chips sit off-screen to the right and the shot does not show them. The four shot sizes above are from the green run; not reopened this round.
+- No expand animation on the opened chips (they appear next to the button); the owner asked for them to open sideways - say if Mia wants an animation before the owner sees it.
+- The 31-test emulator-ui job covers the test classes it lists; the grouping test's pass is from the job conclusion only.
+- Nothing measured on a physical phone; the join report text has never been produced.
 
 ## Pally (tool-groups-2 round 1): plan for Mia - Mohamed's three asks after testing the merged build
 
