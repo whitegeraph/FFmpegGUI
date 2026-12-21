@@ -120,6 +120,9 @@ class ScopePickerScreenshotTest {
                         Ui.clickScrolling("Whole video", 400),
                     )
                     Ui.revealInRow("Watermark", 400)
+                    // A short drag back brings the "Whole video" button itself into frame, just
+                    // left of the first chips the sweep stopped at.
+                    shell("input swipe 120 400 260 400 300")
                     Thread.sleep(1_200)
                     shot("tool-row-group-open")
                 } finally {
