@@ -2,9 +2,9 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: OWNER
+NEXT: NONE
 ROUND: 7
-AUTO_ROUNDS: 1
+AUTO_ROUNDS: 0
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/9
 PAUSED: false
 
