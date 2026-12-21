@@ -23,6 +23,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -376,8 +377,13 @@ fun GroupedEditorToolbar(
         ToolRowState.activity = activity
     }
     // The opening animation runs once, on the tap that opens the group: the flag is cleared
-    // a moment later, so chips that re-enter the row (scrolling back, returning from a tool
-    // panel) are drawn at full width and never replay it.
+    // a moment later, or at once if the toolbar leaves composition first (a chip tapped inside
+    // that window opens its panel and the effect would be cancelled), so chips that re-enter
+    // the row (scrolling back, returning from a tool panel) are drawn at full width and never
+    // replay it.
+    DisposableEffect(Unit) {
+        onDispose { ToolRowState.animateGroup = -1 }
+    }
     LaunchedEffect(ToolRowState.animateGroup) {
         val g = ToolRowState.animateGroup
         if (g >= 0) {
