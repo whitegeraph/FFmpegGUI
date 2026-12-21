@@ -75,10 +75,11 @@ class RateBadgeRuntimeTest {
             repeat(6) {
                 if (!opened) {
                     Ui.click("MP4")
-                    opened = Ui.waitFor("Watermark", 30_000)
+                    // Split is the first chip always visible in the whole-video row.
+                    opened = Ui.waitFor("Split", 30_000)
                 }
             }
-            assertTrue("editor toolbar never showed 'Watermark'", opened)
+            assertTrue("editor toolbar never showed 'Split'", opened)
             Thread.sleep(3_000)
             block()
         }

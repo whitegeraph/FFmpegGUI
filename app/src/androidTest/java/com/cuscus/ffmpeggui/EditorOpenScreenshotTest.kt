@@ -81,7 +81,8 @@ class EditorOpenScreenshotTest {
                 assertTrue("four-clip project not on home screen", found)
                 assertTrue("could not open four-clip project", Ui.tap(name))
                 assertTrue("four clips did not reach the editor", Ui.waitFor("Clip 1 of 4", 40_000))
-                assertTrue("Watermark missing from tool rail", Ui.waitFor("Watermark", 10000))
+                // Split is the first chip always visible in the whole-video row.
+                assertTrue("Split missing from tool rail", Ui.waitFor("Split", 10000))
                 assertTrue("project name missing in editor", Ui.waitFor(name, 10000))
                 assertTrue("could not press Play", Ui.tap("Play"))
                 Thread.sleep(3600)
@@ -108,7 +109,8 @@ class EditorOpenScreenshotTest {
                 assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
                 shot("editor-format-chooser")
                 assertTrue("could not pick MP4", Ui.click("MP4"))
-                assertTrue("editor toolbar never showed 'Watermark'", Ui.waitFor("Watermark", 60_000))
+                // Split is the first chip always visible in the whole-video row.
+                assertTrue("editor toolbar never showed 'Split'", Ui.waitFor("Split", 60_000))
             } catch (e: Throwable) {
                 Ui.dump()
                 shot("editor-timeout")
@@ -119,7 +121,10 @@ class EditorOpenScreenshotTest {
             // before the next one can be reached: this test used to fail on the second tool
             // because the first one's panel was still open, and "Scenes" is not in the tree
             // behind it. Closed with its own tick, or the system back if that is not there.
+            // In row v2 all four smart tools sit behind the "Whole video" group button, which
+            // opens them sideways, so the button is tapped first.
             listOf("Pause cuts", "Scenes", "Beats", "Follow crop").forEach { tool ->
+                assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
                 assertTrue("tool not clickable: $tool", Ui.clickScrolling(tool))
                 shot("editor-tool-" + tool.lowercase().replace(' ', '-'))
                 if (!Ui.click("Done")) Ui.back()

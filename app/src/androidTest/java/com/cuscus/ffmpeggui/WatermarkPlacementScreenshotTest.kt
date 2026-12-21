@@ -88,7 +88,11 @@ class WatermarkPlacementScreenshotTest {
             assertTrue("format chooser not shown", Ui.waitFor("Choose a format", 30_000))
             val picked = Ui.click("Best fit for this file") || Ui.click("MP4")
             assertTrue("could not pick MP4", picked)
-            assertTrue("editor never showed 'Scenes'", Ui.waitFor("Scenes", 90_000))
+            // Split is the first chip always visible in the whole-video row.
+            assertTrue("editor never showed 'Split'", Ui.waitFor("Split", 90_000))
+            // In row v2 Watermark sits behind the "Whole video" group button, which opens its
+            // chips sideways.
+            assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
             assertTrue("watermark tool not clickable", Ui.clickScrolling("Watermark"))
             Thread.sleep(1_800)
         } catch (e: Throwable) {

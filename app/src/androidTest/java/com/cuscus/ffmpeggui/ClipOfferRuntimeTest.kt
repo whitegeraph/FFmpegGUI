@@ -17,6 +17,9 @@ test taps the clip, scrolls to the tool, opens it, and then taps the Whole video
 chip. That last tap is what puts the panel back in whole-video focus, where the
 offer lives.
  *
+ * In row v2 the clip row keeps those tools behind its "This clip" group button,
+ * which opens them sideways: the group is opened first, then the tool is tapped.
+ *
  * A click returning true is not proof a panel opened: run 49533753574 clicked the
  * Transition tile, got true, and stayed on the editor. So every open now waits for
  * the panel's own chip before the test believes it, and keeps walking the row
@@ -69,6 +72,9 @@ class ClipOfferRuntimeTest {
 
     /** Walks the tool row in both directions until the tool's panel opens. */
     private fun openTool(label: String, swipes: Int = 18): Boolean {
+        // Row v2: the clip row keeps its other tools behind its "This clip" group button.
+        Ui.click("This clip") || Ui.clickScrolling("This clip")
+        Thread.sleep(600)
         if (tapToolAndWait(label)) return true
         repeat(swipes) {
             Ui.swipeRow("1000 2175", "200 2175")
@@ -92,7 +98,8 @@ class ClipOfferRuntimeTest {
             expect(Ui.waitFor("Choose a format", 30_000), "format chooser not shown")
             val picked = Ui.click("Best fit for this file") || Ui.click("MP4")
             expect(picked, "format was never picked")
-            expect(Ui.waitFor("Scenes", 90_000), "editor never showed 'Scenes'")
+            // Split is the first chip always visible in the whole-video row.
+            expect(Ui.waitFor("Split", 90_000), "editor never showed 'Split'")
             expect(Ui.waitFor("Clip 1 of", 60_000), "the timeline shows no clip")
             body()
         }
