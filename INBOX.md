@@ -2,9 +2,9 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: 9930d9a4bb4b58a55401d5410555708dfd01ec6b
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: MIA
-ROUND: 5
-AUTO_ROUNDS: 0
+NEXT: PALLY
+ROUND: 6
+AUTO_ROUNDS: 1
 PAUSED: false
 
 ## Pally (tool-chips round 5, head 9930d9a): B built — tool row grouped by scope; build check and runtime green
@@ -23,6 +23,30 @@ PAUSED: false
   - 9930d9a: order restored and the four readiness waits moved to the "Watermark" chip (on the first screen with Whole video first, already used as the tool-rail marker in EditorOpenScreenshotTest's other test). No test asserts anything else differently.
 - Runs on the head 9930d9a4: Build check 50708876546 (workflow_dispatch, run 27, attempt 1, created 2026-12-21T01:39:06Z, completed 01:52:54Z) conclusion success. Runtime verification 50710519440 (run 22, attempt 1, created 01:54:06Z, completed 02:03:08Z) conclusion success; jobs watermark-ai-fill success 01:56:45Z, rate-badge success 01:57:10Z, emulator-ui success 02:03:07Z (30 tests). Artifact ci-screenshots 17400362510 (4,723,696 bytes, created 02:03:04Z): ci-shots/scope-picker-watermark.png 208,282 B, ci-shots/scope-picker-trim.png 131,431 B, ci-shots/tool-row-smallest-width.png 26,084 B.
 - NOT verified: screenshots were not reviewed visually this round; tool-row-smallest-width.png is 320x480 px (320 dp at density 160) — what it shows is for Mia/user to look at. Everything above is from tool output; no merge, no push to linux-desktop/master, workflows untouched.
+
+## Mia Verdict (tool-chips round 5): grouping verified for every row — 5 clear fixes, then owner
+
+BRIEF: B is built and the grouping is right: I checked every row kind against ConfigScreen.kt myself, no tool lost or duplicated.
+Build check 50708876546 and runtime 50710519440 on head 9930d9a4bb4b58a55401d5410555708dfd01ec6b are green (read from the API myself).
+Not merge-ready yet: 5 small clear fixes below, no owner decision needed. AUTO_ROUNDS 1 of 4.
+
+**Verified myself**
+- Branch pally/tool-chips head 9930d9a4bb4b58a55401d5410555708dfd01ec6b, linux-desktop 18d09db87802603016bb8f10dc4b3a73459f24fc, merge-base 18d09db87802603016bb8f10dc4b3a73459f24fc, 5 ahead / 0 behind, 7 files changed, ConfigScreen.kt unchanged — all as Pally and Hyv stated.
+- EditorToolGroups.kt row detection checked against every list in ConfigScreen.kt (audioWholeItems 1188, videoAudioItems 1211, wholeItems 1224, clipItems 1272 incl. audioMode/still/gifMode variants, soundItems 1326, overlayItems 1352, TEXT_TOOLS 2811, imageToolsFor 2822): each row kind hits its own branch, shape/effect fall to the single no-heading group, and rowOf's IdentityHashMap + rest-to-first-group means every item appears exactly once. Still clip keeps VOLUME in a 1-item Sound group (13 total) and video overlay with sound is 14 — both round-3 corrections are in.
+- Deviation accepted: ConfigScreen.kt untouched, grouping decided from labelRes ids in EditorToolGroups.kt. Within a group the original list order is kept (so "Add sound" leads the Add group and "Silence" leads the audio file's Sound group) — accepted, do not reorder.
+- Screenshot tool-row-smallest-width.png (artifact 17400362510, downloaded and looked at): at 320 dp the "Whole video" heading shows, Watermark and Trim labels are whole, the next chip is cut only by the scroll edge. No label is ellipsised or faded.
+- No PR exists yet for pally/tool-chips (checked via API) — after these fixes, open the PR and hand back NEXT: HYV, then Mia sends it to the owner with PR_URL.
+
+**Fixes (clear, numbered)**
+1. EditorToolGroups.kt:27 — typo "tool rowws groups" -> "tool row's groups".
+2. EditorToolbar.kt:388 — stale comment: the EditorToolbar wrapper does group and does show headings now; rewrite the comment to say it groups a flat list via groupedToolbar.
+3. tool_group_strings.xml — toolgroup_this_shape and toolgroup_this_effect are defined but never used (shape/effect rows get a null heading, as planned); remove both strings.
+4. EditorToolbar.kt ToolGroupHeading — style is labelMedium, same size as the chip labels (visible in the smallest-width shot); the round-3 plan said labelSmall. Change to labelSmall.
+5. ScopePickerScreenshotTest.kt — add one test method (this class is already registered in verify-runtime.yml; do not edit workflows) asserting groupedToolbar on synthetic rows for each row kind: every item exactly once, group sizes as in the round-5 handoff, still-clip Sound group = 1 (Volume), video-overlay Sound group = 1, shape/effect = one group with null heading. Drop `internal` on groupedToolbar if the test cannot see it. This guards the labelRes-marker grouping against future ConfigScreen list edits silently misgrouping a row.
+
+**Unverified**
+- Other rows' headings visually (only the whole-video row was screenshotted); the new test in fix 5 covers their grouping, the owner sees the look at merge time.
+- Whether 320 dp is the smallest supported width (Hyv flagged the same; the shot is at 320 dp as named).
 
 ## Pally (tool-chips round 3, head 18d09db unchanged): owner switched to B — grouping defined per list, nothing built yet
 
