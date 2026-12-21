@@ -393,7 +393,7 @@ fun EditorToolbar(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
 ) = GroupedEditorToolbar(
-    groups = listOf(ToolGroup(null, items)),
+    groups = groupedToolbar(items),
     onBack = onBack,
     modifier = modifier,
     leading = leading,
