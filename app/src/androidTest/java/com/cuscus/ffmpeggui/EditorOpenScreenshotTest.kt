@@ -121,18 +121,21 @@ class EditorOpenScreenshotTest {
             // before the next one can be reached: this test used to fail on the second tool
             // because the first one's panel was still open, and "Scenes" is not in the tree
             // behind it. Closed with its own tick, or the system back if that is not there.
-            // In row v2 all four smart tools sit behind the "Whole video" group button, which
-            // opens them sideways. Closing a tool's panel collapses the group again, so the
-            // group is re-opened adaptively whenever a tool is not clickable, instead of being
-            // tapped once before the loop.
+            // In row v2 the smart tools sit behind a group button that opens its chips sideways,
+            // and a tool that changes the selection (Scenes splits the clip, selecting a clip)
+            // brings a different row kind with its own group buttons. So a tool is reached
+            // adaptively: directly if it is on screen, else by opening whichever group button of
+            // this row holds it. A tap on a button that was already open would close its group,
+            // so each button is tapped again when the first tap did not bring the tool in.
             fun clickTool(tool: String): Boolean {
                 if (Ui.clickScrolling(tool)) return true
-                // the group may be closed (or its panel close collapsed it): open it and try again
-                if (!Ui.clickScrolling("Whole video")) return false
-                if (Ui.clickScrolling(tool)) return true
-                // the tap may have closed an already-open group instead: open it and retry once
-                Ui.clickScrolling("Whole video")
-                return Ui.clickScrolling(tool)
+                for (group in listOf("Whole video", "This clip", "Smart", "Sound")) {
+                    if (!Ui.clickScrolling(group)) continue
+                    if (Ui.clickScrolling(tool)) return true
+                    Ui.clickScrolling(group)
+                    if (Ui.clickScrolling(tool)) return true
+                }
+                return false
             }
             listOf("Pause cuts", "Scenes", "Beats", "Follow crop").forEach { tool ->
                 assertTrue("tool not clickable: $tool", clickTool(tool))

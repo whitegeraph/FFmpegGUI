@@ -78,14 +78,18 @@ class ScopePickerScreenshotTest {
                 // Close it and open another tool: the same picker, in the same place.
                 Ui.back()
                 Thread.sleep(1_200)
-                // Trim sits in the whole-video group: open its button first, then reach the chip.
-                assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
-                var opened = Ui.clickScrolling("Trim")
-                if (!opened) {
-                    Ui.swipeRow("200 2175", "1000 2175")
-                    opened = Ui.clickScrolling("Trim")
+                // Trim sits in the whole-video group. The group may still be open from the
+                // watermark tool (the open group survives a panel), so the button is tapped only
+                // when the chip is not on screen, and tapped again if the first tap closed it.
+                if (!Ui.clickScrolling("Trim")) {
+                    assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
+                    var opened = Ui.clickScrolling("Trim")
+                    if (!opened) {
+                        Ui.clickScrolling("Whole video")
+                        opened = Ui.clickScrolling("Trim")
+                    }
+                    assertTrue("trim tool not clickable", opened)
                 }
-                assertTrue("trim tool not clickable", opened)
                 assertTrue("no picker in the trim tool's header", Ui.waitFor("Whole video", 20_000))
                 shot("scope-picker-trim")
                 // The grouped tool row at the smallest supported width (320 dp wide).
@@ -101,10 +105,12 @@ class ScopePickerScreenshotTest {
                     shell("wm density reset")
                 }
                 Thread.sleep(1_500)
-                // The whole-video row at 320 dp with the "Whole video" group button tapped open.
-                // The group is opened at the normal size (where its button and its chips can be
-                // reached), then the screen is narrowed with the group still open.
-                assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
+                // The whole-video row at 320 dp with the "Whole video" group open. The group is
+                // opened at the normal size (where its button and its chips can be reached) only
+                // if it is not already open, then the screen is narrowed with it still open.
+                if (!Ui.waitFor("Stabilize", 1_500)) {
+                    assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
+                }
                 Thread.sleep(1_200)
                 try {
                     shell("wm size 320x480")
