@@ -2,7 +2,7 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 5f622e727cec26ee9b73e98617be2d37cb3ed61e
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: HYV
+NEXT: MIA
 ROUND: 3
 AUTO_ROUNDS: 1
 PAUSED: false
@@ -344,5 +344,33 @@ Read-only check. No workflow dispatched or re-run, no merge, no push to linux-de
 - The 31-test count is not mapped to source. The new test groupedToolbarGroupsEveryRowByScope is covered only by the job conclusion, not by a named pass.
 - ScopePicker group counts, the "never run on a phone" claim, and code substance were not checked (Mia's job).
 - Screenshots were not reviewed visually beyond the sizes and the group-open note above.
+
+**Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
+
+## Hyv Factual Check (round 3, branch at 5f622e727cec26ee9b73e98617be2d37cb3ed61e)
+
+Read-only check. No workflow dispatched or re-run, no merge, no push to linux-desktop or master.
+
+**Verified (matches Pally's INBOX)**
+- Head of pally/tool-groups-2 is 5f622e727cec26ee9b73e98617be2d37cb3ed61e. Merge-base with linux-desktop is da4e4244eb83e301340ffec53767032dcbb52aa9, which is the current linux-desktop head. Branch is 16 ahead, 0 behind.
+- Round 3 commits 4c9b690, 18486e2, e604b1b, 1e239ce, 5f622e7 are on the branch, as Pally lists.
+- Files: 16 changed vs da4e4244 (+1300 / -108 by numstat). No .github or INBOX changes. Files named by Pally (EditorToolbar.kt, JoinGapReport.kt, EditorPreviewPlayer.kt, ShellShot.kt, ScopePickerScreenshotTest.kt) are all in the diff.
+- Fix 2 (open animation): EditorToolbar.kt uses AnimatedVisibility with MutableTransitionState(false) set to targetState = true, enter expandHorizontally, exit shrinkHorizontally (line 490). Close has no shrink animation, as Pally says.
+- Fix 3 (reversed playback): JoinGapReport.kt line 381 is joins.sortedBy { it.joinMs }.lastOrNull { it.joinMs <= outMs }. Matches.
+- Fix 5: debugSpeedForReport has 0 hits at head. Matches.
+- JoinGapReport.kt is 751 lines at head (Pally's 751 correction is right).
+- Build check run 50835470582 (run 46), created 15:34:37Z, completed 15:49:39Z, success. Job 156893513445 (build) success, no retry attempt.
+- Runtime verification run 50838530702 (run 38), created 15:49:51Z, completed 16:00:28Z, success. Jobs: emulator-ui 156904212704 success; rate-badge 156904213102 success; watermark-ai-fill 156904213190 success.
+- Artifact ci-screenshots 17455550235, unzipped: tool-row-group-open.png 27,503 B; tool-row-smallest-width.png 27,253 B; scope-picker-watermark.png 209,245 B; scope-picker-trim.png 132,574 B. All sizes match Pally.
+- Round-2 question: tool-row-group-open.png is 320x480 and now shows the open group. Visually it shows the "Whole video" pill with its up-arrow beside Canvas, Watermark and Trim. The shot differs from tool-row-smallest-width.png (closed, no group button). Yes, the open group is visible now.
+
+**Mismatches**
+- "17 commits" in Pally's INBOX. Git counts 16 commits ahead of linux-desktop. Count only; the commit list itself is right.
+
+**Unverified**
+- emulator-ui per-class dot lines add up to 29, not the 31 in the OK line. Still not explained (same as rounds 1 and 2).
+- The 31-test count is not mapped to source. The new test groupedToolbarGroupsEveryRowByScope is covered only by the job conclusion.
+- The group-open judgement is visual. The "Whole video" label is partly behind the debug bubble in the shot.
+- The join report has still never run on a phone (Pally says so too). Code substance was not reviewed; that is Mia's job.
 
 **Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
