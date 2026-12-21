@@ -138,10 +138,18 @@ class EditorOpenScreenshotTest {
                 return false
             }
             listOf("Pause cuts", "Scenes", "Beats", "Follow crop").forEach { tool ->
-                assertTrue("tool not clickable: $tool", clickTool(tool))
+                val ok = clickTool(tool)
+                if (!ok) {
+                    android.util.Log.i("CI-A11Y", "missing $tool; texts on screen: " + Ui.texts().joinToString(" | "))
+                    Ui.dump()
+                    shot("editor-tool-missing-" + tool.lowercase().replace(' ', '-'))
+                }
+                assertTrue("tool not clickable: $tool", ok)
                 shot("editor-tool-" + tool.lowercase().replace(' ', '-'))
-                if (!Ui.click("Done")) Ui.back()
+                val closed = Ui.click("Done")
+                if (!closed) Ui.back()
                 Thread.sleep(700)
+                android.util.Log.i("CI-A11Y", "after $tool (closed=$closed): " + Ui.texts().joinToString(" | "))
             }
         }
     }
