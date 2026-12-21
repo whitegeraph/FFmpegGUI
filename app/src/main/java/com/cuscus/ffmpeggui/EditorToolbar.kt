@@ -297,6 +297,12 @@ class ToolbarItem(
     val onClick: () -> Unit,
 )
 
+/** A named group of tools in the row: [labelRes] is its small heading (null: none), [items] its chips. */
+class ToolGroup(
+    @StringRes val labelRes: Int?,
+    val items: List<ToolbarItem>,
+)
+
 /** Height of the tool row. */
 val TOOLBAR_HEIGHT = 72.dp
 
@@ -307,27 +313,24 @@ val PANEL_HEADER_HEIGHT = 56.dp
 val PANEL_CONTENT_MAX_WIDTH = 720.dp
 
 /**
- * The tool row. With [onBack] (a clip is selected) a back button leads, which
- * returns to the tools of the whole video; [leading], when given, comes next,
- * before the tools (a selected clip's way into another editor, see
+ * The tool row, grouped: every non-empty group is drawn under its heading when
+ * there is more than one group (a row of one group looks as it did before),
+ * empty groups are left out. With [onBack] (a clip is selected) a back button
+ * leads, which returns to the tools of the whole video; [leading], when given,
+ * comes next, before the tools (a selected clip's way into another editor, see
  * OpenInEditorButton). Both are the first items of the row and scroll away
  * with the tools, a thin line after them: nothing stays in the tools' way.
  */
 @Composable
-fun EditorToolbar(
-    items: List<ToolbarItem>,
+fun GroupedEditorToolbar(
+    groups: List<ToolGroup>,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val shown = groups.filter { it.items.isNotEmpty() }
+    val headed = shown.size > 1
     val rowState = rememberLazyListState()
-    val indexOffset = (if (onBack != null) 1 else 0) + (if (leading != null) 1 else 0) +
-        (if (onBack != null || leading != null) 1 else 0)
-    fun labelFits(index: Int): Boolean {
-        val layout = rowState.layoutInfo
-        val rowItem = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return true
-        return rowItem.offset >= layout.viewportStartOffset && rowItem.offset + rowItem.size <= layout.viewportEndOffset
-    }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(TOOLBAR_HEIGHT),
@@ -347,7 +350,6 @@ fun EditorToolbar(
                             icon = Icons.Rounded.KeyboardDoubleArrowLeft,
                             enabled = true,
                             highlighted = true,
-                            showLabel = { labelFits(0) },
                             onClick = onBack,
                         )
                     }
@@ -363,20 +365,51 @@ fun EditorToolbar(
                         )
                     }
                 }
-                itemsIndexed(items) { index, item ->
-                    ToolButton(
-                        labelRes = item.labelRes,
-                        icon = item.icon,
-                        enabled = item.enabled,
-                        highlighted = false,
-                        family = item.family,
-                        showLabel = { labelFits(index + indexOffset) },
-                        onClick = item.onClick,
-                    )
+                shown.forEachIndexed { groupIndex, group ->
+                    if (headed && group.labelRes != null) {
+                        item(key = "toolbar-group-$groupIndex") { ToolGroupHeading(group.labelRes) }
+                    }
+                    itemsIndexed(group.items) { _, item ->
+                        ToolButton(
+                            labelRes = item.labelRes,
+                            icon = item.icon,
+                            enabled = item.enabled,
+                            highlighted = false,
+                            family = item.family,
+                            onClick = item.onClick,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+/** The tool row for a flat list of chips: grouped by scope (see EditorToolGroups.kt), with headings when there is more than one group. */
+@Composable
+fun EditorToolbar(
+    items: List<ToolbarItem>,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+) = GroupedEditorToolbar(
+    groups = groupedToolbar(items),
+    onBack = onBack,
+    modifier = modifier,
+    leading = leading,
+)
+
+/** The heading of one group of tools in the row: small, quiet, scrolling with its chips. */
+@Composable
+private fun ToolGroupHeading(@StringRes labelRes: Int) {
+    Text(
+        text = stringResource(labelRes),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+    )
 }
 
 @Composable
@@ -387,7 +420,6 @@ private fun ToolButton(
     highlighted: Boolean,
     onClick: () -> Unit,
     family: ToolFamily = ToolFamily.PICTURE,
-    showLabel: () -> Boolean = { true },
 ) {
     val haptic = LocalHapticFeedback.current
     val tones = tonesOf(family)
@@ -443,6 +475,7 @@ private fun ToolButton(
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
+        // The label is always drawn whole: no tile hides or cuts it where the row scrolls.
         Text(
             text = stringResource(labelRes),
             style = if (highlighted) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
@@ -450,10 +483,7 @@ private fun ToolButton(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 6.dp).graphicsLayer {
-                // A partly visible tile hints at more tools without showing half a word.
-                alpha = if (showLabel()) 1f else 0f
-            },
+            modifier = Modifier.padding(horizontal = 6.dp),
         )
     }
 }

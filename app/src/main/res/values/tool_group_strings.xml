@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tool row group headings: what a group of tools in the row acts on. -->
+    <string name="toolgroup_at_playhead">At playhead</string>
+    <string name="toolgroup_add">Add</string>
+    <string name="toolgroup_sound">Sound</string>
+    <string name="toolgroup_file">File</string>
+    <string name="toolgroup_whole_sound">Whole video sound</string>
+    <string name="toolgroup_this_clip">This clip</string>
+    <string name="toolgroup_smart">Smart</string>
+    <string name="toolgroup_this_sound">This sound</string>
+    <string name="toolgroup_effects">Effects</string>
+    <string name="toolgroup_this_text">This text</string>
+    <string name="toolgroup_place_motion">Place and motion</string>
+    <string name="toolgroup_this_picture">This picture</string>
+    <string name="toolgroup_look">Look</string>
+    <string name="toolgroup_motion">Motion and timing</string>
+    <string name="toolgroup_this_file">This file</string>
+</resources>

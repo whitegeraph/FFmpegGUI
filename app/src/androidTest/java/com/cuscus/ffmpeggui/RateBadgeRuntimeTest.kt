@@ -75,10 +75,10 @@ class RateBadgeRuntimeTest {
             repeat(6) {
                 if (!opened) {
                     Ui.click("MP4")
-                    opened = Ui.waitFor("Split", 30_000)
+                    opened = Ui.waitFor("Watermark", 30_000)
                 }
             }
-            assertTrue("editor toolbar never showed 'Split'", opened)
+            assertTrue("editor toolbar never showed 'Watermark'", opened)
             Thread.sleep(3_000)
             block()
         }
