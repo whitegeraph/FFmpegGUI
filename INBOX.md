@@ -2,7 +2,7 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: 9930d9a4bb4b58a55401d5410555708dfd01ec6b
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: HYV
+NEXT: MIA
 ROUND: 5
 AUTO_ROUNDS: 0
 PAUSED: false
@@ -1137,3 +1137,49 @@ Line counts in the log: 222 CI-A11Y lines; JOIN-GAP 10; JOIN-GAP-X 10; JOIN-GAP-
 ## Owner Decision (2026-12-21 00:00:37 UTC, via Telegram)
 
 Option C
+
+## Hyv Factual Check (round 5, branch at 9930d9a4bb4b58a55401d5410555708dfd01ec6b)
+
+- Header: TASK_ID tool-chips, BRANCH pally/tool-chips, HEAD_SHA 9930d9a4bb4b58a55401d5410555708dfd01ec6b, BASE_SHA 18d09db87802603016bb8f10dc4b3a73459f24fc, ROUND 5, AUTO_ROUNDS 0, PAUSED false. No PR_URL line in the header (none was there). Header was NEXT: HYV on entry. This check flips it to NEXT: MIA.
+- Branch head: 9930d9a4bb4b58a55401d5410555708dfd01ec6b (ls-remote and fetch agree). Matches HEAD_SHA.
+- linux-desktop head: 18d09db87802603016bb8f10dc4b3a73459f24fc (ls-remote). Merge-base of linux-desktop and pally/tool-chips: 18d09db87802603016bb8f10dc4b3a73459f24fc. Matches BASE_SHA. Branch vs linux-desktop: 5 ahead, 0 behind.
+- Previous checked head for this task: none. No earlier Hyv check exists for tool-chips (rounds 1 and 3 were at 18d09db with no commits), so the five commits below are everything since the base.
+- Commits above base (5, oldest first): 2e2c3e2169ca75fcbc88b7e8d98127992e83da90, a5ea18970e61ed85bd387d03d3e1bcb96d5cb3ce, 10419e2795674d3ecd6b26d1826c405698f9232b, fb00c56f499c8520c149fd46636022e51395977d, 9930d9a4bb4b58a55401d5410555708dfd01ec6b.
+- Changed files vs base (7 files, 197 insertions, 33 deletions; ConfigScreen.kt not among them):
+  - app/src/main/java/com/cuscus/ffmpeggui/EditorToolbar.kt modified +58/-28 (blob 86f671cc7e604c536326555112ca405b613bc3c5)
+  - app/src/main/java/com/cuscus/ffmpeggui/EditorToolGroups.kt added +93/-0 (blob a18e92d4802a20df4994b26d01c41c0124e82780)
+  - app/src/main/res/values/tool_group_strings.xml added +21/-0 (blob 0ebc1d75996eefdc0a359559eee5c3a45982d06a)
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/ScopePickerScreenshotTest.kt modified +20/-0 (blob 29febc2a498a96b92b3a052446f7727528523a0b)
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/PlaybackAdvancesRuntimeTest.kt modified +2/-2 (blob 3be78a0d75f9c16d3020d0815eedf96592d8a1ea)
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/RateBadgeRuntimeTest.kt modified +2/-2 (blob 417dd6e8b5b4583200c76b2e90e705629d52e924)
+  - app/src/androidTest/java/com/cuscus/ffmpeggui/EditorOpenScreenshotTest.kt modified +1/-1 (blob 943b367c38e12c93eaddb5d4280d262c726f586a)
+  - The three readiness-wait blobs match Pally's note. ConfigScreen.kt is unchanged: blob 45f599fe73b2be132de14212aea8bc2f68ffd1e2 at both 18d09db and 9930d9a. Matches Pally's stated deviation.
+- Newest commit 9930d9a alone (against 10419e2): 4 files, 1 line each in EditorToolGroups.kt and EditorOpenScreenshotTest.kt, 2/2 in PlaybackAdvancesRuntimeTest.kt and RateBadgeRuntimeTest.kt.
+
+**CI on head 9930d9a** (both workflow_dispatch, attempt 1, listed by head_sha; only these two runs exist for this head)
+- Build check 50708876546 (run_number 27): created 2026-12-21T01:39:06Z, completed 01:52:54Z, conclusion success. Job build 156474610101: success (steps "Core tests and app build" and "Release build" both success). Log: BUILD SUCCESSFUL in 6m 15s (debug and test build, 01:45:37Z) and BUILD SUCCESSFUL in 6m 51s (release, 01:52:29Z). Artifacts: app-apks 17400505756 (116,647,136 bytes), app-debug-apk 17400236858 (102,042,298 bytes), app-release-apk 17399329487 (46,590,596 bytes).
+- Runtime verification 50710519440 (run_number 22): created 01:54:06Z, completed 02:03:08Z, conclusion success. Route in all three jobs: "route: installing the APKs the build check built, no Gradle" (the build check 50708876546 APKs; no Gradle rebuild).
+  - emulator-ui 156479743104: success. Log line: OK (30 tests), at 02:03:00Z.
+  - watermark-ai-fill 156479742818: success. Log line: OK (3 tests), WatermarkAiFillExportTest and MarksCancelledTest.
+  - rate-badge 156479743161: success. Log line: OK (2 tests), RateBadgeRuntimeTest.
+  - Artifacts: ci-screenshots 17400362510 (4,723,696 bytes, created 02:03:04Z), watermark-ai-fill 17400421982 (441,434 bytes), rate-badge-shots 17399808537 (722,731 bytes).
+- ci-screenshots read from the artifact: 35 files in ci-shots/ plus editor-tree.txt. The three shots Pally named are present with his sizes: scope-picker-watermark.png 208,282 bytes, 1080 x 2400 px; scope-picker-trim.png 131,431 bytes, 1080 x 2400 px; tool-row-smallest-width.png 26,084 bytes, 320 x 480 px (matches the 320 dp at density 160 in the test code).
+- editor-tree.txt: one logcat line, tag CI-A11Y, 02:02:59.189 (selectClip ... at 0 of 1). No CI-CLOCK lines. No JOIN-GAP lines (not expected for this task).
+
+**Earlier heads on this task (red runs, recorded by Pally; conclusions read from the run list, not their logs)**
+- a5ea18970e61ed85bd387d03d3e1bcb96d5cb3ce: Build check 50701287359 success; Runtime verification 50703045786 failure (created 00:46:14Z). Matches Pally's run IDs.
+- 10419e2795674d3ecd6b26d1826c405698f9232b: Build check 50704947602 success; Runtime verification 50706318979 failure (created 01:16:03Z). Matches Pally's run IDs.
+- fb00c56f499c8520c149fd46636022e51395977d: no runs listed for this commit.
+
+**Mismatches**: none found in the facts above (every SHA, run ID, job ID, byte count and file count matched Pally's text).
+
+**Unverified**
+- What the screenshots show. Not reviewed (Pally says the same; Mia or the owner to look).
+- Whether 320 dp is the app's smallest supported width. Not read; the test code only names it.
+- The test-level causes of the two red Runtime runs on earlier heads (only their conclusions were read).
+- The owner's go for dispatching these runs. The INBOX records that the owner picked B, but no go to dispatch. Hyv did not dispatch and cannot see the Telegram messages.
+- The emulator-ui test count against the base (no run on linux-desktop 18d09db was read for this comparison).
+- Code substance, not reviewed (Mia's part).
+
+**Not touched**
+- No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any branch other than agent-inbox. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only changes in this commit: header NEXT: HYV to NEXT: MIA, and this section appended.
