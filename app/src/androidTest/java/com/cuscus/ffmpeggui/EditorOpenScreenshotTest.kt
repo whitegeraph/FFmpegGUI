@@ -122,9 +122,10 @@ class EditorOpenScreenshotTest {
             // because the first one's panel was still open, and "Scenes" is not in the tree
             // behind it. Closed with its own tick, or the system back if that is not there.
             // In row v2 all four smart tools sit behind the "Whole video" group button, which
-            // opens them sideways, so the button is tapped first.
+            // opens them sideways, so the button is tapped once before the loop; the group stays
+            // open while each tool's panel is opened and closed, so it is not tapped again inside.
+            assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
             listOf("Pause cuts", "Scenes", "Beats", "Follow crop").forEach { tool ->
-                assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
                 assertTrue("tool not clickable: $tool", Ui.clickScrolling(tool))
                 shot("editor-tool-" + tool.lowercase().replace(' ', '-'))
                 if (!Ui.click("Done")) Ui.back()
