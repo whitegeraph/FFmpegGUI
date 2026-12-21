@@ -2,6 +2,9 @@
 
 package com.cuscus.ffmpeggui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Shape
@@ -125,6 +128,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -325,6 +329,14 @@ val PANEL_CONTENT_MAX_WIDTH = 720.dp
 private object ToolRowState {
     var rowKey by mutableStateOf("")
     var openGroup by mutableStateOf(-1)
+    var activity: Activity? = null
+}
+
+/** The Activity hosting this Context, through any wrapper. */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /**
@@ -353,9 +365,11 @@ fun GroupedEditorToolbar(
     val headed = shown.size > 1
     val rowKey = essentials.joinToString(",") { it.labelRes.toString() } + "|" +
         groups.joinToString(",") { it.labelRes?.toString() ?: "-" }
-    if (ToolRowState.rowKey != rowKey) {
+    val activity = LocalContext.current.findActivity()
+    if (ToolRowState.activity !== activity || ToolRowState.rowKey != rowKey) {
         ToolRowState.rowKey = rowKey
         ToolRowState.openGroup = -1
+        ToolRowState.activity = activity
     }
     val openGroup = ToolRowState.openGroup
     val rowState = rememberLazyListState()
