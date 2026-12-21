@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialShapes
@@ -318,6 +317,17 @@ val PANEL_HEADER_HEIGHT = 56.dp
 val PANEL_CONTENT_MAX_WIDTH = 720.dp
 
 /**
+ * The open tool group, held outside the toolbar's composition: when a tool's panel
+ * opens the toolbar leaves composition, and state remembered inside it is lost, so
+ * closing the panel would collapse the group again. Keyed on the row kind so
+ * switching selection never opens a stale group in another row.
+ */
+private object ToolRowState {
+    var rowKey by mutableStateOf("")
+    var openGroup by mutableStateOf(-1)
+}
+
+/**
  * The tool row. With no [essentials] it is drawn as it was before grouping: every
  * non-empty group's chips under its heading when there is more than one group, empty
  * groups left out. With [essentials] (row v2), those chips stay on screen first, then
@@ -343,7 +353,11 @@ fun GroupedEditorToolbar(
     val headed = shown.size > 1
     val rowKey = essentials.joinToString(",") { it.labelRes.toString() } + "|" +
         groups.joinToString(",") { it.labelRes?.toString() ?: "-" }
-    var openGroup by rememberSaveable(rowKey) { mutableStateOf(-1) }
+    if (ToolRowState.rowKey != rowKey) {
+        ToolRowState.rowKey = rowKey
+        ToolRowState.openGroup = -1
+    }
+    val openGroup = ToolRowState.openGroup
     val rowState = rememberLazyListState()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -445,7 +459,8 @@ fun GroupedEditorToolbar(
                                         labelRes = group.labelRes,
                                         open = openGroup == groupIndex,
                                         onClick = {
-                                            openGroup = if (openGroup == groupIndex) -1 else groupIndex
+                                            ToolRowState.openGroup =
+                                                if (ToolRowState.openGroup == groupIndex) -1 else groupIndex
                                         },
                                     )
                                     AnimatedVisibility(
