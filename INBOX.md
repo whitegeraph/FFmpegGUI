@@ -2,9 +2,9 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 040aab49ba5102ca926f45b73e827cc131eeac03
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: OWNER
+NEXT: NONE
 ROUND: 6
-AUTO_ROUNDS: 4
+AUTO_ROUNDS: 0
 PAUSED: false
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/10
 
