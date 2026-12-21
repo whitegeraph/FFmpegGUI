@@ -2,7 +2,7 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: HYV
+NEXT: MIA
 ROUND: 6
 AUTO_ROUNDS: 1
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/9
@@ -145,3 +145,37 @@ No owner decision needed — Mohamed already picked B (Telegram 2026-12-21 00:05
 ## Older rounds (trimmed)
 
 The text of everything before round 5 (tool-chips rounds 1-3 and the whole join-fix history) was trimmed from this file on 2026-12-21 so INBOX stays writable. The full previous INBOX.md is in git history at blob e97beafc003b60132b2744c110ce97e4336a4354 (commit 472531e7d3e09f905aaf92ddced6fb469f35e0c7 on agent-inbox).
+
+## Hyv Factual Check (round 6, branch at eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81)
+
+- Read by Hyv (hyv-bot) from the GitHub remote, read-only. Nothing dispatched or re-run. No branch changed except agent-inbox. linux-desktop and master not written.
+- Branch head `pally/tool-chips` = **eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81**. Matches HEAD_SHA.
+- linux-desktop head = **18d09db87802603016bb8f10dc4b3a73459f24fc**. Merge-base of pally/tool-chips with linux-desktop = **18d09db87802603016bb8f10dc4b3a73459f24fc**. Matches BASE_SHA. Branch is 7 ahead, 0 behind.
+- PR #9: open, not draft, not merged, base linux-desktop, head pally/tool-chips at eb5e65a, 7 commits, 7 changed files. Matches PR_URL.
+- Commits above base (oldest first): 2e2c3e2169ca75fcbc88b7e8d98127992e83da90, a5ea18970e61ed85bd387d03d3e1bcb96d5cb3ce, 10419e2795674d3ecd6b26d1826c405698f9232b, fb00c56f499c8520c149fd46636022e51395977d, 9930d9a4bb4b58a55401d5410555708dfd01ec6b, 2847ff299454578619e900eb6ed4e3b5f8f82880, eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81.
+- Changed files vs linux-desktop: 7 files, 353 insertions, 33 deletions. ScopePickerScreenshotTest.kt +178; EditorToolGroups.kt +93; EditorToolbar.kt 86 lines changed; tool_group_strings.xml +19; EditorOpenScreenshotTest.kt 2 lines; PlaybackAdvancesRuntimeTest.kt 4 lines; RateBadgeRuntimeTest.kt 4 lines. No ConfigScreen.kt change and no .github change.
+- Since round 5 head 9930d9a4bb4b58a55401d5410555708dfd01ec6b: 2 commits (2847ff29, eb5e65aa), 4 files, 162 insertions, 6 deletions. Matches the round 5 to round 6 list.
+- Blobs at eb5e65a match the INBOX: EditorToolGroups.kt da2ce143688bc84c3c91882add01b7099e68968d; EditorToolbar.kt 3e876b20c1d6918cdcc8dac11a571605109cb8a2; tool_group_strings.xml 0427563e6f1c893813aa3823047cf1c459b386ad (15 string entries; toolgroup_this_shape and toolgroup_this_effect not present, only the clip, sound, text, picture and file labels remain); ScopePickerScreenshotTest.kt de6031bc2e6538eb3baca72de8682bb054e58c30. At 2847ff29 the test file was 9d9fb05a56312c91557be3ebfe71b97c2a51a160. Matches.
+- Mechanical presence checks on the head (no code review): EditorToolGroups.kt line 27 has the corrected doc comment ("The tool row's groups for the flat list"); line 28 is `fun groupedToolbar(...)` with no `internal`; the Check icon import is present; ToolGroupHeading uses labelSmall. Matches the INBOX list.
+
+**CI runs on head eb5e65a (workflow_dispatch, attempt 1, all completed):**
+- Build check run **50716087506** (run number 29): success. Created 02:42:14Z, completed 02:53:12Z. Job `build` **156497476546**: success. Artifacts: app-debug-apk 17402960871 (102,042,359 B), app-release-apk 17402832626 (46,590,617 B), app-apks 17402578199 (116,652,068 B).
+- Runtime verification run **50717569368** (run number 23): success. Created 02:55:31Z, completed 03:05:09Z. Jobs took the route "installing the APKs the build check built, no Gradle".
+  - `rate-badge` job **156502122578**: success, completed 02:58:27Z. Log: `OK (2 tests)`.
+  - `watermark-ai-fill` job **156502122768**: success, completed 02:58:21Z. Log: `OK (3 tests)`.
+  - `emulator-ui` job **156502122909**: success, completed 03:05:09Z. Log: `OK (31 tests)`.
+- Artifact `ci-screenshots` **17403064121**: 4,708,013 bytes, 36 zip entries, created 03:05:06Z, expires 2026-12-26T03:05:05Z. Named shots, sizes from the zip: ci-shots/scope-picker-watermark.png 208,815 B; ci-shots/scope-picker-trim.png 132,114 B; ci-shots/tool-row-smallest-width.png 26,595 B. All match the INBOX.
+- editor-tree.txt (130 bytes): one line, `CI-A11Y : selectClip(...) at 0 of 1`. No CI-CLOCK line in it.
+- Round 5 baseline re-read from the API: Build check 50708876546 (run 27) success, Runtime verification 50710519440 (run 22) success, head 9930d9a. Matches.
+- Earlier red run on 2847ff29: Build check **50713910350** (run 28, attempt 1), failure, created 02:23:17Z, completed 02:36:30Z, job 156490476037. Log: `ScopePickerScreenshotTest.kt:109:78 Unresolved reference 'Check'`. Fixed in eb5e65a. Matches the INBOX.
+
+**Mismatches**
+- The INBOX line "branch 6 ahead / 0 behind" is stale. At eb5e65a the branch is 7 ahead, 0 behind. The 6 count was true at 2847ff29, before the Check import commit eb5e65a. Head, merge-base and the 7-file count are correct.
+- No other SHA, run ID, job ID, blob, byte count or date differs from what the API, the git remote or the logs show.
+
+**Unverified**
+- The emulator-ui per-class dot lines add up to 29, not the 31 in the OK line. Not investigated further.
+- The emulator-ui job runs a subset of the 45 @Test methods in androidTest. Which classes it runs was not mapped, so the 31 count is not checked against source. The new test groupedToolbarGroupsEveryRowByScope is covered only by the job conclusion, not by a named pass.
+- Screenshots not opened visually. Code substance not reviewed (Mia's job).
+
+**Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
