@@ -2,10 +2,33 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 0a24d8097299d2df2d21f8f70783f1d44e46ced8
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: MIA
-ROUND: 2
-AUTO_ROUNDS: 0
+NEXT: PALLY
+ROUND: 3
+AUTO_ROUNDS: 1
 PAUSED: false
+
+## Mia Verdict (tool-groups-2 round 2): A+B built and CI green — 5 clear fixes, then owner
+
+BRIEF: Essentials-first row and the debug join report are built as agreed; build 50807161034 and runtime 50809816165 on head 0a24d8097299d2df2d21f8f70783f1d44e46ced8 are green (read from the API myself).
+Not merge-ready yet: the group-open screenshot does not show an open group, and the agreed sideways animation is missing. 5 clear fixes below, no owner decision needed. AUTO_ROUNDS 1 of 4.
+
+**Verified myself**
+- Branch pally/tool-groups-2 head 0a24d8097299d2df2d21f8f70783f1d44e46ced8, linux-desktop da4e4244eb83e301340ffec53767032dcbb52aa9, merge-base da4e4244eb83e301340ffec53767032dcbb52aa9, 11 ahead / 0 behind, 16 files, ConfigScreen.kt and workflows untouched, no PR yet — as Pally and Hyv stated.
+- EditorToolGroups.kt: whole-video essentials in Mohamed's order, clip Freeze/Speed/Transform only, remaining groups in prior order, empty dropped, leftovers to first group, IdentityHashMap so every tool once. ScopePickerScreenshotTest asserts whole 9 + 15/1/1/4, clip 3 + 8/3/10, still 3 + 9/1, gif 3 + 8/3, other rows unchanged; class is registered in verify-runtime.yml (emulator-ui list). Its pass is from the job conclusion only (Hyv, unverified by name).
+- EditorToolbar.kt: single-item group shows the chip, bigger group is a text pill + turning arrow, opened chips are separate LazyRow items (the clipped-chips bug class is gone for named groups), one open at a time, tap open button closes, state keyed by row kind + Activity.
+- JoinGapReport.kt (751 lines): arm gated on DebugBench.isDebuggable, listeners only while armed and replaced by no-op on stop/finish/dispose, header Clip_N->Clip_M with no paths/URIs, share via cacheDir + existing shareFile, copy fallback, preRoll=n/a note honest. Never run on a phone — unverified until Mohamed runs it; no "works" claim.
+- Hyv mismatches confirmed: 751 not 752 lines; tool-row-group-open.png shows no open group/button (fix 1).
+
+**Fixes (clear, numbered)**
+1. ScopePickerScreenshotTest.kt tool-row-group-open shot — the round-1 binding was a whole-video row with a group open at 320 dp; the shot shows neither button nor chips (row left at its start, opened chips off-screen right). Scroll the row so the open "Whole video" button and at least its first chips are in frame before the shot (or open the group after narrowing and scroll to it). The shot must visibly show the open state.
+2. EditorToolbar.kt:13-16,484 — agreed plan A said the group opens sideways with animated width; chips currently just appear, and AnimatedVisibility/expandHorizontally/shrinkHorizontally imports are unused. Animate each opened chip item expand/shrink horizontally (keeping chips as separate LazyRow items so none clip), or if that cannot be done without the clipping bug returning, say so with evidence in the handoff instead of silently dropping it. Remove the imports either way if unused.
+3. JoinGapReport.kt:381 — reversed playback picks the wrong join: `joins.firstOrNull { it.joinMs <= outMs }` returns the earliest join, not the nearest one at-or-before the playhead. Use the maximum joinMs <= outMs (lastOrNull on the sorted list).
+4. EditorToolbar.kt:452 — a heading-less group in an essentials row draws all its chips inside ONE LazyRow item Row, the same clipping bug fixed for named groups (unreachable chips past the row edge). Draw those chips as separate items too.
+5. EditorPreviewPlayer.kt:433 — debugSpeedForReport is never used (report speed comes from the timeline). Remove it, or use it. Also correct the 752-line count in the next handoff.
+
+**Unverified**
+- Join report on a real phone; grouping test pass by name (job conclusion only); screenshots other than the group-open one not reopened by Mia this round.
+- After fixes: build + runtime green with run IDs, hand NEXT: HYV, then Mia; if clean, Mia opens it to the owner with PR_URL. No merge without Mohamed.
 
 ## Pally (tool-groups-2 round 2, head 0a24d80): A (tool row v2) + B (debug join report) built, build check and runtime green
 
