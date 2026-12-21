@@ -467,37 +467,33 @@ fun GroupedEditorToolbar(
                                 }
                             }
                         } else {
-                            item(key = "toolbar-group-$groupIndex") {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ToolGroupButton(
-                                        labelRes = group.labelRes,
-                                        open = openGroup == groupIndex,
-                                        onClick = {
-                                            ToolRowState.openGroup =
-                                                if (ToolRowState.openGroup == groupIndex) -1 else groupIndex
-                                        },
+                            // The button and its chips are separate LazyRow items: a group's chips
+                            // inside one item get clipped at the row's edge and the row cannot
+                            // scroll to the ones past it. As items they scroll into reach, which is
+                            // what opens the group sideways.
+                            item(key = "toolbar-group-button-$groupIndex") {
+                                ToolGroupButton(
+                                    labelRes = group.labelRes,
+                                    open = openGroup == groupIndex,
+                                    onClick = {
+                                        ToolRowState.openGroup =
+                                            if (ToolRowState.openGroup == groupIndex) -1 else groupIndex
+                                    },
+                                )
+                            }
+                            if (openGroup == groupIndex) {
+                                itemsIndexed(
+                                    group.items,
+                                    key = { itemIndex, _ -> "toolbar-opened-$groupIndex-$itemIndex" },
+                                ) { _, item ->
+                                    ToolButton(
+                                        labelRes = item.labelRes,
+                                        icon = item.icon,
+                                        enabled = item.enabled,
+                                        highlighted = false,
+                                        family = item.family,
+                                        onClick = item.onClick,
                                     )
-                                    AnimatedVisibility(
-                                        visible = openGroup == groupIndex,
-                                        enter = expandHorizontally(),
-                                        exit = shrinkHorizontally(),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            group.items.forEach { item ->
-                                                ToolButton(
-                                                    labelRes = item.labelRes,
-                                                    icon = item.icon,
-                                                    enabled = item.enabled,
-                                                    highlighted = false,
-                                                    family = item.family,
-                                                    onClick = item.onClick,
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }
