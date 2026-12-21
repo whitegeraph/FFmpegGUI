@@ -122,11 +122,20 @@ class EditorOpenScreenshotTest {
             // because the first one's panel was still open, and "Scenes" is not in the tree
             // behind it. Closed with its own tick, or the system back if that is not there.
             // In row v2 all four smart tools sit behind the "Whole video" group button, which
-            // opens them sideways, so the button is tapped once before the loop; the group stays
-            // open while each tool's panel is opened and closed, so it is not tapped again inside.
-            assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
+            // opens them sideways. Closing a tool's panel collapses the group again, so the
+            // group is re-opened adaptively whenever a tool is not clickable, instead of being
+            // tapped once before the loop.
+            fun clickTool(tool: String): Boolean {
+                if (Ui.clickScrolling(tool)) return true
+                // the group may be closed (or its panel close collapsed it): open it and try again
+                if (!Ui.clickScrolling("Whole video")) return false
+                if (Ui.clickScrolling(tool)) return true
+                // the tap may have closed an already-open group instead: open it and retry once
+                Ui.clickScrolling("Whole video")
+                return Ui.clickScrolling(tool)
+            }
             listOf("Pause cuts", "Scenes", "Beats", "Follow crop").forEach { tool ->
-                assertTrue("tool not clickable: $tool", Ui.clickScrolling(tool))
+                assertTrue("tool not clickable: $tool", clickTool(tool))
                 shot("editor-tool-" + tool.lowercase().replace(' ', '-'))
                 if (!Ui.click("Done")) Ui.back()
                 Thread.sleep(700)
