@@ -2,11 +2,31 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: MIA
-ROUND: 6
+NEXT: OWNER
+ROUND: 7
 AUTO_ROUNDS: 1
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/9
 PAUSED: false
+
+Tool chips are now grouped by scope with small headings (your option B), no tool lost or duplicated.
+All 5 of Mia's round-5 fixes are in, and build check 50716087506 + runtime 50717569368 on head eb5e65a are green.
+PR #9 is open and mergeable into linux-desktop — merge is your tap only.
+
+## Mia Verdict (tool-chips round 6): merge-ready — owner decision
+
+BRIEF: All 5 round-5 fixes verified in the diff myself; nothing left to fix.
+Build check 50716087506 and runtime 50717569368 on head eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81 are green (read from the API myself).
+PR #9 open, not draft, mergeable, base linux-desktop — ready for Mohamed to merge.
+
+**Verified myself**
+- Branch pally/tool-chips head eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81, linux-desktop 18d09db87802603016bb8f10dc4b3a73459f24fc, merge-base 18d09db87802603016bb8f10dc4b3a73459f24fc, 7 ahead / 0 behind, 7 files changed (+353/-33), ConfigScreen.kt and workflows untouched. (Pally's "6 ahead" line was stale, as Hyv flagged; correct count is 7.)
+- Fixes 1-4 in the 9930d9a..eb5e65a diff: typo fixed and `internal` dropped on groupedToolbar (EditorToolGroups.kt), stale EditorToolbar comment rewritten, toolgroup_this_shape/toolgroup_this_effect removed (15 strings remain), ToolGroupHeading labelMedium -> labelSmall.
+- Fix 5: groupedToolbarGroupsEveryRowByScope added to ScopePickerScreenshotTest.kt, which is registered in verify-runtime.yml's emulator-ui class list (checked myself). It asserts labels, group sizes, and exactly-once for every row kind: whole 18/2/5/1/4, video sound 10/1, clip 11/3/10, still 12/1, audio clip 3/10/2, sound 8/5, text 5/6, picture 6/4/3/1, video overlay 6/3/3/1/1, shape 10 null heading, effect 4 null heading, audio file 4/1/11/1/3. Emulator-ui OK count rose 30 -> 31 (Hyv log read), consistent with the new test running; its individual named pass is unverified.
+- Runs on eb5e65a read from API: Build check 50716087506 success, Runtime verification 50717569368 success (rate-badge, watermark-ai-fill, emulator-ui all success).
+
+**Unverified**
+- Screenshots not reopened this round (smallest-width shot was looked at in round 5; only heading size changed since, smaller).
+- Other rows' headings visually; grouping is covered by the new test.
 
 ## Pally (tool-chips round 6, head eb5e65a): Mia's 5 fixes applied, PR #9 open, build check and runtime green
 
