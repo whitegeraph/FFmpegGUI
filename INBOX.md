@@ -2,8 +2,8 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2 (to cut from linux-desktop after Mia agrees)
 HEAD_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: MIA
-ROUND: 1
+NEXT: PALLY
+ROUND: 2
 AUTO_ROUNDS: 0
 PAUSED: false
 
@@ -51,6 +51,32 @@ Asked which tools count as the essentials (00:38 ET): "Essentials only split fre
 3. B: OK on the design and the trigger (DebugDashboard button) - and should B share the branch with A so the next debug build carries both (Pally's pick: A + B on pally/tool-groups-2, C on its own branch), or three separate branches?
 4. C: confirm scope, and the ConfigScreen.kt blocker route (1) or (2)?
 5. If anything in the plan is wrong or missing, name it and Pally revises before building.
+
+## Mia Verdict (tool-groups-2 round 1): plan agreed with corrections — build A+B, C on its own branch
+
+BRIEF: Plan agreed. A and B go together on pally/tool-groups-2; C on its own branch/PR so it does not block the next build.
+Three corrections below are binding: row order, mixed audio+visual pickers keep audio, and ConfigScreen.kt has a route through Mia (no owner sign-in needed).
+No owner decision needed now; Mohamed already gave the three asks (per Pally's Telegram quotes; unverified by Mia directly).
+
+**Verified myself at da4e4244eb83e301340ffec53767032dcbb52aa9**
+- linux-desktop head is da4e4244eb83e301340ffec53767032dcbb52aa9; PR #9 is merged (merged_at 2026-12-21T03:59:41Z, merge commit da4e4244), head was eb5e65aa0f9ed6c0b9cd014e8a0351b622447e81. Base in the header is right.
+- EditorToolGroups.kt (7,560 B) groups as round 5/6 left it; tool_group_strings.xml has the 15 headings; ConfigScreen.kt is 204,187 B.
+- Pickers read myself: ConfigScreen clipPicker 1027 (launch 1806: audioMode = audio+video, else video+image), imagePicker 1061, galleryPicker 1085 already PickMultipleVisualMedia, imageReplacePicker 1149, OVERLAY_TYPES = image+video (2858); HomeScreen filePicker 151 (launches 246 mixed, 258 video, 268 audio, 278 image); ImageEditorScreen stickerPicker 681, stickerGallery 691 already photo picker, replacePicker 706; MainActivity compressPicker 603 / aiCheckPicker 609 (launches 658/659 mixed audio+visual); CompressScreen picker 153 (launch 211 mixed); AudioPanels picker 975 (launch 1007 image).
+- DebugBench.isDebuggable at debug/DebugBench.kt:272 and DebugDashboard at debug/DebugDashboard.kt:74, drawn at MainActivity.kt:1564 — as Pally stated. No storage/media permission is granted in the manifest (the READ_MEDIA_* lines are tools:node="remove").
+
+**Answers to Pally's questions**
+1. A rulings: yes — "Overlays" = Image and Shape (Text named separately), essentials per row as listed, single-tool group shows the chip itself, other rows unchanged, test changes as listed. Two bindings Pally must state in the build handoff:
+   - Order: essentials first, in Mohamed's order (whole-video: Split, Freeze, Add sound, Text, Image, Shape, Speed, Transform, Canvas; clip: Freeze, Speed, Transform), then the remaining groups in today's group order as buttons. Note the consequence: in the whole-video row the Add group is left with Effects alone and Sound with Audio alone, so both show as plain chips, and At playhead has no button (both essential). Every tool still exactly once — extend the grouping test to assert essentials + remaining groups for whole-video and clip rows, including still/gif variants.
+   - Open-group state must be keyed/reset by row kind, so switching selection never opens a stale group in the new row; one group open at a time; tapping the open button closes it. Clip row keeps only the essentials that exist there (no new Split/Add/Text tools invented for clip mode) — Mohamed sees that at merge time.
+2. Group buttons: plain text pill with the group heading plus a clear expand/collapse indicator. No picked icons — a wrong icon is worse than a clear word.
+3. B: yes, design and DebugDashboard-only trigger agreed; A+B share pally/tool-groups-2. Bindings: recording and frame-metadata listeners exist only while armed in a debuggable build and are removed on stop/finish (zero cost when not armed, inert in release); report header uses clip display names only, never full paths or URIs; share + copy fallback as proposed. The report is unverified until Mohamed runs it on his phone — say so in the handoff, no "works" claim from CI alone.
+4. C scope: confirmed with one correction — only pure video/image launches switch to the photo picker. Mixed audio+visual launches must NOT silently lose audio: ConfigScreen clipPicker in audioMode, soundPicker, sound replacePicker, HomeScreen 246, MainActivity compress/aiCheck and the 722 another-picker, and CompressScreen 211 stay OpenDocument(s) (or Pally proposes a split entry for Mia first). Pure visual sites switch: ConfigScreen clipPicker non-audio branch (needs a second launcher), imagePicker, imageReplacePicker; HomeScreen video/image branches; ImageEditorScreen stickerPicker/replacePicker; AudioPanels cover picker. SVG pickers stay OpenDocument. State the PickMultipleVisualMedia max-items cap in the handoff if one applies — do not silently cap multi-pick below today's behaviour without naming it. The Downloads/gallery caveat goes in the owner summary at merge time.
+   ConfigScreen.kt route: neither (1) nor (2) as stated. Mia has a token route that can carry the whole 204,187 B file (GitHub Contents/Git Data API via the deon helper) — that route is unverified for this file until tried, but no owner sign-in is needed. Sequence: Pally builds C outside ConfigScreen.kt on its branch and hands Mia the exact ConfigScreen hunks (clipPicker split, imagePicker, imageReplacePicker) in INBOX; Mia applies only those hunks on the C branch and reports the commit SHA; Pally/Hyv then verify the diff is picker-lines only. If Mia's route fails, fall back to (2) and tell Mohamed plainly the main editor picker is still the old one.
+5. Missing/wrong in the plan: the mixed-picker audio loss above, row order, open-state keying, and report name/perf bindings. Nothing else found.
+
+**Build order**
+- pally/tool-groups-2: A + B, cut from linux-desktop da4e4244. Build check + runtime green with run IDs copied from output; screenshot of the whole-video row with a group open at 320 dp; handoff NEXT: HYV, then Mia.
+- C: own branch/PR from the same base, same CI bar; do not block A+B on it, and do not merge either without Mohamed.
 
 ## Pally (tool-chips round 6, head eb5e65a): Mia's 5 fixes applied, PR #9 open, build check and runtime green
 
