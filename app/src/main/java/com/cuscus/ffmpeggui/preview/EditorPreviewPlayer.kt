@@ -425,6 +425,15 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     private var reversed = false
     private var keepPitch = true
     private var timeline = PreviewTimeline(emptyList())
+
+    /** The timeline now, for the debug-only join-gap report (DebugDashboard). */
+    internal val debugTimelineForReport: PreviewTimeline get() = timeline
+
+    /** The speed of the whole video, for the debug-only join-gap report. */
+    internal val debugSpeedForReport: Float get() = speed
+
+    /** The transition after clip [clipIndex], for the debug-only join-gap report. */
+    internal fun debugTransitionForReport(clipIndex: Int): Transition? = levels.getOrNull(clipIndex)?.transition
     /**
      * Footage at the start of each clip the main player skips (the item starts
      * after it): the part shown only by [incomingPlayer], as the clip comes in.
