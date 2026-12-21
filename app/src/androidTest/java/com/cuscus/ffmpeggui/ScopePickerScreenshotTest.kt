@@ -13,6 +13,7 @@ import org.junit.Test
  * The one scope control, in two different tools: the picker beside the tool's
  * title, "Whole video" then a chip per clip. Two shots, so the two headers can
  * be put side by side and seen to match rather than be described as matching.
+ * A third shot shows the grouped tool row at the smallest supported width.
  */
 class ScopePickerScreenshotTest {
 
@@ -22,6 +23,12 @@ class ScopePickerScreenshotTest {
     private fun shot(name: String) {
         Thread.sleep(900)
         ShellShot.take(name)
+    }
+
+    private fun shell(command: String) {
+        instrumentation.uiAutomation.executeShellCommand(command).use { pfd ->
+            java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
+        }
     }
 
     private fun installTestVideo(): Uri {
@@ -74,6 +81,19 @@ class ScopePickerScreenshotTest {
                 assertTrue("trim tool not clickable", opened)
                 assertTrue("no picker in the trim tool's header", Ui.waitFor("Whole video", 20_000))
                 shot("scope-picker-trim")
+                // The grouped tool row at the smallest supported width (320 dp wide).
+                Ui.back()
+                Thread.sleep(1_200)
+                try {
+                    shell("wm size 320x480")
+                    shell("wm density 160")
+                    Thread.sleep(2_500)
+                    shot("tool-row-smallest-width")
+                } finally {
+                    shell("wm size reset")
+                    shell("wm density reset")
+                }
+                Thread.sleep(800)
             } catch (e: Throwable) {
                 Ui.dump()
                 shot("scope-picker-timeout")
