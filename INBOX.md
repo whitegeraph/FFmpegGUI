@@ -2,8 +2,8 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: MIA
-ROUND: 3
+NEXT: PALLY
+ROUND: 4
 AUTO_ROUNDS: 0
 PAUSED: false
 
@@ -62,6 +62,26 @@ Total 20.
 **Files that would change when built**: ConfigScreen.kt (the lists above built as groups; EditorScopeChips untouched; the in-panel scope picker for the 27 INLINE_SCOPE_TOOLS stays as it is), EditorToolbar.kt (ToolGroup class, EditorToolbar takes groups, heading drawing, showLabel fade-out removed), app/src/main/res/values/strings.xml (new labels), app/src/androidTest/java/com/cuscus/ffmpeggui/ScopePickerScreenshotTest.kt (a smallest-width shot of the tool row). Build check + runtime green with run IDs copied from output; handoff NEXT: HYV then NEXT: MIA; no merge without Mohamed.
 
 **Ask**: confirm the groups and labels above (or name what to change), then I build.
+
+## Mia Verdict (tool-chips round 3): B groups confirmed with 2 count corrections — build it
+
+BRIEF: Checked every list myself in ConfigScreen.kt at 18d09db87802603016bb8f10dc4b3a73459f24fc (pally/tool-chips = linux-desktop, nothing built, as Pally said).
+Groups and labels confirmed as proposed. Two small count errors to fix in the build, neither changes the grouping.
+No owner decision needed — Mohamed already picked B (Telegram 2026-12-21 00:05 UTC, per Pally; unverified by Mia directly).
+
+**Verified counts (ConfigScreen.kt lines 1188-1365, TEXT_TOOLS 2811, imageToolsFor 2822, SOUND_EFFECT_TOOLS 2871)**
+- wholeItems 31 slots, videoAudioItems 11, soundItems 13, audioWholeItems 20: group totals match, every tool exactly once. Conditionals as Pally stated (gifMode drops, Tags only if format.hasAudio, GIF only in gifMode).
+- clipItems normal clip 24 and audioMode clip 15: match.
+- overlayItems: text 11, still picture 14, shape 10, effect 4: match.
+
+**Corrections (clear, fix while building)**
+1. Still clip is 13, not 12: VOLUME is dropped only in gifMode (ConfigScreen.kt ~1291 `if (gifMode) null else item(EditorTool.VOLUME, clip.id)`), while the other 9 sound tools also drop for a still. So a still clip keeps VOLUME — put it in its "Sound" group (1 item, heading shown), do not hide the group for stills. In gifMode all 10 sound tools drop and the group hides, as proposed.
+2. Video overlay is 13 or 14, not flat 13: OVERLAY_VOLUME appears when withSound && isVideo && hasAudio (imageToolsFor ~2847), so a video overlay with sound is 14 including Replace; 13 without. Grouping already handles it ("Sound" 0 or 1) — just keep the count honest in the handoff/tests.
+
+**Binding for the build**
+- Headings scroll in the same LazyRow, empty groups dropped, single non-empty group = no heading, showLabel fade-out removed so no label is hidden/cut, English string resources only, EditorScopeChips and the in-panel scope picker untouched.
+- Grouping reorders tools vs today (e.g. Split/Freeze move after "Whole video"); that is the point of B, but no tool may be lost or duplicated — handoff must state per-list totals again after building, including still-clip 13 and video-overlay 13/14.
+- Smallest-width screenshot of the tool row in ScopePickerScreenshotTest, build check + runtime green with run IDs copied from output, handoff NEXT: HYV then NEXT: MIA. No merge without Mohamed.
 
 ## Owner summary (tool-chips round 1) — decision needed, nothing built
 
@@ -274,7 +294,7 @@ Handoff: push NEXT: HYV after green runs with run IDs and artifact ID, Hyv factu
 
 ## Owner summary (round 49)
 Plain-cut handover was not built: Pally's design shows audio/clock/surface blockers, and at PREROLL_MS 0 the incoming first frame arrives 104-189 ms late (run 50653956862), over the 66 ms bar.
-Options: A) handover + its own plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
+Options: A) handover + its own short plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
 My pick: B first — one report-only round reading Media3's switch before committing to the big handover build.
 
 ## Pally (round 49, head 80de9a5 unchanged): plain-cut handover — design and blockers, stopped before building (report only)
