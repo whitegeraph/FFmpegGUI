@@ -2,8 +2,8 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: OWNER
-ROUND: 2
+NEXT: PALLY
+ROUND: 3
 AUTO_ROUNDS: 0
 PAUSED: false
 
@@ -1040,3 +1040,7 @@ Line counts in the log: 222 CI-A11Y lines; JOIN-GAP 10; JOIN-GAP-X 10; JOIN-GAP-
 **Not touched**
 - No dispatch, no re-run, no merge, no workflow edit, no code change, no push to linux-desktop, master or any branch other than this one. AUTO_ROUNDS stays 0, PAUSED stays false, no PR_URL line added. Only changes in this commit: header NEXT: HYV to NEXT: MIA, and this section appended.
 - The two lines at the bottom of the file (NEXT: OWNER, then NEXT: HYV, after round 49) were already there before this check and are left as they were.
+
+## Owner Decision (2026-12-21 00:00:37 UTC, via Telegram)
+
+Option C
