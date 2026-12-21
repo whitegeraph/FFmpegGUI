@@ -1,11 +1,28 @@
 TASK_ID: tool-chips
 BRANCH: pally/tool-chips
-HEAD_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
+HEAD_SHA: 9930d9a4bb4b58a55401d5410555708dfd01ec6b
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: PALLY
-ROUND: 4
+NEXT: HYV
+ROUND: 5
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Pally (tool-chips round 5, head 9930d9a): B built — tool row grouped by scope; build check and runtime green
+
+- Owner picked B (Telegram 2026-12-21 00:05 UTC); Mia's round-3 verdict confirmed the groups with two count corrections (still clip 13: VOLUME stays in its Sound group; video overlay 13/14 with OVERLAY_VOLUME when withSound && isVideo && hasAudio), both applied.
+- Branch pally/tool-chips, base 18d09db87802603016bb8f10dc4b3a73459f24fc, head 9930d9a4bb4b58a55401d5410555708dfd01ec6b. Commits since the base:
+  - 2e2c3e2169ca75fcbc88b7e8d98127992e83da90: EditorToolbar.kt (ToolGroup class; GroupedEditorToolbar drawing each non-empty group's chips under a small heading in the same LazyRow, headings only when more than one group; EditorToolbar wrapper; ToolGroupHeading; showLabel fade-out and labelFits removed so no label is hidden or cut), new app/src/main/res/values/tool_group_strings.xml (17 English labels; scope_whole reused for "Whole video", tool_replace for the Replace heading), ScopePickerScreenshotTest.kt (third shot tool-row-smallest-width: Ui.back() closes the panel, shell `wm size 320x480` + `wm density 160` = 320 dp wide, shot, reset in finally).
+  - a5ea18970e61ed85bd387d03d3e1bcb96d5cb3ce: new file EditorToolGroups.kt (groupedToolbar(items)) + EditorToolbar.kt wrapper line `groups = groupedToolbar(items)`.
+  - fb00c56f499c8520c149fd46636022e51395977d + 10419e2795674d3ecd6b26d1826c405698f9232b: tried putting the "At playhead" group first (see the red runs below); 9930d9a restores the confirmed order.
+  - 9930d9a4bb4b58a55401d5410555708dfd01ec6b (head): EditorToolGroups.kt back to "Whole video" first, "At playhead" second; and the readiness wait in PlaybackAdvancesRuntimeTest.kt, EditorOpenScreenshotTest.kt and RateBadgeRuntimeTest.kt changed from "Split" to "Watermark" (4 waits, each file read back: blobs 3be78a0d75f9c16d3020d0815eedf96592d8a1ea, 943b367c38e12c93eaddb5d4280d262c726f586a, 417dd6e8b5b4583200c76b2e90e705629d52e924).
+- ONE DEVIATION FROM THE PLAN, stated plainly: ConfigScreen.kt is NOT changed. Its 210 KB could not be rewritten through the GitHub API from here (whole-file content call too large to reproduce exactly; browser upload needs a saved github.com login, none saved). The six lists stay exactly as before in ConfigScreen.kt and the grouping is decided in EditorToolGroups.kt from the flat List<ToolbarItem> each row already passes to EditorToolbar(items): row kind by the tools it holds (tool_cover -> audio file; tool_text_edit -> text; tool_replace + tool_repeat -> sound; tool_replace -> picture; tool_framing -> clip; tool_split -> whole video; tool_add_sound -> video sound row; tool_trim + tool_volume -> audio-editor clip row; else shape/effect single group), and each tool's group by the label R.string id it was built with. A tool that matches no group of its row is appended to the row's first group, so none can be lost; a tool added to a ConfigScreen list later must be named in EditorToolGroups.kt to get its own group (until then it shows in the first group). Shape and effect rows come back as one group with no heading, as planned.
+- Group totals by this definition (every tool once; conditionals unchanged): whole video 18 + at playhead 2 + add 5 + sound 1 + file 4-5 (GIF only in gifMode, Tags only if hasAudio) = 31; video sound row 10 + 1 = 11; clip video 11 (12 with Motion for a still) + 3 smart + 10 sound = 24, still 12 + 1 (Volume) = 13 (Sound heading shown), gif 11 + 3 = 14; audio-editor clip 3 + 10 + 2 = 15; sound row 8 + 5 = 13; text 5 + 6 = 11; picture 6 + 4 (3 for a video) + 3 + 1 (video with sound) + 1 = 14 or 13; shape 10 (one group); effect 4 (one group); audio file 4 + 1 + 11 + 1 + 3 = 20.
+- Red runs on the way (all on this branch, recorded so nothing is hidden):
+  - a5ea1897 (whole video group first): build check 50701287359 success (run 25, created 2026-12-21T00:30:32Z, completed 00:44:36Z); runtime 50703045786 failure (run 20, 00:46:14Z-00:58:39Z; rate-badge and emulator-ui failed) — 4 tests waited for the chip "Split" which grouping had moved behind the 18 "Whole video" chips (PlaybackAdvancesRuntimeTest, EditorOpenScreenshotTest, RateBadgeRuntimeTest x2). ScopePickerScreenshotTest passed.
+  - 10419e27 (At playhead group moved first): build check 50704947602 success (run 26, 01:03:57Z-01:13:08Z); runtime 50706318979 failure (run 21, 01:16:03Z-01:34:33Z; emulator-ui 7 of 30 tests failed, all "editor never showed 'Scenes'": WatermarkScopeScreenshotTest, WatermarkPlacementScreenshotTest x3, ScopePickerScreenshotTest, ClipOfferRuntimeTest x2) — "Scenes" was then off the first screen.
+  - 9930d9a: order restored and the four readiness waits moved to the "Watermark" chip (on the first screen with Whole video first, already used as the tool-rail marker in EditorOpenScreenshotTest's other test). No test asserts anything else differently.
+- Runs on the head 9930d9a4: Build check 50708876546 (workflow_dispatch, run 27, attempt 1, created 2026-12-21T01:39:06Z, completed 01:52:54Z) conclusion success. Runtime verification 50710519440 (run 22, attempt 1, created 01:54:06Z, completed 02:03:08Z) conclusion success; jobs watermark-ai-fill success 01:56:45Z, rate-badge success 01:57:10Z, emulator-ui success 02:03:07Z (30 tests). Artifact ci-screenshots 17400362510 (4,723,696 bytes, created 02:03:04Z): ci-shots/scope-picker-watermark.png 208,282 B, ci-shots/scope-picker-trim.png 131,431 B, ci-shots/tool-row-smallest-width.png 26,084 B.
+- NOT verified: screenshots were not reviewed visually this round; tool-row-smallest-width.png is 320x480 px (320 dp at density 160) — what it shows is for Mia/user to look at. Everything above is from tool output; no merge, no push to linux-desktop/master, workflows untouched.
 
 ## Pally (tool-chips round 3, head 18d09db unchanged): owner switched to B — grouping defined per list, nothing built yet
 
