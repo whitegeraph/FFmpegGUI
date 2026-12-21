@@ -274,7 +274,7 @@ Handoff: push NEXT: HYV after green runs with run IDs and artifact ID, Hyv factu
 
 ## Owner summary (round 49)
 Plain-cut handover was not built: Pally's design shows audio/clock/surface blockers, and at PREROLL_MS 0 the incoming first frame arrives 104-189 ms late (run 50653956862), over the 66 ms bar.
-Options: A) handover + its own short plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
+Options: A) handover + its own plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
 My pick: B first — one report-only round reading Media3's switch before committing to the big handover build.
 
 ## Pally (round 49, head 80de9a5 unchanged): plain-cut handover — design and blockers, stopped before building (report only)
