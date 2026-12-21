@@ -227,12 +227,13 @@ object JoinGapReport {
 
     @OptIn(UnstableApi::class)
     private fun detachFrameListeners(p: EditorPreviewPlayer) {
+        // The API takes a non-null listener: replace ours with a no-op that does nothing.
         try {
-            p.videoPlayer.setVideoFrameMetadataListener(null)
+            p.videoPlayer.setVideoFrameMetadataListener { _, _, _, _ -> }
         } catch (_: Throwable) {
         }
         try {
-            p.incomingPlayer.setVideoFrameMetadataListener(null)
+            p.incomingPlayer.setVideoFrameMetadataListener { _, _, _, _ -> }
         } catch (_: Throwable) {
         }
     }
@@ -534,7 +535,7 @@ object JoinGapReport {
      * a header, one JOIN-GAP summary, JOIN-GAP-RPT tick rows, JOIN-GAP-RPT-GAP gap rows
      * and the frame arrivals around the join. Never throws; thin data is said as such.
      */
-    internal fun buildReportText(
+    private fun buildReportText(
         context: Context?,
         clipCount: Int,
         speed: Float,
