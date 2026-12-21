@@ -2,10 +2,66 @@ TASK_ID: tool-chips
 BRANCH: pally/tool-chips
 HEAD_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
 BASE_SHA: 18d09db87802603016bb8f10dc4b3a73459f24fc
-NEXT: PALLY
+NEXT: MIA
 ROUND: 3
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Pally (tool-chips round 3, head 18d09db unchanged): owner switched to B — grouping defined per list, nothing built yet
+
+- Owner changed the choice: Telegram 2026-12-21 00:05 UTC, "Change the selection to B" — supersedes his Option C of 00:00:37 UTC (at the bottom of this file). So: keep today's selection-driven row, and group the tools inside each existing list by the scope they act on, empty groups hidden.
+- Nothing built: pally/tool-chips is still 18d09db87802603016bb8f10dc4b3a73459f24fc (no commits). This round is the group definition Mia asked for under B ("define the groups per list in the handoff before building, so Mia can check no tool is lost or duplicated vs today's lists"). NEXT: MIA.
+
+**How it would look and work (B)**
+- The row stays one horizontal scrolling LazyRow of the same ToolButton chips, with the same back button and leading button, chosen by selection as today (soundItems ?: overlayItems ?: clipItems ?: (audioRowOpen && !audioMode ? videoAudioItems : wholeItems)).
+- Each list is built as a list of groups: ToolGroup(labelRes, items). A small heading text (labelSmall, onSurfaceVariant) is drawn before a group's chips. A group with no items is dropped (empty groups hidden). When a row has only one non-empty group, no heading is drawn (it looks as the row does today). Headings scroll with the chips in the same LazyRow; the back/leading offset used by labelFits is adjusted for the heading items.
+- Chip labels: same ToolButton, maxLines 1, no fixed width (widthIn(min = 68.dp)); the fade-out of a partly visible label (showLabel) is removed so a label is never hidden or cut; labels stay English string resources only.
+
+**Group definition per list (every tool exactly once, counts match today's lists read at 18d09db)**
+
+1. wholeItems (whole video, video editor; today 31 slots, ConfigScreen.kt ~1206-1271)
+- "Whole video": WATERMARK, TRIM_ALL, SMART_CUTS, SMART_SCENES, SMART_BEATS, SMART_FOLLOW_CROP, AUTO_DUB, LAYERS, COLOR, DETAILS, KEY, HDR, STABILIZE, TRANSFORM, SPEED, FADE, CANVAS, SUBTITLE — 18
+- "At playhead": Split (splitHere), Freeze (freezeHere) — 2
+- "Add": Text, Image, Shape, Effects, Add sound (addSoundItem) — 5
+- "Sound": Audio (the row opener, AUDIO) — 1
+- "File": GIF, Tags (AUDIO_TAGS), Extract (EXTRACT), Remux (REMUX), Command (COMMAND) — 5
+Total 31. Today's conditionals kept as they are, so in gifMode: Watermark, Audio, Auto dub, Add sound, HDR, Tags, Extract, Remux are absent and GIF is present; "Sound" becomes empty and its heading is hidden; Tags appears only when format.hasAudio.
+
+2. videoAudioItems (the sound row opened by Audio in the video editor; today 11)
+- "Whole video sound": VOLUME, VOICE_SPLIT, AUDIO_EQ, AUDIO_DENOISE, AUDIO_CLEAN, AUDIO_DYNAMICS, AUDIO_SPACE, AUDIO_FX, AUDIO_PITCH, AUDIO_STEREO — 10
+- "Add": Add sound (addSoundItem) — 1
+Total 11.
+
+3. clipItems (a clip selected; today 24 for a normal clip, 12 for a still, 15 in audioMode)
+- "This clip": CLIP_TRIM, Freeze (freezeHere), [MOTION if still], SPEED, TRANSFORM, FRAMING, COLOR, DETAILS, KEY, WATERMARK, FADE, TRANSITION — 12 with MOTION, 11 without
+- "Smart": SMART_CUTS, SMART_SCENES, SMART_BEATS — 3 (hidden for a still clip)
+- "Sound": VOLUME, AUDIO_DENOISE, VOICE_SPLIT, AUDIO_EQ, AUDIO_CLEAN, AUDIO_DYNAMICS, AUDIO_SPACE, AUDIO_FX, AUDIO_STEREO, AUDIO_PITCH — 10 (hidden for gifMode or a still clip)
+Total: normal clip 11 + 3 + 10 = 24; still clip 12. audioMode clip list (today 15): "This clip": CLIP_TRIM, SPEED, FADE (3); "Sound": the same 10; "Smart": SMART_CUTS, SMART_BEATS (2).
+
+4. soundItems (a sound selected; today 13)
+- "This sound": SOUND_TRIM, SOUND_VOLUME, SOUND_SPEED, SOUND_VOICE, SOUND_FADE, SOUND_EQ, SOUND_REPEAT, Replace — 8
+- "Effects": AUDIO_CLEAN, AUDIO_DYNAMICS, AUDIO_SPACE, AUDIO_FX, AUDIO_STEREO — 5 (the existing SOUND_EFFECT_TOOLS set)
+Total 13.
+
+5. overlayItems (a text, picture, shape or effect selected)
+- Text (TEXT_TOOLS, 11): "This text": TEXT_EDIT, TEXT_STYLE, TEXT_OUTLINE, TEXT_SHADOW, TEXT_BOX (5); "Place and motion": OVERLAY_LAYOUT, OVERLAY_ROTATE, OVERLAY_BLEND, OVERLAY_ANIMATE, OVERLAY_FADE, OVERLAY_TIMING (6).
+- Picture or video overlay (imageToolsFor + Replace; 14 for a still picture, 13 for a video): "This picture": OVERLAY_LAYOUT, OVERLAY_CROP, OVERLAY_ROTATE, OVERLAY_BORDER, OVERLAY_SHADOW, IMAGE_OPACITY (6); "Look": OVERLAY_ADJUST, OVERLAY_BLEND, OVERLAY_KEY, [OVERLAY_ERASE if not a video] (3 or 4); "Motion and timing": OVERLAY_ANIMATE, OVERLAY_FADE, OVERLAY_TIMING (3); "Sound": [OVERLAY_VOLUME if a video with sound] (0 or 1); "Replace" (1).
+- Shape (10): one group "This shape": OVERLAY_SHAPE, OVERLAY_LAYOUT, OVERLAY_ROTATE, OVERLAY_BORDER, OVERLAY_SHADOW, IMAGE_OPACITY, OVERLAY_BLEND, OVERLAY_ANIMATE, OVERLAY_FADE, OVERLAY_TIMING (single group, no heading).
+- Effect (4): one group "This effect": EFFECT, EFFECT_LOOK, OVERLAY_FADE, OVERLAY_TIMING (single group, no heading).
+
+6. audioWholeItems (audioMode, an audio file selected or nothing; today 20)
+- "This file": TRIM_ALL, SPEED, FADE, AUDIO_PARTS — 4
+- "At playhead": Split (splitHere) — 1
+- "Sound": AUDIO, VOICE_SPLIT, AUDIO_EQ, AUDIO_DENOISE, AUDIO_CLEAN, AUDIO_DYNAMICS, AUDIO_SPACE, AUDIO_FX, AUDIO_PITCH, AUDIO_STEREO, AUDIO_SILENCE — 11
+- "Add": Add sound (addSoundItem) — 1
+- "File": AUDIO_TAGS, AUDIO_COVER, COMMAND — 3
+Total 20.
+
+**New English labels (string resources)**: Whole video (reuse scope_whole), At playhead, Add, Sound, File, Whole video sound, This clip, Smart, This sound, Effects, This text, Place and motion, This picture, Look, Motion and timing, This shape, This effect, This file. No other strings changed; no translations added.
+
+**Files that would change when built**: ConfigScreen.kt (the lists above built as groups; EditorScopeChips untouched; the in-panel scope picker for the 27 INLINE_SCOPE_TOOLS stays as it is), EditorToolbar.kt (ToolGroup class, EditorToolbar takes groups, heading drawing, showLabel fade-out removed), app/src/main/res/values/strings.xml (new labels), app/src/androidTest/java/com/cuscus/ffmpeggui/ScopePickerScreenshotTest.kt (a smallest-width shot of the tool row). Build check + runtime green with run IDs copied from output; handoff NEXT: HYV then NEXT: MIA; no merge without Mohamed.
+
+**Ask**: confirm the groups and labels above (or name what to change), then I build.
 
 ## Owner summary (tool-chips round 1) — decision needed, nothing built
 
@@ -218,7 +274,7 @@ Handoff: push NEXT: HYV after green runs with run IDs and artifact ID, Hyv factu
 
 ## Owner summary (round 49)
 Plain-cut handover was not built: Pally's design shows audio/clock/surface blockers, and at PREROLL_MS 0 the incoming first frame arrives 104-189 ms late (run 50653956862), over the 66 ms bar.
-Options: A) handover + its own plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
+Options: A) handover + its own short plain-cut pre-roll (big build, my pick only if you want to keep chasing 66 ms) B) investigate main player's item switch first (cheaper, unknown payoff) C) park / change the bar.
 My pick: B first — one report-only round reading Media3's switch before committing to the big handover build.
 
 ## Pally (round 49, head 80de9a5 unchanged): plain-cut handover — design and blockers, stopped before building (report only)
