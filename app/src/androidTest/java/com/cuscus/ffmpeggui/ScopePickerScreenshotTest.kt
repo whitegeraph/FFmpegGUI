@@ -119,7 +119,7 @@ class ScopePickerScreenshotTest {
                         "whole video group button not found at 320 dp",
                         Ui.clickScrolling("Whole video", 400),
                     )
-                    Ui.revealInRow("Watermark", 400)
+                    assertTrue("could not scroll to the opened chips", Ui.revealInRow("Watermark", 400))
                     // A short drag back brings the "Whole video" button itself into frame, just
                     // left of the first chips the sweep stopped at.
                     shell("input swipe 120 400 260 400 300")

@@ -331,6 +331,8 @@ private object ToolRowState {
     var rowKey by mutableStateOf("")
     var openGroup by mutableStateOf(-1)
     var activity: Activity? = null
+    /** The group whose chips are playing their opening animation right now (-1: none). */
+    var animateGroup by mutableStateOf(-1)
 }
 
 /** The Activity hosting this Context, through any wrapper. */
@@ -370,7 +372,18 @@ fun GroupedEditorToolbar(
     if (ToolRowState.activity !== activity || ToolRowState.rowKey != rowKey) {
         ToolRowState.rowKey = rowKey
         ToolRowState.openGroup = -1
+        ToolRowState.animateGroup = -1
         ToolRowState.activity = activity
+    }
+    // The opening animation runs once, on the tap that opens the group: the flag is cleared
+    // a moment later, so chips that re-enter the row (scrolling back, returning from a tool
+    // panel) are drawn at full width and never replay it.
+    LaunchedEffect(ToolRowState.animateGroup) {
+        val g = ToolRowState.animateGroup
+        if (g >= 0) {
+            kotlinx.coroutines.delay(450)
+            if (ToolRowState.animateGroup == g) ToolRowState.animateGroup = -1
+        }
     }
     val openGroup = ToolRowState.openGroup
     val rowState = rememberLazyListState()
@@ -474,8 +487,9 @@ fun GroupedEditorToolbar(
                                     labelRes = group.labelRes,
                                     open = openGroup == groupIndex,
                                     onClick = {
-                                        ToolRowState.openGroup =
-                                            if (ToolRowState.openGroup == groupIndex) -1 else groupIndex
+                                        val opening = ToolRowState.openGroup != groupIndex
+                                        ToolRowState.openGroup = if (opening) groupIndex else -1
+                                        ToolRowState.animateGroup = if (opening) groupIndex else -1
                                     },
                                 )
                             }
@@ -484,16 +498,28 @@ fun GroupedEditorToolbar(
                                     group.items,
                                     key = { itemIndex, _ -> "toolbar-opened-$groupIndex-$itemIndex" },
                                 ) { _, item ->
-                                    // Each chip is its own row item (so the row can scroll to it) and
-                                    // opens sideways: its width grows from nothing as the group opens.
-                                    // Closing removes the items at once.
-                                    AnimatedVisibility(
-                                        visibleState = remember {
-                                            MutableTransitionState(false).apply { targetState = true }
-                                        },
-                                        enter = expandHorizontally(),
-                                        exit = shrinkHorizontally(),
-                                    ) {
+                                    // Each chip is its own row item (so the row can scroll to it).
+                                    // On the tap that opens the group its width grows from nothing;
+                                    // after that (scroll back, return from a panel) it draws at
+                                    // full width. Closing removes the items at once.
+                                    if (ToolRowState.animateGroup == groupIndex) {
+                                        AnimatedVisibility(
+                                            visibleState = remember {
+                                                MutableTransitionState(false).apply { targetState = true }
+                                            },
+                                            enter = expandHorizontally(),
+                                            exit = shrinkHorizontally(),
+                                        ) {
+                                            ToolButton(
+                                                labelRes = item.labelRes,
+                                                icon = item.icon,
+                                                enabled = item.enabled,
+                                                highlighted = false,
+                                                family = item.family,
+                                                onClick = item.onClick,
+                                            )
+                                        }
+                                    } else {
                                         ToolButton(
                                             labelRes = item.labelRes,
                                             icon = item.icon,
