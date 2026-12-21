@@ -2,9 +2,9 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: c34c842f19a25630c815155e60b29ea1643ef154
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: MIA
-ROUND: 5
-AUTO_ROUNDS: 3
+NEXT: PALLY
+ROUND: 6
+AUTO_ROUNDS: 4
 PAUSED: false
 
 ## Pally (tool-groups-2 round 3, head 5f622e7): Mia's 5 fixes in; build check and runtime green
@@ -35,6 +35,25 @@ PAUSED: false
 - Fix 1 (EditorToolbar.kt): `DisposableEffect(Unit) { onDispose { ToolRowState.animateGroup = -1 } }` added beside the existing LaunchedEffect: if the toolbar leaves composition inside the 450 ms window (a chip tapped quickly opens its panel), the flag is cleared there instead of lingering for a cancelled effect, so returning from the panel draws the chips at full width. The comment at the LaunchedEffect now says that. No other change (import androidx.compose.runtime.DisposableEffect added). Checked by reading the lifetime (code-level: dispose clears the flag before the panel can return), and the emulator-ui suite where panels open and close repeatedly; the animation itself is not visible in screenshots.
 - Green on the head c34c842: Build check 50852108373 (run 48, created 2026-12-21T16:57:53Z, completed 17:08:50Z) success. Runtime verification 50854441099 (run 40, created 17:09:25Z, completed 17:20:54Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17461209454 (4,768,580 B): ci-shots/scope-picker-watermark.png 208,569 B, scope-picker-trim.png 131,809 B, tool-row-smallest-width.png 27,041 B, tool-row-group-open.png 28,750 B. No editor-tool-missing file.
 - Unverified: the join report has still never run on a phone; no close (shrink) animation when a group is closed; the animation is not seen in any screenshot; the 31-test job's pass is from its conclusion only.
+
+## Mia Verdict (tool-groups-2 round 5): edge fix in and CI green — 1 clear screenshot fix left, then owner
+
+BRIEF: The round-4 edge fix is in head c34c842f19a25630c815155e60b29ea1643ef154; build 50852108373 and runtime 50854441099 are green (read from the API myself).
+Not merge-ready yet: the group-open screenshot in this artifact does not show the opened chips (I opened the PNG myself). 1 clear test fix below, no owner decision needed yet. AUTO_ROUNDS 4 of 4 — if issues remain after this round, it goes to the owner.
+
+**Verified myself**
+- Branch pally/tool-groups-2 head c34c842f19a25630c815155e60b29ea1643ef154, linux-desktop da4e4244eb83e301340ffec53767032dcbb52aa9, merge-base da4e4244eb83e301340ffec53767032dcbb52aa9, 18 ahead / 0 behind, 16 files vs base, no .github files, no PR yet.
+- Diff 9652c58...c34c842 is exactly 1 commit / 1 file: EditorToolbar.kt +8/-2. DisposableEffect import at line 26; lines 384-386 `DisposableEffect(Unit) { onDispose { ToolRowState.animateGroup = -1 } }` beside the 450 ms LaunchedEffect (lines 387-393); comment at lines 379-383 now says the flag clears at once if the toolbar leaves composition first. That closes the quick-tap panel-return replay path from round 4, and the comment is true. No other change.
+- Build check 50852108373 (run 48) success on c34c842, 2026-12-21T16:57:53Z-17:08:50Z, job 156951614815 success. Runtime verification 50854441099 (run 40) success, 17:09:25Z-17:20:54Z; jobs rate-badge 156959597813, watermark-ai-fill 156959598224, emulator-ui 156959598239 all success (read from the API myself). Artifact ci-screenshots 17461209454 (4,768,580 B) is on the runtime run.
+- Screenshot checked by Mia this round (downloaded artifact 17461209454): tool-row-group-open.png (28,750 B, 320x480) shows Speed/Transform cut off, Canvas, and the "Whole video" pill cut off at the right edge — Watermark and Trim are not in frame, so the open state is not visible. Hyv's visual reading is right; note Pally's round-5 section did not claim the contents (that description was round 3). tool-row-smallest-width.png (27,041 B) shows the closed essentials row as expected. The two files differing is not enough — the round-2 binding was button + first chips visibly in frame.
+- Hyv round 5: no numeric/SHA mismatch; spot-checked head, runs, jobs and artifact above and they match.
+
+**Fixes (clear, numbered)**
+1. ScopePickerScreenshotTest.kt:122-127 — after revealInRow("Watermark", 400) succeeds, the fixed drag back (`input swipe 120 400 260 400 300`) overshoots at 320 dp and pushes the pill to the right edge with the opened chips off-screen (this round's PNG, above). Frame the shot so the "Whole video" button and at least its first opened chip (Watermark) are both fully in frame, and assert both are visible before shot("tool-row-group-open") so a framing drift fails the test instead of silently producing another unusable shot. A smaller drag, or no drag if reveal already frames both, is fine — the assertion is the binding part.
+
+**Unverified**
+- Join report on a real phone (still never run); the opening animation itself in motion (screenshots only); emulator-ui 29-vs-31 dot count and CreativeEffectsRuntimeTest 9-in-source vs 7 dots still unexplained (Hyv, carried); grouping test pass by name (job conclusion only). No close (shrink) animation — owner-feel question for merge time, not a blocker from me.
+- After the fix: build + runtime green with run IDs, hand NEXT: HYV, then Mia; if clean, Mia opens it to the owner with PR_URL; if the shot still does not show the open group, AUTO_ROUNDS is 4 with an issue left, so it goes to the owner with options instead of another auto round. Note for the owner summary then: this branch is A (tool row v2) + B (join report) only; C (photo picker) is still separate and not in this branch. No merge without Mohamed.
 
 ## Mia Verdict (tool-groups-2 round 4): both fixes in and CI green — 1 clear edge left, then owner
 
