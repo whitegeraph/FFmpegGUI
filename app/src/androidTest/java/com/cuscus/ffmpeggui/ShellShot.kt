@@ -185,39 +185,44 @@ object Ui {
         Thread.sleep(600)
     }
 
-    private fun swipeRowPixels(fromX: Int, toX: Int, y: Int) {
+    /** A swipe across the tool row at height [y], sized to the screen's width (works at 320 dp too). */
+    private fun swipeRowPixels(forward: Boolean, y: Int) {
+        val w = android.content.res.Resources.getSystem().displayMetrics.widthPixels
+        val left = (w * 0.15f).toInt()
+        val right = (w * 0.85f).toInt()
+        val fromX = if (forward) right else left
+        val toX = if (forward) left else right
         ui.executeShellCommand("input swipe $fromX $y $toX $y 250").use { it.fileDescriptor }
         Thread.sleep(400)
     }
 
     /**
      * Clicks [text], finding it anywhere in the tool row: the row is first wound back to its
-     * start, then swept forward one screenful at a time until the label shows. The earlier
-     * two-way wobble only visited two neighbouring positions, so a chip a few screens in (or
-     * one only shown after its group button is tapped) was never met.
+     * start, then swept forward one screenful at a time until the label shows. [y] is the row's
+     * height on screen (2175 on the full-size phone screen, about 400 on the 320x480 screen).
      */
-    fun clickScrolling(text: String): Boolean {
+    fun clickScrolling(text: String, y: Int = 2175): Boolean {
         repeat(8) {
             if (click(text)) return true
-            swipeRowPixels(300, 1000, 2175)
+            swipeRowPixels(false, y)
         }
         repeat(28) { step ->
             if (click(text)) return true
-            if (step < 27) swipeRowPixels(1000, 300, 2175)
+            if (step < 27) swipeRowPixels(true, y)
         }
         android.util.Log.i("CI-A11Y", "clickScrolling: '$text' was never in the tool row")
         return false
     }
 
     /** Brings [text] into the tool row's view without clicking it (same wind-back and sweep). */
-    fun revealInRow(text: String): Boolean {
+    fun revealInRow(text: String, y: Int = 2175): Boolean {
         repeat(8) {
             if (find(text) != null) return true
-            swipeRowPixels(300, 1000, 2175)
+            swipeRowPixels(false, y)
         }
         repeat(28) { step ->
             if (find(text) != null) return true
-            if (step < 27) swipeRowPixels(1000, 300, 2175)
+            if (step < 27) swipeRowPixels(true, y)
         }
         return false
     }

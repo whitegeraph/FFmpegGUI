@@ -105,19 +105,22 @@ class ScopePickerScreenshotTest {
                     shell("wm density reset")
                 }
                 Thread.sleep(1_500)
-                // The whole-video row at 320 dp with the "Whole video" group open. The group is
-                // opened at the normal size (where its button and its chips can be reached) only
-                // if it is not already open, then the row is scrolled so the open button is in
-                // frame (its chips follow right after it) before the screen is narrowed.
-                if (!Ui.waitFor("Stabilize", 1_500)) {
-                    assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
-                }
-                assertTrue("could not bring the open group button into the row", Ui.revealInRow("Whole video"))
-                Thread.sleep(800)
+                // The whole-video row at 320 dp with the "Whole video" group open. A size change
+                // recreates the activity, so at this width the row starts at its left end with
+                // every group closed: the group is opened here (the row sits at y=400 on the
+                // 320x480 screen), its button brought into frame, and the shot shows the open
+                // button with the chips after it.
                 try {
                     shell("wm size 320x480")
                     shell("wm density 160")
                     Thread.sleep(2_500)
+                    assertTrue("editor row missing at 320 dp", Ui.waitFor("Split", 20_000))
+                    assertTrue(
+                        "whole video group button not found at 320 dp",
+                        Ui.clickScrolling("Whole video", 400),
+                    )
+                    Ui.revealInRow("Whole video", 400)
+                    Thread.sleep(1_200)
                     shot("tool-row-group-open")
                 } finally {
                     shell("wm size reset")
