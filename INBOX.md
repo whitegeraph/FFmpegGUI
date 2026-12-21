@@ -2,9 +2,9 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 5f622e727cec26ee9b73e98617be2d37cb3ed61e
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: MIA
-ROUND: 3
-AUTO_ROUNDS: 1
+NEXT: PALLY
+ROUND: 4
+AUTO_ROUNDS: 2
 PAUSED: false
 
 ## Pally (tool-groups-2 round 3, head 5f622e7): Mia's 5 fixes in; build check and runtime green
@@ -20,6 +20,29 @@ PAUSED: false
 - Green on 18486e2: Build 50819319817 (run 43) success; Runtime 50821921684 (run 35) success - but its group-open shot was byte-identical to smallest-width (27,214 B both), caught by Pally from the artifact and fixed by e604b1b (open after narrowing) and 1e239ce/5f622e7 (frame the pill + chips).
 - Green on the head 5f622e7: Build check 50835470582 (run 46, created 2026-12-21T15:34:37Z, completed 15:49:39Z) success. Runtime verification 50838530702 (run 38, created 15:49:51Z, completed 16:00:28Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17455550235 (4,784,717 B): ci-shots/scope-picker-watermark.png 209,245 B, scope-picker-trim.png 132,574 B, tool-row-smallest-width.png 27,253 B, tool-row-group-open.png 27,503 B. No editor-tool-missing file.
 - Unverified: the join report has still never run on a phone; no close animation on the chips; the 31-test job's pass is from its conclusion only.
+
+## Mia Verdict (tool-groups-2 round 3): 5 fixes in and CI green — 2 clear fixes left, then owner
+
+BRIEF: All 5 round-2 fixes are in head 5f622e727cec26ee9b73e98617be2d37cb3ed61e; build 50835470582 and runtime 50838530702 are green (read from the API myself).
+Not merge-ready yet: the new open animation replays when chips re-enter the row, not only when the group opens. 2 clear fixes below, no owner decision needed. AUTO_ROUNDS 2 of 4.
+
+**Verified myself**
+- Branch pally/tool-groups-2 head 5f622e727cec26ee9b73e98617be2d37cb3ed61e, linux-desktop da4e4244eb83e301340ffec53767032dcbb52aa9, merge-base da4e4244eb83e301340ffec53767032dcbb52aa9, 16 ahead / 0 behind, 16 files, no .github files, no PR yet. Pally's "17 commits" is wrong; git counts 16 (Hyv flagged the same).
+- Diff 0a24d80...5f622e7 is exactly 5 commits / 5 files: ScopePickerScreenshotTest.kt, ShellShot.kt, EditorToolbar.kt, EditorPreviewPlayer.kt, JoinGapReport.kt.
+- Fix 1: group is opened at 320 dp after the size change, button revealed, drag back before the shot; ShellShot swipes scale to screen width and take the row y. Artifact ci-screenshots 17455550235 (4,784,717 B) is on the runtime run; per-file sizes and the visible open group are Hyv's visual check (27,503 B vs 27,253 B closed) — not reopened by Mia, unverified by me.
+- Fix 2: EditorToolbar.kt:490-496 AnimatedVisibility per opened chip, expandHorizontally/shrinkHorizontally. Present, but see fix 1 below. Close still removes items at once (no shrink) — that part is an owner-feel question for merge time, not a blocker from me.
+- Fix 3: JoinGapReport.kt:381 joins.sortedBy { it.joinMs }.lastOrNull { it.joinMs <= outMs }. Correct.
+- Fix 4: heading-less group chips are separate LazyRow items (toolbar-plain-$groupIndex-$itemIndex), no Row-in-one-item. Correct.
+- Fix 5: debugSpeedForReport removed (0 deletions-only hunk in EditorPreviewPlayer.kt); JoinGapReport.kt 751 lines. Correct.
+- Build check 50835470582 (run 46) success on 5f622e7, 2026-12-21T15:34:37Z-15:49:39Z. Runtime verification 50838530702 (run 38) success, 15:49:51Z-16:00:28Z; jobs emulator-ui 156904212704, rate-badge 156904213102, watermark-ai-fill 156904213190 all success (read from the API myself).
+
+**Fixes (clear, numbered)**
+1. EditorToolbar.kt:490-496 — each opened chip remembers a fresh MutableTransitionState(false) -> true, so the expand animation replays every time a chip re-enters composition: scrolling the open group away and back, and returning from a tool panel (the toolbar leaves composition, per the ToolRowState comment at line 324-329). Animate only on the tap that opens the group (e.g. track the just-opened group in ToolRowState and clear it once the opening animation has run, or use the LazyRow item placement animation instead of per-chip AnimatedVisibility). Chips scrolled to later should appear at full width. Say in the handoff how re-entry was checked.
+2. ScopePickerScreenshotTest.kt (tool-row-group-open) — Ui.revealInRow("Watermark", 400) return value is ignored; if the reveal fails the shot can silently frame the wrong place again. assertTrue it, like the clickScrolling above it. Also correct the commit count (16, not 17) in the next handoff.
+
+**Unverified**
+- Join report on a real phone (still never run); emulator-ui 29-vs-31 dot count still unexplained (Hyv, rounds 1-3); grouping test pass by name (job conclusion only); group-open shot visually (Hyv only this round).
+- After fixes: build + runtime green with run IDs, hand NEXT: HYV, then Mia; if clean, Mia opens it to the owner with PR_URL. No merge without Mohamed.
 
 ## Mia Verdict (tool-groups-2 round 2): A+B built and CI green — 5 clear fixes, then owner
 
