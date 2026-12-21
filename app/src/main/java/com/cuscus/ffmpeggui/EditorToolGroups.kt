@@ -24,7 +24,7 @@ private fun rowOf(items: List<ToolbarItem>, vararg defs: GroupDef): List<ToolGro
     return groups.map { (label, list) -> ToolGroup(label, list) }
 }
 
-/** The tool row's groups for the flat list ConfigScreen.kt builds for the current selection. */
+/** The tool rowws groups for the flat list ConfigScreen.kt builds for the current selection. */
 internal fun groupedToolbar(items: List<ToolbarItem>): List<ToolGroup> {
     fun has(id: Int) = items.any { it.labelRes == id }
     return when {
@@ -68,8 +68,8 @@ internal fun groupedToolbar(items: List<ToolbarItem>): List<ToolGroup> {
         // The video editor's whole-video row.
         has(R.string.tool_split) -> rowOf(
             items,
-            GroupDef(R.string.scope_whole, setOf(R.string.tool_watermark_rail, R.string.tool_trim, R.string.tool_smart_cuts, R.string.tool_smart_scenes, R.string.tool_smart_beats, R.string.tool_smart_follow_crop, R.string.tool_auto_dub, R.string.image_tool_layers, R.string.tool_color, R.string.image_tool_details, R.string.tool_key, R.string.tool_hdr, R.string.tool_stabilize, R.string.tool_transform, R.string.tool_speed, R.string.tool_fade, R.string.tool_canvas, R.string.tool_subtitle)),
             GroupDef(R.string.toolgroup_at_playhead, setOf(R.string.tool_split, R.string.tool_freeze)),
+            GroupDef(R.string.scope_whole, setOf(R.string.tool_watermark_rail, R.string.tool_trim, R.string.tool_smart_cuts, R.string.tool_smart_scenes, R.string.tool_smart_beats, R.string.tool_smart_follow_crop, R.string.tool_auto_dub, R.string.image_tool_layers, R.string.tool_color, R.string.image_tool_details, R.string.tool_key, R.string.tool_hdr, R.string.tool_stabilize, R.string.tool_transform, R.string.tool_speed, R.string.tool_fade, R.string.tool_canvas, R.string.tool_subtitle)),
             GroupDef(R.string.toolgroup_add, setOf(R.string.tool_text, R.string.tool_image, R.string.tool_shape, R.string.tool_effects_add, R.string.tool_add_sound)),
             GroupDef(R.string.toolgroup_sound, setOf(R.string.tool_audio)),
             GroupDef(R.string.toolgroup_file, setOf(R.string.tool_gif, R.string.tool_tags, R.string.tool_extract, R.string.tool_remux, R.string.tool_command)),
