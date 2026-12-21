@@ -226,4 +226,20 @@ object Ui {
         }
         return false
     }
+
+    /** The on-screen bounds of the node labelled exactly [text], or null when absent. */
+    fun boundsOfExact(text: String): android.graphics.Rect? {
+        val node = all().firstOrNull { label(it).equals(text, ignoreCase = true) } ?: return null
+        val r = android.graphics.Rect().also { node.getBoundsInScreen(it) }
+        return if (r.isEmpty) null else r
+    }
+
+    /** A short drag across the tool row: [dx] > 0 moves the row's content right, < 0 left. */
+    fun dragRow(dx: Int, y: Int) {
+        val w = android.content.res.Resources.getSystem().displayMetrics.widthPixels
+        val start = w / 2
+        val end = (start + dx).coerceIn(4, w - 4)
+        ui.executeShellCommand("input swipe $start $y $end $y 300").use { it.fileDescriptor }
+        Thread.sleep(350)
+    }
 }

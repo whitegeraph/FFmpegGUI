@@ -120,10 +120,30 @@ class ScopePickerScreenshotTest {
                         Ui.clickScrolling("Whole video", 400),
                     )
                     assertTrue("could not scroll to the opened chips", Ui.revealInRow("Watermark", 400))
-                    // A short drag back brings the "Whole video" button itself into frame, just
-                    // left of the first chips the sweep stopped at.
-                    shell("input swipe 120 400 260 400 300")
-                    Thread.sleep(1_200)
+                    // Nudge the row until the "Whole video" pill and the first opened chip
+                    // (Watermark) are both fully in frame, and assert it before the shot so a
+                    // framing drift fails the test instead of leaving an unusable picture.
+                    val screenW = android.content.res.Resources.getSystem().displayMetrics.widthPixels
+                    var framed = false
+                    for (step in 0 until 14) {
+                        val pill = Ui.boundsOfExact("Whole video")
+                        val mark = Ui.boundsOfExact("Watermark")
+                        if (pill != null && mark != null && pill.left >= 0 && pill.right <= screenW &&
+                            mark.left >= pill.right - 2 && mark.right <= screenW
+                        ) {
+                            framed = true
+                            break
+                        }
+                        if (pill == null || pill.left < 0) Ui.dragRow(90, 400) else Ui.dragRow(-90, 400)
+                        Thread.sleep(350)
+                    }
+                    val pillEnd = Ui.boundsOfExact("Whole video")
+                    val markEnd = Ui.boundsOfExact("Watermark")
+                    assertTrue(
+                        "the open group's pill and first chip are not both in frame: pill=$pillEnd mark=$markEnd framed=$framed",
+                        framed && pillEnd != null && markEnd != null,
+                    )
+                    Thread.sleep(800)
                     shot("tool-row-group-open")
                 } finally {
                     shell("wm size reset")
