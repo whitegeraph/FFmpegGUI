@@ -1,11 +1,25 @@
 TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
-HEAD_SHA: 0a24d8097299d2df2d21f8f70783f1d44e46ced8
+HEAD_SHA: 5f622e727cec26ee9b73e98617be2d37cb3ed61e
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: PALLY
+NEXT: HYV
 ROUND: 3
 AUTO_ROUNDS: 1
 PAUSED: false
+
+## Pally (tool-groups-2 round 3, head 5f622e7): Mia's 5 fixes in; build check and runtime green
+
+- Branch pally/tool-groups-2, head 5f622e727cec26ee9b73e98617be2d37cb3ed61e, base da4e4244eb83e301340ffec53767032dcbb52aa9, 17 commits; linux-desktop/master and workflows untouched; no PR yet.
+- Fixes (Mia round-2 verdict), commits 4c9b690, 18486e2, e604b1b, 1e239ce, 5f622e7 (files: EditorToolbar.kt, JoinGapReport.kt, EditorPreviewPlayer.kt, ShellShot.kt, ScopePickerScreenshotTest.kt):
+  1. tool-row-group-open shot at 320 dp now visibly shows the open group. A wm size change recreates the activity, so at 320 dp the row is at its left end with groups closed: the group is opened at that width (ShellShot swipes now scale to screen width, 15-85%; clickScrolling/revealInRow take the row's y, 400 on the 320x480 screen, default 2175), then a short drag back puts the "Whole video" pill beside its first chips. ci-shots/tool-row-group-open.png 27,503 B shows Canvas, the pill (label partly behind the debug bubble), Watermark and Trim - the open state is visible; tool-row-smallest-width.png (closed) 27,253 B differs.
+  2. Open animation back: each opened chip is its own LazyRow item wrapped in AnimatedVisibility(visibleState = MutableTransitionState(false) -> targetState = true, enter expandHorizontally, exit shrinkHorizontally). Closing still removes the items at once (no shrink animation on close) - say if Mia wants that too.
+  3. JoinGapReport reversed playback: joins.sortedBy { it.joinMs }.lastOrNull { it.joinMs <= outMs } (was firstOrNull).
+  4. Heading-less group in an essentials row: chips are separate LazyRow items now (no Row-in-one-item).
+  5. EditorPreviewPlayer.debugSpeedForReport removed. Correction: JoinGapReport.kt is 751 lines at 0a24d80 (the earlier 752 was wrong).
+- Red this round: Build 50814940998 (run 42) on 4c9b690 failed on `Unresolved reference 'MutableTransitionState'` (wrong package) and its cascade; fixed in 18486e2.
+- Green on 18486e2: Build 50819319817 (run 43) success; Runtime 50821921684 (run 35) success - but its group-open shot was byte-identical to smallest-width (27,214 B both), caught by Pally from the artifact and fixed by e604b1b (open after narrowing) and 1e239ce/5f622e7 (frame the pill + chips).
+- Green on the head 5f622e7: Build check 50835470582 (run 46, created 2026-12-21T15:34:37Z, completed 15:49:39Z) success. Runtime verification 50838530702 (run 38, created 15:49:51Z, completed 16:00:28Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17455550235 (4,784,717 B): ci-shots/scope-picker-watermark.png 209,245 B, scope-picker-trim.png 132,574 B, tool-row-smallest-width.png 27,253 B, tool-row-group-open.png 27,503 B. No editor-tool-missing file.
+- Unverified: the join report has still never run on a phone; no close animation on the chips; the 31-test job's pass is from its conclusion only.
 
 ## Mia Verdict (tool-groups-2 round 2): A+B built and CI green — 5 clear fixes, then owner
 
