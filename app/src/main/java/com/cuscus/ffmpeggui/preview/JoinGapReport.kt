@@ -378,7 +378,7 @@ object JoinGapReport {
             if (joins.isEmpty()) {
                 null
             } else if (timeline.reversed) {
-                joins.firstOrNull { it.joinMs <= outMs }
+                joins.sortedBy { it.joinMs }.lastOrNull { it.joinMs <= outMs }
             } else {
                 joins.sortedBy { it.joinMs }.firstOrNull { it.joinMs >= outMs }
             }

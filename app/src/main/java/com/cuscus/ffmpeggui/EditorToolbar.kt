@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.layout.widthIn
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
@@ -448,23 +449,20 @@ fun GroupedEditorToolbar(
                                 )
                             }
                         } else if (group.labelRes == null) {
-                            // A group without a heading cannot be a button that names it: its chips stay out.
-                            item(key = "toolbar-plain-$groupIndex") {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    group.items.forEach { item ->
-                                        ToolButton(
-                                            labelRes = item.labelRes,
-                                            icon = item.icon,
-                                            enabled = item.enabled,
-                                            highlighted = false,
-                                            family = item.family,
-                                            onClick = item.onClick,
-                                        )
-                                    }
-                                }
+                            // A group without a heading cannot be a button that names it: its chips
+                            // stay out, each as its own row item so none is clipped at the edge.
+                            itemsIndexed(
+                                group.items,
+                                key = { itemIndex, _ -> "toolbar-plain-$groupIndex-$itemIndex" },
+                            ) { _, item ->
+                                ToolButton(
+                                    labelRes = item.labelRes,
+                                    icon = item.icon,
+                                    enabled = item.enabled,
+                                    highlighted = false,
+                                    family = item.family,
+                                    onClick = item.onClick,
+                                )
                             }
                         } else {
                             // The button and its chips are separate LazyRow items: a group's chips
@@ -486,14 +484,25 @@ fun GroupedEditorToolbar(
                                     group.items,
                                     key = { itemIndex, _ -> "toolbar-opened-$groupIndex-$itemIndex" },
                                 ) { _, item ->
-                                    ToolButton(
-                                        labelRes = item.labelRes,
-                                        icon = item.icon,
-                                        enabled = item.enabled,
-                                        highlighted = false,
-                                        family = item.family,
-                                        onClick = item.onClick,
-                                    )
+                                    // Each chip is its own row item (so the row can scroll to it) and
+                                    // opens sideways: its width grows from nothing as the group opens.
+                                    // Closing removes the items at once.
+                                    AnimatedVisibility(
+                                        visibleState = remember {
+                                            MutableTransitionState(false).apply { targetState = true }
+                                        },
+                                        enter = expandHorizontally(),
+                                        exit = shrinkHorizontally(),
+                                    ) {
+                                        ToolButton(
+                                            labelRes = item.labelRes,
+                                            icon = item.icon,
+                                            enabled = item.enabled,
+                                            highlighted = false,
+                                            family = item.family,
+                                            onClick = item.onClick,
+                                        )
+                                    }
                                 }
                             }
                         }

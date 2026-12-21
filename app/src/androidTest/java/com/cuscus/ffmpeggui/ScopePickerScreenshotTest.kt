@@ -107,11 +107,13 @@ class ScopePickerScreenshotTest {
                 Thread.sleep(1_500)
                 // The whole-video row at 320 dp with the "Whole video" group open. The group is
                 // opened at the normal size (where its button and its chips can be reached) only
-                // if it is not already open, then the screen is narrowed with it still open.
+                // if it is not already open, then the row is scrolled so the open button is in
+                // frame (its chips follow right after it) before the screen is narrowed.
                 if (!Ui.waitFor("Stabilize", 1_500)) {
                     assertTrue("whole video group button not found", Ui.clickScrolling("Whole video"))
                 }
-                Thread.sleep(1_200)
+                assertTrue("could not bring the open group button into the row", Ui.revealInRow("Whole video"))
+                Thread.sleep(800)
                 try {
                     shell("wm size 320x480")
                     shell("wm density 160")

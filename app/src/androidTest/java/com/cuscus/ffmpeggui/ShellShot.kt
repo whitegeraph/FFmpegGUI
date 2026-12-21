@@ -208,4 +208,17 @@ object Ui {
         android.util.Log.i("CI-A11Y", "clickScrolling: '$text' was never in the tool row")
         return false
     }
+
+    /** Brings [text] into the tool row's view without clicking it (same wind-back and sweep). */
+    fun revealInRow(text: String): Boolean {
+        repeat(8) {
+            if (find(text) != null) return true
+            swipeRowPixels(300, 1000, 2175)
+        }
+        repeat(28) { step ->
+            if (find(text) != null) return true
+            if (step < 27) swipeRowPixels(1000, 300, 2175)
+        }
+        return false
+    }
 }
