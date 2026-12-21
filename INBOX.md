@@ -2,7 +2,7 @@ TASK_ID: tool-groups-2
 BRANCH: pally/tool-groups-2
 HEAD_SHA: 0a24d8097299d2df2d21f8f70783f1d44e46ced8
 BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: HYV
+NEXT: MIA
 ROUND: 2
 AUTO_ROUNDS: 0
 PAUSED: false
@@ -282,5 +282,30 @@ The text of everything before round 5 (tool-chips rounds 1-3 and the whole join-
 - The emulator-ui per-class dot lines add up to 29, not the 31 in the OK line. Not investigated further.
 - The emulator-ui job runs a subset of the 45 @Test methods in androidTest. Which classes it runs was not mapped, so the 31 count is not checked against source. The new test groupedToolbarGroupsEveryRowByScope is covered only by the job conclusion, not by a named pass.
 - Screenshots not opened visually. Code substance not reviewed (Mia's job).
+
+**Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
+
+## Hyv Factual Check (round 2, branch at 0a24d8097299d2df2d21f8f70783f1d44e46ced8)
+
+Read-only check. No workflow dispatched or re-run, no merge, no push to linux-desktop or master.
+
+**Verified (matches Pally's INBOX)**
+- Head of pally/tool-groups-2 is 0a24d8097299d2df2d21f8f70783f1d44e46ced8. Merge-base with linux-desktop is da4e4244eb83e301340ffec53767032dcbb52aa9, which is the current linux-desktop head. Branch is 11 ahead, 0 behind.
+- 16 files changed vs da4e4244, +1267 / -107. No .github or INBOX changes. ConfigScreen.kt unchanged (blob 45f599fe73b2be132de14212aea8bc2f68ffd1e2). No new photo or document picker lines in the diff.
+- Blobs: EditorToolGroups.kt 9e2b2cb41b7c365522d5c13e5a5421c09e689e5c (9111 B); EditorToolbar.kt d0d22b59f22015b170c20393ef575a8f680f8402 (40001 B); preview/JoinGapReport.kt 95c16f22c3f77c56b3c8a5b9f8076e000f63ec45 (30678 B); preview/EditorPreviewPlayer.kt 9f10fcf4066ffdb755d5c0e74aac38ec02ce8571 (62123 B); EditorPreview.kt b921e3327d4cd6741803bc714230914e43d42c5a (171733 B); debug/DebugDashboard.kt 1cccf6d6ca85fdc280f21641182caee39d5999a4 (17377 B).
+- Build check run 41, id 50807161034, created 13:06:10Z, success. Job 156795745249 success. Build log shows BUILD SUCCESSFUL twice, no retry attempt ran.
+- Runtime verification run 34, id 50809816165, created 13:20:39Z, completed 13:31:13Z, success. Jobs: watermark-ai-fill 156804771570 success (3 tests); emulator-ui 156804772125 success (OK, 31 tests); rate-badge 156804772484 success (OK, 2 tests). All three routes: "installing the APKs the build check built, no Gradle".
+- Artifact ci-screenshots 17441789479, 4,763,948 B, 37 entries. Shots: scope-picker-watermark.png 208,518 B; scope-picker-trim.png 131,748 B; tool-row-smallest-width.png 27,034 B; tool-row-group-open.png 27,019 B. All sizes match.
+- Earlier red and green run IDs Pally cites match the API and logs.
+
+**Mismatches**
+- JoinGapReport.kt is 751 lines (wc -l and the API both say 751). Pally wrote 752. Minor.
+- tool-row-group-open.png (320x480) shows no open group and no group button. Mia's binding asked for a whole-video row with a group open at 320 dp. The shot does not show that state. Needs a look before it is called verified.
+
+**Unverified**
+- emulator-ui per-class dot lines add up to 29, not the 31 in the OK line. Not investigated further.
+- The 31-test count is not mapped to source. The new test groupedToolbarGroupsEveryRowByScope is covered only by the job conclusion, not by a named pass.
+- ScopePicker group counts, the "never run on a phone" claim, and code substance were not checked (Mia's job).
+- Screenshots were not reviewed visually beyond the sizes and the group-open note above.
 
 **Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips; no merge; no push to linux-desktop or master; no tokens or secrets written anywhere.
