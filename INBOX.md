@@ -1,11 +1,25 @@
 TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
-HEAD_SHA: 96dd56f9ee998508098676e82656daf805f5befa
+HEAD_SHA: 43dfa7b1d6664ae5e92459ac624b66a2336dd288
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: PALLY
+NEXT: HYV
 ROUND: 1
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Pally (join-fix-2 round 1 build, head 43dfa7b): probe built with Mia's 4 corrections; build check and runtime green
+
+- Branch pally/join-fix-2 cut from 96dd56f9ee998508098676e82656daf805f5befa; one commit 43dfa7b1d6664ae5e92459ac624b66a2336dd288 (no PR yet; linux-desktop/master and workflows untouched).
+- Changed files (blobs read back; diff vs 96dd56f, +380/-2): JoinGapReport.kt blob 0c07ab9f (40,066 B, 984 lines, +232); EditorPreview.kt blob c04e79a2 (175,337 B, 3,220 lines, +70); EditorPreviewPlayer.kt blob 0b2a7501 (64,968 B, 1,427 lines, +54/-2); Media3Sink.kt blob 81f5d715 (12,943 B, 306 lines, +24).
+- Probe points (Mia's 4 corrections applied):
+  1. EditorPreview tick loop: each phase timed separately — wait (withFrameNanos), tick (player.tick()), onTick (JoinGapReport.onTick), writes (snapshot/playhead writes) — plus the gap between loop iterations; any > 40 ms prints `JOIN-GAP-BLOCK outputMs=... kind=wait|tick|onTick|writes|loopGap ms=...`.
+  2. Inside tick(): sub-phases session.advance, driveIncoming, stepCopy, voices.sync, rest -> `JOIN-GAP-BLOCK kind=tick:<phase>` when > 40 ms. Switch calls wrapped with nanoTime, > 8 ms prints `JOIN-GAP-CALL name=... ms=... atOutputMs=...`; names: incoming.setMediaItem|prepare|seekTo|playWhenReady|clearMediaItems, sink.setMediaItems|prepare|seekTo|playWhenReady, main.setMediaItem|prepare, reverse.playWhenReady.
+  3. Incoming picture (it is a second TextureView, not shared): lines `JOIN-GAP-INCOMING event=shown clip=Clip_N outputMs= progress= fade=` (incomingShown non-null), `event=factory`, `event=surface` (hook at the ClipPicture AndroidView factory; the surface callback chains to the previous listener so ExoPlayer's own is kept), `event=firstFrame` (new AnalyticsListener on incomingPlayer while armed, added on arm / removed on detach), `event=frame`, and `event=summary shown= factory= surface= firstFrame= frameListener=`.
+  4. Caps line `JOIN-GAP-PROBE header blockMsGt=40.0 callMsGt=8.0 maxBlockCallLines=200 maxIncomingLines=100 blockCallTruncated= incomingTruncated=` (separate caps: 200 BLOCK+CALL, 100 INCOMING).
+- Old lines unchanged (JOIN-GAP-REPORT header, JOIN-GAP maxGapMs, JOIN-GAP-RPT, JOIN-GAP-RPT-GAP, JOIN-GAP-FRAMES); new ones append after. Inert unless armed (one volatile boolean check); no behaviour change; new lines carry Clip_N labels only, no paths/URIs. Comments say the probe separates cases, not that one blocking call is assumed.
+- Green on head 43dfa7b: Build check 51058258967 (run 53, attempt 1, created 2026-12-22T12:32:20Z, completed 12:47:08Z) success. Runtime verification 51061241476 (run 45, attempt 1, created 12:47:22Z, completed 12:58:02Z) success; jobs watermark-ai-fill success (12:47:27Z->12:50:03Z), rate-badge success (->12:50:29Z), emulator-ui success (->12:58:01Z). No failure lines.
+- Unverified: the probe has never run on a phone or emulator with the Join report armed (runtime only proves it compiles and the existing UI tests stay green); the new lines' shapes above are illustrative, nothing measured yet; Mia's earlier note stands that the two phone logs' numbers are Pally's reading of Mohamed's files.
+- Next: Hyv factual check, then Mia; then Mohamed runs one debug build on the phone (a cut and a fade) and sends the two report files.
 
 ## Mia Verdict (join-fix-2 round 1): Option A agreed, with 4 corrections to the probe points - build it
 
