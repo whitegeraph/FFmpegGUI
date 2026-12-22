@@ -146,16 +146,24 @@ class Media3Sink(
             player.clearMediaItems()
             return
         }
+        val tSet = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         player.setMediaItems(clips.mapIndexed { index, clip -> item(clip, heads.getOrElse(index) { 0L }) })
+        if (tSet != 0L) JoinGapReport.call("sink.setMediaItems", System.nanoTime() - tSet)
+        val tPrep = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         player.prepare()
+        if (tPrep != 0L) JoinGapReport.call("sink.prepare", System.nanoTime() - tPrep)
     }
 
     /** One clip on its own, for a caller that is not playing a sequence (the incoming player uses [prepareIncoming]). */
     override fun prepare(clip: SinkClip) {
         clips = listOf(clip)
         heads = listOf(0L)
+        val tSet = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         player.setMediaItem(item(clip, 0L))
+        if (tSet != 0L) JoinGapReport.call("main.setMediaItem", System.nanoTime() - tSet)
+        val tPrep = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         player.prepare()
+        if (tPrep != 0L) JoinGapReport.call("main.prepare", System.nanoTime() - tPrep)
     }
 
     /**
@@ -165,21 +173,35 @@ class Media3Sink(
      */
     fun prepareIncoming(clip: SinkClip, fileMs: Long = clip.inMs) {
         val second = incoming ?: return
+        val tSet = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         second.setMediaItem(item(clip, 0L))
+        if (tSet != 0L) JoinGapReport.call("incoming.setMediaItem", System.nanoTime() - tSet)
+        val tPrep = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         second.prepare()
+        if (tPrep != 0L) JoinGapReport.call("incoming.prepare", System.nanoTime() - tPrep)
+        val tSeek = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         second.seekTo((fileMs - clip.inMs).coerceAtLeast(0L))
+        if (tSeek != 0L) JoinGapReport.call("incoming.seekTo", System.nanoTime() - tSeek)
     }
 
     override fun play() {
         // Only the first picture: the second is the editor's business, and it is started
         // and stopped around a transition by the player that owns it.
+        val t = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         player.playWhenReady = true
+        if (t != 0L) JoinGapReport.call("sink.playWhenReady", System.nanoTime() - t)
     }
 
     override fun pause() {
+        val tMain = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         player.playWhenReady = false
+        if (tMain != 0L) JoinGapReport.call("sink.playWhenReady", System.nanoTime() - tMain)
+        val tInc = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         incoming?.playWhenReady = false
+        if (tInc != 0L) JoinGapReport.call("incoming.playWhenReady", System.nanoTime() - tInc)
+        val tRev = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         reverse?.playWhenReady = false
+        if (tRev != 0L) JoinGapReport.call("reverse.playWhenReady", System.nanoTime() - tRev)
     }
 
     /** Jumps to [fileMs] inside whichever clip of the sequence holds it. Exact, not keyframe-snapped. */
@@ -188,11 +210,13 @@ class Media3Sink(
         val clip = clips.getOrNull(index) ?: return
         val head = heads.getOrElse(index) { 0L }
         val within = (fileMs - clip.inMs - head).coerceAtLeast(0L)
+        val t = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         if (player.currentMediaItemIndex != index) {
             player.seekTo(index, within)
         } else {
             player.seekTo(within)
         }
+        if (t != 0L) JoinGapReport.call("sink.seekTo", System.nanoTime() - t)
     }
 
     override fun setRate(rate: Float, keepPitch: Boolean) {

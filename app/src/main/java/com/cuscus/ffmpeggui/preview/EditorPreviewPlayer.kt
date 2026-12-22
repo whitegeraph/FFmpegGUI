@@ -708,6 +708,9 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
      * while the editor is visible.
      */
     fun tick(): PreviewSnapshot {
+        val probe = JoinGapReport.probeOn
+        val tickStartNs = if (probe) System.nanoTime() else 0L
+        var namedNs = 0L
         val now = System.nanoTime()
         // In fractions of a millisecond: at 60 or 120 ticks a second whole milliseconds
         // would lose a few percent of the time.
@@ -725,7 +728,14 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
 
         // The clock is the session's now: it moves it, and makes the engine follow it.
         val mediaMs = if (playing && clips.isNotEmpty() && timeline.outputDurationMs > 0) {
-            session.advance(elapsedMs, now).mediaMs
+            val a = if (probe) System.nanoTime() else 0L
+            val advanced = session.advance(elapsedMs, now).mediaMs
+            if (probe) {
+                val b = System.nanoTime()
+                JoinGapReport.block("tick:session.advance", b - a)
+                namedNs += b - a
+            }
+            advanced
         } else {
             session.snapshot().mediaMs
         }
@@ -741,7 +751,13 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         val clipFade = fadeLevel(clip.playedOffsetMs, clip.playedLengthMs, clipLevels.fadeInSeconds, clipLevels.fadeOutSeconds)
 
         val transition = if (clips.size > 1) timeline.transitionAt(outputMs) else null
+        val d0 = if (probe) System.nanoTime() else 0L
         val incoming = driveIncoming(outputMs, transition, now)
+        if (probe) {
+            val d1 = System.nanoTime()
+            JoinGapReport.block("tick:driveIncoming", d1 - d0, outputMs)
+            namedNs += d1 - d0
+        }
         // The sounds cross-fade, as the export's acrossfade does (or give way to a TV break's own).
         val outgoingShare = transition?.outgoingShare ?: 1f
 
@@ -749,7 +765,13 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         val backwards = timeline.playsBackwards(point.segment)
         val fileMs = (clips.getOrNull(point.segment)?.startMs ?: 0L) + point.offsetMs
         // A phone that cannot keep time is given a smaller copy of what it is showing.
+        val sc0 = if (probe) System.nanoTime() else 0L
         stepCopy(point.segment, fileMs, transition != null, now)
+        if (probe) {
+            val sc1 = System.nanoTime()
+            JoinGapReport.block("tick:stepCopy", sc1 - sc0, outputMs)
+            namedNs += sc1 - sc0
+        }
         val clipGain = sourceGain * clipLevels.gainAt(fileMs) * fade * clipFade * outgoingShare
         sourceBooster.apply(videoPlayer, if (backwards) 0f else clipGain)
         // Backwards, its sound reversed by FFmpeg instead, when it has been made.
@@ -771,9 +793,15 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                 sourceGain * (levels.getOrNull(transition.incoming) ?: ClipLevels()).gainAt(incoming.fileMs) * fade * incoming.fadeLevel * transition.incomingShare
             },
         )
+        val v0 = if (probe) System.nanoTime() else 0L
         voices.sync(outputMs, playing, soundGain, fade)
+        if (probe) {
+            val v1 = System.nanoTime()
+            JoinGapReport.block("tick:voices.sync", v1 - v0, outputMs)
+            namedNs += v1 - v0
+        }
 
-        return PreviewSnapshot(
+        val snapshot = PreviewSnapshot(
             outputMs = outputMs,
             playheadMs = if (transition != null) timeline.playheadMs(outputMs) else mediaMs,
             outputDurationMs = timeline.outputDurationMs,
@@ -795,6 +823,10 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
             incomingLoaded = incomingIndex,
             reversedPicture = backwards && reverseInStep && reverseShowsPicture,
         )
+        if (probe) {
+            JoinGapReport.block("tick:rest", System.nanoTime() - tickStartNs - namedNs, outputMs)
+        }
+        return snapshot
     }
 
     fun release() {
@@ -908,16 +940,24 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         val clip = clips.getOrNull(wanted) ?: return null
         if (wanted != incomingIndex) {
             incomingIndex = wanted
+            val tSet = if (JoinGapReport.probeOn) System.nanoTime() else 0L
             incomingPlayer.setMediaItem(mediaItem(clip, 0L))
+            if (tSet != 0L) JoinGapReport.call("incoming.setMediaItem", System.nanoTime() - tSet)
+            val tPrep = if (JoinGapReport.probeOn) System.nanoTime() else 0L
             incomingPlayer.prepare()
+            if (tPrep != 0L) JoinGapReport.call("incoming.prepare", System.nanoTime() - tPrep)
             // Ready on the frame the transition opens with.
             val range = timeline.transitionOutputRange(wanted - 1)
             val start = if (range.isEmpty()) null else timeline.transitionAt((range.first + 1).coerceAtMost(range.last))
+            val tSeek = if (JoinGapReport.probeOn) System.nanoTime() else 0L
             incomingPlayer.seekTo(start?.incomingOffsetMs ?: 0L)
+            if (tSeek != 0L) JoinGapReport.call("incoming.seekTo", System.nanoTime() - tSeek)
             lastIncomingSeekNanos = now
         }
         if (transition == null) {
+            val t = if (JoinGapReport.probeOn) System.nanoTime() else 0L
             incomingPlayer.playWhenReady = false
+            if (t != 0L) JoinGapReport.call("incoming.playWhenReady", System.nanoTime() - t)
             return null
         }
         val offset = transition.incomingOffsetMs
@@ -925,12 +965,16 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
         val rate = timeline.rateAt(media).let { if (timeline.curved(wanted)) quantized(it) else it }
         val stepped = !playing || timeline.playsBackwards(wanted) || rate < MIN_RATE || rate > MAX_RATE || clip.isStill
         if (stepped) {
+            val tPwr = if (JoinGapReport.probeOn) System.nanoTime() else 0L
             incomingPlayer.playWhenReady = false
+            if (tPwr != 0L) JoinGapReport.call("incoming.playWhenReady", System.nanoTime() - tPwr)
             val off = abs(incomingPlayer.currentPosition - offset) > STEP_TOLERANCE_MS
             val landed = incomingPlayer.playbackState == Player.STATE_READY
             if (off && ((landed && now - lastIncomingSeekNanos >= REVERSE_STEP_NANOS) || now - lastIncomingSeekNanos >= STEP_TIMEOUT_NANOS)) {
                 lastIncomingSeekNanos = now
+                val tSeek = if (JoinGapReport.probeOn) System.nanoTime() else 0L
                 incomingPlayer.seekTo(offset)
+                if (tSeek != 0L) JoinGapReport.call("incoming.seekTo", System.nanoTime() - tSeek)
             }
         } else {
             val pitch = liveAudio.pitch * timeline.pitchAt(media).let { if (timeline.curved(wanted)) quantized(it) else it }
@@ -939,14 +983,18 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
                 incomingPitch = pitch
                 incomingPlayer.playbackParameters = PlaybackParameters(rate, androidPitch(pitch))
             }
+            val tPwr = if (JoinGapReport.probeOn) System.nanoTime() else 0L
             incomingPlayer.playWhenReady = true
+            if (tPwr != 0L) JoinGapReport.call("incoming.playWhenReady", System.nanoTime() - tPwr)
             // Output time between where it is and where the clock wants it.
             // Behind but playing, it is let catch up, as the main player (see drive).
             val driftMs = (incomingPlayer.currentPosition - offset) / rate.coerceAtLeast(MIN_RATE).toDouble()
             val lagging = driftMs < 0 && -driftMs <= MAX_LAG_MS && incomingPlayer.playbackState == Player.STATE_READY
             if (abs(driftMs) > DRIFT_MS && !lagging && now - lastIncomingSeekNanos >= RESEEK_NANOS) {
                 lastIncomingSeekNanos = now
+                val tSeek = if (JoinGapReport.probeOn) System.nanoTime() else 0L
                 incomingPlayer.seekTo(offset)
+                if (tSeek != 0L) JoinGapReport.call("incoming.seekTo", System.nanoTime() - tSeek)
             }
         }
         val levelsIn = levels.getOrNull(wanted) ?: ClipLevels()
@@ -1086,8 +1134,12 @@ class EditorPreviewPlayer(context: Context, prewarmVideo: Boolean = true) {
     private fun releaseIncoming() {
         if (incomingIndex < 0) return
         incomingIndex = -1
+        val tPwr = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         incomingPlayer.playWhenReady = false
+        if (tPwr != 0L) JoinGapReport.call("incoming.playWhenReady", System.nanoTime() - tPwr)
+        val tClear = if (JoinGapReport.probeOn) System.nanoTime() else 0L
         incomingPlayer.clearMediaItems()
+        if (tClear != 0L) JoinGapReport.call("incoming.clearMediaItems", System.nanoTime() - tClear)
     }
 
     /**

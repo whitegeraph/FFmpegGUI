@@ -516,21 +516,49 @@ fun PreviewContainer(
     LaunchedEffect(audible) { player.setAudible(audible) }
     LaunchedEffect(player) {
         var lastTick = 0L
+        var lastLoopNs = 0L
         while (true) {
+            // Debug probe: time each loop phase separately when armed; one check when not.
+            val probe = JoinGapReport.probeOn
+            var t = if (probe) System.nanoTime() else 0L
+            if (probe) {
+                if (lastLoopNs != 0L) JoinGapReport.block("loopGap", t - lastLoopNs, snapshot.value.outputMs)
+                lastLoopNs = t
+            } else {
+                lastLoopNs = 0L
+            }
             // On every frame the screen draws, so that the playhead, the waveform and the
             // timeline glide instead of moving in steps; when nothing is drawn (the app in
             // the background) still about 30 times a second.
             withTimeoutOrNull(TICK_MS) { withFrameNanos { } }
+            if (probe) {
+                val n = System.nanoTime()
+                JoinGapReport.block("wait", n - t, snapshot.value.outputMs)
+                t = n
+            }
             val now = System.nanoTime()
             if (now - lastTick < MIN_TICK_NANOS) continue
             lastTick = now
             val current = player.tick()
+            if (probe) {
+                val n = System.nanoTime()
+                JoinGapReport.block("tick", n - t, current.outputMs)
+                t = n
+            }
             JoinGapReport.onTick(player, current)
+            if (probe) {
+                val n = System.nanoTime()
+                JoinGapReport.block("onTick", n - t, current.outputMs)
+                t = n
+            }
             snapshot.value = current
             playback.playheadMs.longValue = current.playheadMs
             playback.frameRate.floatValue = player.frameRate
             playback.skippingFrames.value = player.previewDegraded
             playback.smallerCopy.value = player.copyShown
+            if (probe) {
+                JoinGapReport.block("writes", System.nanoTime() - t, current.outputMs)
+            }
         }
     }
     // The media notification, through which the preview keeps playing in the background.
@@ -685,6 +713,13 @@ fun PreviewContainer(
             overlays = true,
             pixelsAcross = pixelsAcross(source, effects, crop),
         )
+    }
+    // Debug probe: when the incoming picture turns non-null, with the clock and alpha then.
+    LaunchedEffect(incomingClip?.id) {
+        if (incomingShown != null) {
+            val s = snapshot.value
+            JoinGapReport.incomingShown("Clip_${incomingIndex + 1}", s.outputMs, s.transitionProgress, s.incomingFadeLevel)
+        }
     }
     val wholeImages = if (filtersApply) shownImages.filter { it.clipId == null } + cutEffects else emptyList()
     // The picture looks (black and white, a glitch...): over the picture with its captions and pictures.
@@ -943,6 +978,8 @@ fun PreviewContainer(
                                                 ClipPicture(
                                                     shown = incomingShown,
                                                     player = player.incomingPlayer,
+                                                    probeRole = "incoming",
+                                                    probeClip = { "Clip_${incomingIndex + 1}" },
                                                     pictures = pictures,
                                                     wholeColor = wholeColor,
                                                     highDefinition = highDefinition,
@@ -1161,6 +1198,10 @@ private fun ClipPicture(
     copyPlayer: ExoPlayer? = null,
     /** Whether [copyPlayer]'s picture is shown over the clip's own now. */
     copyShown: () -> Boolean = { false },
+    /** Debug probe role ("incoming" only), empty for the other pictures. */
+    probeRole: String = "",
+    /** Debug probe clip label ("Clip_N") for the probe role. */
+    probeClip: () -> String = { "" },
 ) {
     val effects = shown.effects
     val currentFileMs by rememberUpdatedState(fileMs)
@@ -1225,6 +1266,8 @@ private fun ClipPicture(
                             modifier = Modifier.fillMaxSize(),
                             keys = cpuKeys,
                             presentFps = presentFps,
+                            probeRole = probeRole,
+                            probeClip = probeClip,
                         )
                         // A smaller copy of the same file, over the original's picture, when this
                         // phone cannot keep time with the original: the sound stays the original's.
@@ -1575,6 +1618,10 @@ fun MediaPreview(
      * its own time and the picture is the one grabbed that many times a second.
      */
     presentFps: () -> Int = { 0 },
+    /** Debug probe role ("incoming" only), empty for the other surfaces. */
+    probeRole: String = "",
+    /** Debug probe clip label ("Clip_N") for the probe role. */
+    probeClip: () -> String = { "" },
 ) {
     val surface = remember { arrayOfNulls<TextureView>(1) }
     Box(modifier = modifier) {
@@ -1583,6 +1630,29 @@ fun MediaPreview(
                 TextureView(viewContext).apply {
                     exoPlayer.setVideoTextureView(this)
                     surface[0] = this
+                    // Debug probe: report the factory and the surface when it becomes available.
+                    if (probeRole.isNotEmpty() && JoinGapReport.probeOn) {
+                        val label = probeClip()
+                        JoinGapReport.incomingSurfaceOrFactory("factory", label)
+                        val previous = surfaceTextureListener
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                JoinGapReport.incomingSurfaceOrFactory("surface", label)
+                                previous?.onSurfaceTextureAvailable(st, w, h)
+                            }
+
+                            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                previous?.onSurfaceTextureSizeChanged(st, w, h)
+                            }
+
+                            override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean =
+                                previous?.onSurfaceTextureDestroyed(st) ?: true
+
+                            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {
+                                previous?.onSurfaceTextureUpdated(st)
+                            }
+                        }
+                    }
                 }
             },
             update = { view -> view.setColorMatrix(colorMatrix) },
