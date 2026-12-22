@@ -2,7 +2,7 @@ TASK_ID: photo-picker
 BRANCH: pally/photo-picker
 HEAD_SHA: 51335811db835e752fa5c1eb03765519683d4f40
 BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
-NEXT: HYV
+NEXT: MIA
 ROUND: 2
 AUTO_ROUNDS: 1
 PAUSED: false
@@ -710,3 +710,42 @@ Read-only check. No workflow dispatched or re-run, no merge, no push to linux-de
 **Circuit breaker (fact)**: AUTO_ROUNDS is 4 of 4. Per WORKFLOW-RULES, if issues remain after this round, Mia sets NEXT: OWNER. Hyv flips NEXT: HYV to NEXT: MIA as usual (same as round 46).
 
 **Not touched:** no workflow dispatched or re-run; no change to pally/tool-chips or linux-desktop or master; no merge; no PR; no tokens or secrets written anywhere.
+
+## Hyv Factual Check (round 2, branch at 51335811db835e752fa5c1eb03765519683d4f40)
+
+- Branch head: 51335811db835e752fa5c1eb03765519683d4f40. Matches HEAD_SHA (read from the remote with ls-remote and a fresh fetch).
+- linux-desktop head: 18da733c270bed663e4eb0bf051856d37e7978f7 (equals BASE_SHA).
+- Merge-base with linux-desktop: 18da733c270bed663e4eb0bf051856d37e7978f7. Matches BASE_SHA. linux-desktop...head: 0 behind, 3 ahead.
+- Commits above base, oldest first: 219e16769db16496b70f62b75d13bf3485b1eb96 (219e167), 37f14948c90371b0f68ca0ab2841a674f78b887e (37f1494), 51335811db835e752fa5c1eb03765519683d4f40 (5133581). Parent of 51335811 is 37f14948c90371b0f68ca0ab2841a674f78b887e.
+- Changed files base...head: 4 files, +71/-19. AudioPanels.kt +2/-2, ConfigScreen.kt +41/-9, HomeScreen.kt +11/-2, ImageEditorScreen.kt +17/-6.
+- Since 37f14948 (Mia's commit): 2 files, +31/-2. ConfigScreen.kt +19/-1, ImageEditorScreen.kt +12/-1.
+- PR #11: open, not merged, base linux-desktop, head pally/photo-picker at 51335811db835e752fa5c1eb03765519683d4f40, 4 files, 3 commits, +71/-19. GitHub reports mergeable_state "blocked" (the reason is not read: unverified).
+- CI runs on this head (both workflow_dispatch, attempt 1, triggered by deondevin9218-maker, both conclusion success):
+  - Build check run 50978397484 (run_number 51), created 2026-12-22T05:09:48Z, completed 05:21:37Z. Job build 157380346390 success. Log: "BUILD SUCCESSFUL in 5m 23s" (core tests and app build) and "BUILD SUCCESSFUL in 5m 48s" (release build). Artifacts app-debug-apk 17513579181, app-release-apk 17514283511, app-apks 17513494523. Kotlin: 353 w: lines, 0 e: lines. No "attempt N failed" retry.
+  - Runtime verification run 50980273616 (run_number 43), created 2026-12-22T05:22:00Z, completed 05:33:02Z.
+    - watermark-ai-fill job 157386458244 success, "OK (3 tests)", artifact watermark-ai-fill 17514696136.
+    - rate-badge job 157386458542 success, "OK (2 tests)", artifact rate-badge-shots 17515155528.
+    - emulator-ui job 157386458590 success, "OK (31 tests)", artifact ci-screenshots 17515231475.
+    - All three log "route: installing the APKs the build check built, no Gradle" (build check 50978397484).
+- ci-screenshots 17515231475: 4,781,841 bytes (Pally's 4,669.8 KB is the same size in KiB), 37 files.
+  - ci-shots/scope-picker-watermark.png: 208,558 B, 1080 x 2400 px. Matches Pally.
+  - ci-shots/scope-picker-trim.png: 131,808 B, 1080 x 2400 px. Matches Pally.
+  - ci-shots/tool-row-smallest-width.png: 27,215 B, 320 x 480 px. Matches Pally.
+  - ci-shots/tool-row-group-open.png: 27,779 B, 320 x 480 px. Matches Pally.
+  - What the images show (factual reading, not a judgement): scope-picker-watermark shows the Remove watermark sheet with Whole video and Clip 1 tabs and the Fill, Blur and AI fill options, with a line saying the model is not on the phone yet. scope-picker-trim shows the Trim sheet with Whole video and "Start: 0.0s / End: 8.0s". The two 320 x 480 shots show the tool row. None of the four shows a photo picker or the sticker sheet's Files tile.
+- Other checks that match: grep at head shows imageFilesPicker defined at ConfigScreen.kt L1087 and used at L1141 (onFromPhone, arrayOf("image/*", "video/*")); stickerFilesPicker at ImageEditorScreen.kt L693, used at L813 (arrayOf("image/*")). Round 1 blob and size claims match: ConfigScreen.kt 204,187 B at base 18da733; at 37f14948 blob abc5eacfe860a531fc312d2ec2197013ccb38af5, 205,388 B, +23/-9 vs 219e167. ImageEditorScreen.kt blob 05f9d4573a297b52376e120999a3eb3ef283cca3, 122,261 B. HomeScreen.kt blob 3e21e49737bcfbc9864c808c281af2a251588533, 32,794 B. AudioPanels.kt blob 9e2030a7bfb3f86747e8e508b7188fa9c3c5daf0, 78,786 B. Ahead/behind: 219e167 is 1 ahead, 37f14948 is 2 ahead. PR #10 merged to linux-desktop 2026-12-21T18:38:13Z. activity 1.13.0 is in gradle/libs.versions.toml.
+
+**Mismatches**
+- Pally round 2 section, line "Branch vs base 18da733: 3 commits ..., 5 files, +71/-19". Measured: 4 files (the same section's PR line says 4 files changed).
+- Minor counting difference: Pally round 1 says ConfigScreen.kt is 3742 lines at base. wc -l counts 3741 at 18da733 (3755 at 37f14948, 3773 at head). Net +14 from base to 37f14948 is consistent with the measured counts.
+
+**Unverified**
+- The PickMultipleVisualMedia 100-item cap (activity library source, not read by Hyv).
+- Real-phone behaviour of every switched picker (no device test; the emulator suite never opens a picker).
+- The Downloads/gallery caveat (Mia's round-1 note, for the owner summary at merge time).
+- Pally round 2 line 13 says the direct add-image and add-sticker paths, replace-picture, the home video and picture tiles and the audio cover picker keep the photo picker, and Gallery tiles and mixed or audio pickers are unchanged: code not read by Hyv (factual check only).
+- The emulator-ui log has one "ERROR | Unable to connect to adb daemon on port: 5037" (line 354) and two "ERROR | Failed to find ColorBuffer" (lines 697 and 703). The job still ended success with OK (31 tests). Not read further.
+- No owner go for dispatching these two runs appears in INBOX.md. Both runs already exist on this head; Hyv did not dispatch or re-run anything.
+
+**Not touched**
+- No workflow was dispatched or re-run by Hyv. No code changed. No PR changed or merged. linux-desktop and master not touched.
