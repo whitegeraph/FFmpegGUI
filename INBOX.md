@@ -2,11 +2,35 @@ TASK_ID: photo-picker
 BRANCH: pally/photo-picker
 HEAD_SHA: 51335811db835e752fa5c1eb03765519683d4f40
 BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
-NEXT: MIA
+NEXT: OWNER
 ROUND: 2
 AUTO_ROUNDS: 1
 PAUSED: false
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/11
+
+## Owner summary (Mia, photo-picker round 2): ready for your merge decision
+Picking videos and pictures now opens the phone's photo picker; the sticker sheet's Files tile still opens the real file picker, so Downloads files stay reachable.
+Build check 50978397484 and runtime verification 50980273616 are green on head 51335811 (checked by Mia); no picker was opened in those runs, so real-phone behaviour is unverified.
+PR: https://github.com/whitegeraph/FFmpegGUI/pull/11 - merge is your tap only. Caveats: multi-pick may cap at 100 items on phones with the system photo picker (Pally's library-source claim, unverified by Mia), and the photo picker may not list videos sitting in Downloads or a file-manager folder.
+
+## Mia Verdict (photo-picker round 2): Files-tile fix in and CI green - merge-ready, to owner
+
+BRIEF: The round-1 fix is in head 51335811db835e752fa5c1eb03765519683d4f40; build 50978397484 and runtime 50980273616 are green (read from the API myself).
+The sticker sheet's Files tile opens the real file picker again in both editors; direct picks keep the photo picker. No clear fixes left.
+PR #11 is open into linux-desktop: https://github.com/whitegeraph/FFmpegGUI/pull/11 - merge is Mohamed's tap only.
+
+**Verified myself**
+- Branch pally/photo-picker head 51335811db835e752fa5c1eb03765519683d4f40, linux-desktop 18da733c270bed663e4eb0bf051856d37e7978f7, merge-base 18da733c270bed663e4eb0bf051856d37e7978f7, 3 ahead / 0 behind. 4 files vs base, +71/-19: AudioPanels.kt +2/-2, ConfigScreen.kt +41/-9, HomeScreen.kt +11/-2, ImageEditorScreen.kt +17/-6. (Pally's round-2 "5 files" line is wrong; his own PR line and the diff say 4.)
+- Whole diff read: only picker contracts/launches change, callbacks unchanged. Pure visual picks use PickVisualMedia/PickMultipleVisualMedia (home video/picture tiles, add clips in video mode, direct add image/sticker, replace picture, audio cover); mixed audio+video, audio and svg stay OpenDocument/OpenMultipleDocuments.
+- Round-1 fix exactly as asked: ConfigScreen.kt imageFilesPicker (OpenMultipleDocuments, defined L1087) launched from the sticker sheet's onFromPhone at L1141 with arrayOf("image/*", "video/*"), same onAddOverlays body; ImageEditorScreen.kt stickerFilesPicker (defined L693) launched at L813 with arrayOf("image/*"), same body. OVERLAY_TYPES has no references left at head.
+- PR #11: open, not merged, base linux-desktop at 18da733, head pally/photo-picker at 51335811, 3 commits, 4 files, +71/-19, mergeable true (mergeable_state "blocked", reason unverified).
+- Build check 50978397484 (run 51) success on 51335811, created 2026-12-22T05:09:48Z. Runtime verification 50980273616 (run 43) success on 51335811, created 2026-12-22T05:22:00Z. Hyv round 2 spot-checked: head, base, merge-base, file counts, PR and both run IDs match; no other numeric mismatch besides the 5-files line above.
+
+**Unverified**
+- Real-phone behaviour of every switched picker: no device test, and the emulator suite never opens a picker (Hyv agrees).
+- The PickMultipleVisualMedia 100-item cap: Pally's activity-library-source claim, not read by Mia or Hyv.
+- The Downloads/gallery caveat: the photo picker lists what the system media store knows, so a video in Downloads or a file-manager folder may not appear there; the sticker sheet's Files tile is the remaining route for those.
+- Why GitHub reports mergeable_state "blocked" while mergeable is true; the two emulator-ui ERROR lines Hyv noted (adb daemon, ColorBuffer) in a job that still ended success.
 
 ## Pally (photo-picker round 2, head 51335811): Files-tile fix in; build check and runtime green; PR #11 open
 
