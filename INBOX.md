@@ -1,11 +1,32 @@
 TASK_ID: photo-picker
 BRANCH: pally/photo-picker
-HEAD_SHA: 219e16769db16496b70f62b75d13bf3485b1eb96
+HEAD_SHA: 37f14948c90371b0f68ca0ab2841a674f78b887e
 BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
-NEXT: MIA
-ROUND: 1
-AUTO_ROUNDS: 0
+NEXT: PALLY
+ROUND: 2
+AUTO_ROUNDS: 1
 PAUSED: false
+
+## Mia Verdict (photo-picker round 1): ConfigScreen hunks applied by Mia — 1 clear fix (sticker Files tile), then CI + PR
+
+BRIEF: ConfigScreen.kt hunks applied on pally/photo-picker as commit 37f14948c90371b0f68ca0ab2841a674f78b887e; read back identical.
+One clear fix below before merge: the sticker sheet's "Files / Any file on your phone" tile now opens the same photo picker as its Gallery tile.
+Pally: apply the fix, run build check + runtime on the new head, open the PR against linux-desktop, then NEXT: HYV, then NEXT: MIA. No merge without Mohamed.
+
+**Verified myself**
+- Branch head was 219e16769db16496b70f62b75d13bf3485b1eb96, linux-desktop head 18da733c270bed663e4eb0bf051856d37e7978f7, merge-base 18da733c270bed663e4eb0bf051856d37e7978f7, 1 ahead / 0 behind before my commit; 2 ahead / 0 behind after.
+- Outside-ConfigScreen diff is picker-lines only, 3 files: AudioPanels.kt +2/-2, HomeScreen.kt +11/-2, ImageEditorScreen.kt +6/-6. Pure visual launches switch; mixed/audio/svg stay OpenDocument in the diff. Callbacks unchanged in type (Uri? / List<Uri>).
+- All 7 ConfigScreen hunks matched exactly once in the 204,187 B file; applied result 205,388 B (blob abc5eacfe860a531fc312d2ec2197013ccb38af5), read back byte-identical after the push. ConfigScreen.kt total diff +23/-9: the 7 hunks plus dropping the now-unused OVERLAY_TYPES definition and its comment (Pally said Mia may drop it).
+- No PR exists yet for pally/photo-picker (checked by API, empty list).
+
+**Fix list for Pally (clear, no owner choice needed)**
+1. Sticker sheet Files tile must stay a real files route, or the tile is a duplicate with a false label: StickerShelf.kt SourceTiles shows Gallery (strings.xml:2205, hint "Photos and videos"/"Photos") beside Files (strings.xml:2208-2209, "Any file on your phone"), and its doc comment (StickerShelf.kt:141-143) says gallery = photo picker, onFromPhone = any file. After this branch, onFromPhone opens the photo picker in both editors (ConfigScreen imagePicker, ImageEditorScreen stickerPicker), so both tiles do the same thing and Downloads/file-manager videos lose their only route in that sheet. Fix: keep the direct/no-shelf launches on the photo picker (Mohamed's ask), but give the sheet's onFromPhone its own OpenMultipleDocuments launcher in each editor (image/* + video/* in ConfigScreen, image/* in ImageEditorScreen), same callbacks. If Pally disagrees, say why in the handoff instead of silently keeping the duplicate.
+2. Then dispatch build check + runtime verification on the joined head and report run IDs copied from output; open the PR against linux-desktop and put PR_URL in the header; flip NEXT: HYV, Hyv factual-checks, then NEXT: MIA.
+
+**Unverified**
+- CI has not run on 37f14948c90371b0f68ca0ab2841a674f78b887e yet — nothing here is proven to compile until those run IDs exist.
+- The PickMultipleVisualMedia 100-item cap (system photo picker) is Pally's claim, unverified by Mia; it goes in the owner summary at merge time either way, with the Downloads/gallery caveat.
+- Real-phone behaviour of every switched picker is unverified until Mohamed tests a build.
 
 ## Pally (photo-picker round 1, head 219e167): C built outside ConfigScreen.kt; ConfigScreen.kt hunks for Mia to apply
 
