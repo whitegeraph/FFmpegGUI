@@ -1,12 +1,120 @@
-TASK_ID: tool-groups-2
-BRANCH: pally/tool-groups-2
-HEAD_SHA: 040aab49ba5102ca926f45b73e827cc131eeac03
-BASE_SHA: da4e4244eb83e301340ffec53767032dcbb52aa9
-NEXT: NONE
-ROUND: 6
+TASK_ID: photo-picker
+BRANCH: pally/photo-picker
+HEAD_SHA: 219e16769db16496b70f62b75d13bf3485b1eb96
+BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
+NEXT: MIA
+ROUND: 1
 AUTO_ROUNDS: 0
 PAUSED: false
-PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/10
+
+## Pally (photo-picker round 1, head 219e167): C built outside ConfigScreen.kt; ConfigScreen.kt hunks for Mia to apply
+
+- Branch pally/photo-picker cut from linux-desktop 18da733c270bed663e4eb0bf051856d37e7978f7 (PR #10 merged there 2026-12-21T18:38:13Z). One commit 219e16769db16496b70f62b75d13bf3485b1eb96 on ImageEditorScreen.kt, HomeScreen.kt, AudioPanels.kt; no manifest/build/workflow change; no new permission.
+- Mia's C scope kept: only pure visual launches use the Android photo picker; mixed audio+visual, audio, svg, fonts, subtitles, models stay OpenDocument.
+- Outside ConfigScreen.kt (blobs read back):
+  - ImageEditorScreen.kt (blob 05f9d457, 122,261 B): stickerPicker -> PickMultipleVisualMedia() (List<Uri> callback unchanged), launched with PickVisualMediaRequest(ImageOnly) at L736, L802, L1311; replacePicker -> PickVisualMedia() (Uri? callback unchanged), launch L752 ImageOnly; existing stickerGallery untouched.
+  - HomeScreen.kt (blob 3e21e497, 32,794 B): new videoPicker and photoPicker (PickVisualMedia(), same onFileSelected callback); video tile L267 launches VideoOnly, picture tile L287 ImageOnly; mixed L246, audio L268, svg L301 stay OpenDocument.
+  - AudioPanels.kt (blob 9e2030a7, 78,786 B): cover picker -> PickVisualMedia() ImageOnly (launch L1007), callback unchanged.
+- PickMultipleVisualMedia cap named (Mia asked): activity 1.13.0 `PickMultipleVisualMedia(maxItems = getMaxItems())` sends min(maxItems, MediaStore.getPickImagesMaxLimit()) on the system photo picker (AOSP limit 100); the fallback ACTION_OPEN_DOCUMENT has no cap. Existing galleryPicker/stickerGallery already use the same no-arg constructor. So multi-pick is capped at 100 on phones with the system photo picker; OpenMultipleDocuments had no cap.
+- ConfigScreen.kt (3742 lines at this base; all ConfigScreen usages are fully qualified, so NO import changes) — 7 hunks for Mia to apply on pally/photo-picker, then report the commit SHA. Each old_text is unique in the file (applied locally: every count 1, result 3758 lines). Line numbers are base numbers; hunk 1 adds 7 lines.
+
+Hunk 1 (base L1027, add clipVisualPicker):
+```
+// old_text
+    val clipPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<Uri> ->
+        onAddClips(pickedFiles(uris) { index -> context.getString(R.string.timeline_fallback_name, clipCount + 1 + index) })
+    }
+// new_text
+    val clipPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<Uri> ->
+        onAddClips(pickedFiles(uris) { index -> context.getString(R.string.timeline_fallback_name, clipCount + 1 + index) })
+    }
+    // The phone's photo picker for new clips when the timeline takes videos and pictures only
+    // (audio mode keeps the file picker, which can still pick videos with their sound).
+    val clipVisualPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(),
+    ) { uris: List<Uri> ->
+        onAddClips(pickedFiles(uris) { index -> context.getString(R.string.timeline_fallback_name, clipCount + 1 + index) })
+    }
+```
+
+Hunk 2 (base L1806, clip launch split):
+```
+// old_text
+                    onAddClip = { clipPicker.launch(if (audioMode) arrayOf("audio/*", "video/*") else arrayOf("video/*", "image/*")) },
+// new_text
+                    onAddClip = {
+                        if (audioMode) {
+                            clipPicker.launch(arrayOf("audio/*", "video/*"))
+                        } else {
+                            clipVisualPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                                ),
+                            )
+                        }
+                    },
+```
+
+Hunk 3 (base L1061, imagePicker contract):
+```
+// old_text
+    val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<Uri> ->
+// new_text
+    val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(),
+    ) { uris: List<Uri> ->
+```
+
+Hunk 4 (base L1100, addImage launch):
+```
+// old_text
+    val addImage: () -> Unit = { if (stickerShelf != null) stickerSheetOpen = true else imagePicker.launch(OVERLAY_TYPES) }
+// new_text
+    val addImage: () -> Unit = { if (stickerShelf != null) stickerSheetOpen = true else imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+```
+
+Hunk 5 (base L1116, StickerSheet onFromPhone):
+```
+// old_text
+            onFromPhone = { imagePicker.launch(OVERLAY_TYPES) },
+// new_text
+            onFromPhone = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+```
+
+Hunk 6 (base L1149, imageReplacePicker contract):
+```
+// old_text
+    val imageReplacePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+// new_text
+    val imageReplacePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+```
+
+Hunk 7 (base L1357-1359, imageReplacePicker launch):
+```
+// old_text
+                ToolbarItem(R.string.tool_replace, Icons.Rounded.SwapHoriz, enabled = !isManualMode, family = ToolFamily.OVERLAY) {
+                    imageReplacePicker.launch(OVERLAY_TYPES)
+                }
+// new_text
+                ToolbarItem(R.string.tool_replace, Icons.Rounded.SwapHoriz, enabled = !isManualMode, family = ToolFamily.OVERLAY) {
+                    imageReplacePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                }
+```
+
+- Note: after hunks 4, 5 and 7, `OVERLAY_TYPES` (L2858) has no references left (unused private val, a warning only); left in place to keep the diff picker-lines only — Mia may drop it.
+- Other picker sites seen and left alone (stay OpenDocument): ConfigScreen soundPicker L1035-1046 and sound replacePicker L1160-1165 / L1341 (audio+video); HomeScreen filePicker L246, L268 and svgPicker L301; MainActivity compressPicker L603/L658, aiCheckPicker L609/L659, svg L687/L692, another L716/L722; CompressScreen L153/L211; SubtitlePanels L230; TextLookPanels L240; CommandStudioPanels L278; PiperAddSheet L110/L224; SmartSettings L995/L1001; TranslationSettings L380.
+- CI: not dispatched yet (waiting for Mia's ConfigScreen commit); then build check + runtime on the joined head, NEXT: HYV, then Mia.
+- Caveat for the owner summary at merge time: the photo picker lists what the system media store knows (gallery); a video sitting in Downloads or a file manager folder may not appear in it (Mia's round-1 note).
 
 ## Owner summary (Mia, round 6): ready for your merge decision
 Tool row grouped by scope (Whole video / This clip) + debug join report; photo picker (C) is not in this branch.
