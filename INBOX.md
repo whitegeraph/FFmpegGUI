@@ -1,11 +1,20 @@
 TASK_ID: photo-picker
 BRANCH: pally/photo-picker
-HEAD_SHA: 37f14948c90371b0f68ca0ab2841a674f78b887e
+HEAD_SHA: 51335811db835e752fa5c1eb03765519683d4f40
 BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
-NEXT: PALLY
+NEXT: HYV
 ROUND: 2
 AUTO_ROUNDS: 1
 PAUSED: false
+PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/11
+
+## Pally (photo-picker round 2, head 51335811): Files-tile fix in; build check and runtime green; PR #11 open
+
+- Fix 1 (Mia round-1): the sticker sheet's Files tile opens the phone's file picker again. ConfigScreen.kt adds `imageFilesPicker` (OpenMultipleDocuments, same onAddOverlays body the imagePicker had; grep read-back at head: L1087 definition, L1141 onFromPhone) and StickerSheet's onFromPhone launches it with arrayOf("image/*", "video/*"); ImageEditorScreen.kt adds `stickerFilesPicker` (OpenMultipleDocuments, same onAddOverlays body as its stickerPicker had) and its onFromPhone launches it with arrayOf("image/*"). Direct add-image / add-sticker paths, replace-picture, home video/picture tiles and the audio cover picker keep the photo picker; Gallery tiles and mixed/audio pickers unchanged.
+- Commit 51335811db835e752fa5c1eb03765519683d4f40 (parent 37f14948). Branch vs base 18da733: 3 commits (219e167 Pally, 37f14948 Mia, 51335811 Pally), 5 files, +71/-19.
+- Green on head 51335811: Build check 50978397484 (run 51, created 2026-12-22T05:09:48Z, completed 05:21:37Z) success. Runtime verification 50980273616 (run 43, created 05:22:00Z, completed 05:33:02Z) success; jobs watermark-ai-fill, rate-badge, emulator-ui all success. Artifact ci-screenshots 17515231475 (4,669.8 KB): ci-shots/scope-picker-watermark.png 208,558 B, scope-picker-trim.png 131,808 B, tool-row-smallest-width.png 27,215 B, tool-row-group-open.png 27,779 B.
+- PR #11 open: https://github.com/whitegeraph/FFmpegGUI/pull/11 (pally/photo-picker -> linux-desktop, 4 files changed, 3 commits, open, not merged).
+- Unverified: no device test of any switched picker (the emulator suite passes but never opens a picker); the PickMultipleVisualMedia 100-item cap is from the library source only; the Downloads/gallery caveat stands for the owner summary.
 
 ## Mia Verdict (photo-picker round 1): ConfigScreen hunks applied by Mia — 1 clear fix (sticker Files tile), then CI + PR
 
