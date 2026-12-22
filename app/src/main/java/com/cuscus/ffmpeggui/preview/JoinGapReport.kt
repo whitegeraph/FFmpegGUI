@@ -146,6 +146,8 @@ object JoinGapReport {
     private var incomingFirstFrameCount = 0
     @Volatile
     private var incomingFrameCount = 0
+    @Volatile
+    private var incomingFrameLines = 0
     private var incomingAnalytics: AnalyticsListener? = null
 
     /** The preview attaches its player when it is made (debug builds only). */
@@ -212,9 +214,13 @@ object JoinGapReport {
         incomingSurfaceSeen = false
         incomingFirstFrameCount = 0
         incomingFrameCount = 0
+        incomingFrameLines = 0
         probeOn = true
         armed = true
         status = "recording…"
+        // The incoming picture preloads 1500 ms ahead, so it may already be loaded and shown
+        // here: record its state now as the baseline the later incoming events are read against.
+        appendIncoming(armBaselineLine(p))
         attachFrameListeners(p)
     }
 
@@ -244,6 +250,7 @@ object JoinGapReport {
                 finishWithError(p, t)
             } catch (_: Throwable) {
                 armed = false
+                probeOn = false
                 captureFrames = false
                 recording = false
             }
@@ -380,22 +387,29 @@ object JoinGapReport {
 
     private fun onIncomingFrame(presentationTimeUs: Long) {
         incomingFrameCount++
-        recordIncoming("frame", " presentationUs=$presentationTimeUs")
+        recordIncoming("frame", " presentationUs=$presentationTimeUs", isFrame = true)
     }
 
-    private fun recordIncoming(event: String, extra: String = "") {
+    private fun recordIncoming(event: String, extra: String = "", isFrame: Boolean = false) {
         try {
             val sb = StringBuilder("JOIN-GAP-INCOMING event=").append(event)
                 .append(" clip=").append(lastIncomingClipLabel)
                 .append(" outputMs=").append(oneDecimal(lastOutputMsForEvents.toDouble()))
             if (extra.isNotEmpty()) sb.append(extra)
-            appendIncoming(sb.toString())
+            appendIncoming(sb.toString(), isFrame)
         } catch (_: Throwable) {
         }
     }
 
-    private fun appendIncoming(line: String) {
-        if (incomingLines.size >= MAX_INCOMING_LINES) {
+    /**
+     * Frame lines get their own small cap and no longer count against the event lines, so a burst
+     * of incoming frames cannot push the shown/factory/surface/firstFrame/armBaseline lines out.
+     */
+    private fun appendIncoming(line: String, isFrame: Boolean = false) {
+        if (isFrame) {
+            if (incomingFrameLines >= MAX_FRAME_LINES) return
+            incomingFrameLines++
+        } else if (incomingLines.size - incomingFrameLines >= MAX_INCOMING_LINES) {
             incomingCapHit = true
             return
         }
@@ -403,12 +417,32 @@ object JoinGapReport {
     }
 
     private fun incomingSummaryLine(): String =
-        "JOIN-GAP-INCOMING event=summary" +
+        "JOIN-GAP-INCOMING event=summary afterArm=1" +
             " shown=${if (incomingShownSeen) 1 else 0}" +
             " factory=${if (incomingFactorySeen) 1 else 0}" +
             " surface=${if (incomingSurfaceSeen) 1 else 0}" +
             " firstFrame=$incomingFirstFrameCount" +
             " frameListener=$incomingFrameCount"
+
+    /**
+     * The incoming player's state at arm time, from its public API. outputMs is none: the probe's
+     * clock has no tick yet at arm. Counter fields are n/a while no decoder counters exist.
+     */
+    @OptIn(UnstableApi::class)
+    private fun armBaselineLine(p: EditorPreviewPlayer): String {
+        val inc = p.incomingPlayer
+        val counters = try { inc.videoDecoderCounters } catch (_: Throwable) { null }
+        val state = try { stateName(inc.playbackState) } catch (_: Throwable) { "n/a" }
+        val playWhenReady = try { inc.playWhenReady.toString() } catch (_: Throwable) { "n/a" }
+        val positionMs = try { inc.currentPosition.toString() } catch (_: Throwable) { "n/a" }
+        return "JOIN-GAP-INCOMING event=armBaseline outputMs=none" +
+            " incomingState=$state" +
+            " playWhenReady=$playWhenReady" +
+            " positionMs=$positionMs" +
+            " rendered=${counters?.renderedOutputBufferCount ?: "n/a"}" +
+            " skipped=${counters?.skippedOutputBufferCount ?: "n/a"}" +
+            " dropped=${counters?.droppedBufferCount ?: "n/a"}"
+    }
 
     private fun step(p: EditorPreviewPlayer, snapshot: PreviewSnapshot) {
         val now = System.nanoTime()
@@ -881,6 +915,7 @@ object JoinGapReport {
             .append(" callMsGt=").append(CALL_MS)
             .append(" maxBlockCallLines=").append(MAX_BLOCK_CALL_LINES)
             .append(" maxIncomingLines=").append(MAX_INCOMING_LINES)
+            .append(" maxFrameLines=").append(MAX_FRAME_LINES)
             .append(" blockCallTruncated=").append(if (probeTruncated) 1 else 0)
             .append(" incomingTruncated=").append(if (incomingTruncated) 1 else 0)
             .append('\n')
@@ -979,5 +1014,6 @@ object JoinGapReport {
     private const val CALL_MS = 8.0
     private const val MAX_BLOCK_CALL_LINES = 200
     private const val MAX_INCOMING_LINES = 100
+    private const val MAX_FRAME_LINES = 20
     private const val FILE_NAME = "join-gap-report.txt"
 }
