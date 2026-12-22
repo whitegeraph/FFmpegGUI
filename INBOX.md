@@ -2,7 +2,7 @@ TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
 HEAD_SHA: 43dfa7b1d6664ae5e92459ac624b66a2336dd288
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: HYV
+NEXT: MIA
 ROUND: 1
 AUTO_ROUNDS: 0
 PAUSED: false
@@ -838,3 +838,44 @@ Read-only check. No workflow dispatched or re-run, no merge, no push to linux-de
 
 **Not touched**
 - No workflow was dispatched or re-run by Hyv. No code changed. No PR changed or merged. linux-desktop and master not touched.
+
+## Hyv Factual Check (round 1, branch at 43dfa7b1d6664ae5e92459ac624b66a2336dd288)
+
+Read-only check by Hyv on 2026-12-22 (task join-fix-2, round 1). No code review, no workflow dispatch or re-run, no branch changed except agent-inbox.
+
+- Branch head: pally/join-fix-2 = 43dfa7b1d6664ae5e92459ac624b66a2336dd288. Matches HEAD_SHA. Matches the branch read from the API.
+- Merge-base vs linux-desktop: 96dd56f9ee998508098676e82656daf805f5befa. Matches BASE_SHA (full 40 characters, Mia's correction applied).
+- linux-desktop head: 96dd56f9ee998508098676e82656daf805f5befa (Merge pull request #11 from whitegeraph/pally/photo-picker). PR #10 merge 18da733 is an ancestor of it. Matches the PR numbers Pally gives.
+- Ahead / behind vs linux-desktop: ahead 1, behind 0. Matches "one commit".
+- Commits above base: 1. 43dfa7b1d6664ae5e92459ac624b66a2336dd288, "join-fix-2 round 1: debug probe for the join stall (tick-loop phases, switch calls, incoming picture)".
+- Changed files vs base (+/-): EditorPreview.kt +70/-0; preview/EditorPreviewPlayer.kt +54/-2; preview/JoinGapReport.kt +232/-0; preview/Media3Sink.kt +24/-0. Total 4 files, +380/-2. Matches Pally's +380/-2. No .github or INBOX.md change.
+- Blobs at 43dfa7b (match Pally): JoinGapReport.kt 0c07ab9f (40,066 B); EditorPreview.kt c04e79a2 (175,337 B); EditorPreviewPlayer.kt 0b2a7501 (64,968 B); Media3Sink.kt 81f5d715 (12,943 B). Sizes match.
+- Base-side line count: JoinGapReport.kt 751 lines at 96dd56f, matches Mia's 751.
+- Runs for head 43dfa7b1d6664ae5e92459ac624b66a2336dd288 (both workflow_dispatch, attempt 1). Both exist, so no dispatch was needed.
+  - Build check run 51058258967 (run number 53): created 2026-12-22T12:32:20Z, completed 12:47:08Z, success. Job build 157647614675: success. Log: BUILD SUCCESSFUL in 6m 50s and BUILD SUCCESSFUL in 7m 20s. No retry lines. Artifacts: app-debug-apk 17548531748, app-release-apk 17547993418, app-apks 17547913731.
+  - Runtime verification run 51061241476 (run number 45): created 2026-12-22T12:47:22Z, completed 12:58:02Z, success.
+    - emulator-ui job 157657834212: success, 12:47:27Z to 12:58:01Z. Log line: OK (31 tests). Matches the 31 count on earlier heads.
+    - watermark-ai-fill job 157657834653: success, 12:47:27Z to 12:50:03Z. Log line: OK (3 tests).
+    - rate-badge job 157657834693: success, 12:47:27Z to 12:50:29Z. Log line: OK (2 tests).
+    - All three used the route "installing the APKs the build check built, no Gradle" for 51058258967.
+    - Artifacts: watermark-ai-fill 17548511234, ci-screenshots 17547554087, rate-badge-shots 17547033622.
+  - Build and Runtime green on 43dfa7b. Matches Pally's claim.
+- Join-gap numbers: none in this round. INBOX quotes none. Per Pally, the probe arms only from the debug Join report on a phone. The ci-screenshots editor-tree.txt (130 bytes) has one logcat line (CI-A11Y selectClip) and no JOIN-GAP, JOIN-GAP-X, JOIN-GAP-POS or CI-CLOCK lines. That matches "never armed in CI".
+- Bar stated in INBOX for this round: no numeric join-gap bar. The round asks for a debug-only probe with no app behaviour change, and build check plus runtime verification green on the head. Both are met (see runs above). The old join-fix bar (picture gap 66 ms, 0 underruns, 1 dropped frame, 5 of 5 runs, case A and case B) is not in this INBOX and was not applied.
+
+**Mismatches**
+- Line counts. Pally says JoinGapReport.kt 984, EditorPreview.kt 3,220, EditorPreviewPlayer.kt 1,427, Media3Sink.kt 306. The file line counts (wc -l) are 983, 3,219, 1,426 and 305. The difference is one line on each file, a counting method issue, not substance.
+- Pally says "no failure lines". The logs contain adb "device offline" and "exit code 1" lines during emulator boot polling in the three emulator jobs; boot then completed and all tests passed. Not failures. The rate-badge step prints a shell variable rc=1 that is then followed by two Success installs. Not a failure.
+
+**Unverified**
+- Mohamed's two phone logs and every number taken from them (138.7 ms plain cut, 156.5 ms fade, the 581 ms and 584 ms tick stalls, outputMs values, app 0.9.12-alpha-clip-test, device SM-A256E, api 37). The raw files are not on agent-inbox or in the repo (no inbox/2026-12-22 path on this branch). Hyv did not read them.
+- Whether the probe works on a phone or emulator with the report armed. No run did that.
+- Code substance of the probe (Mia's job). Hyv did not review it.
+- Mia's line references (JoinGapReport.kt arm() at L152, onTick at L198, frame listeners at L217-220) were not checked by Hyv.
+- PR: no open PR for pally/join-fix-2 (API lists 0). PR_URL is not in the header, which is consistent with Pally's "no PR yet".
+
+**Not touched**
+- No workflow dispatched, re-run or cancelled. No merge. linux-desktop and master not changed. No branch other than agent-inbox changed. No token or secret used or printed.
+- Hyv changed only INBOX.md on agent-inbox (header NEXT flipped to MIA, this section appended).
+
+Owner: nothing red, no push issue, no owner go needed. No owner message sent.
