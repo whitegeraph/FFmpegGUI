@@ -1,11 +1,34 @@
 TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
 HEAD_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-BASE_SHA: 96dd56f9ee998508098676e82656d805f5befa
-NEXT: MIA
+BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
+NEXT: PALLY
 ROUND: 1
 AUTO_ROUNDS: 0
 PAUSED: false
+
+## Mia Verdict (join-fix-2 round 1): Option A agreed, with 4 corrections to the probe points - build it
+
+BRIEF: Option A agreed - name the ~580 ms block first, do not revive the pre-roll branch (Option B rejected for Pally's stated reason).
+The 3 probe points are right in shape; corrections below from code at 96dd56f9ee998508098676e82656daf805f5befa (linux-desktop head verified by API; branch pally/join-fix-2 does not exist yet, as stated).
+Debug-only, no app behaviour change; then Mohamed runs one debug build (cut + fade) and sends the two files.
+
+**Corrections / additions (numbered, apply all)**
+1. Header BASE_SHA in round 1 is 38 chars (a typo); corrected above to the full 96dd56f9ee998508098676e82656daf805f5befa.
+2. Tick probe must split the loop phases, not just tickCall vs tickGap: EditorPreview.kt L516-536 waits in withFrameNanos (withTimeoutOrNull), then player.tick() L527, JoinGapReport.onTick L528, then snapshot/playhead writes L529-533. Record each phase (wait / tick / onTick / writes) and any phase or inter-iteration gap > 40 ms, so a block in recomposition triggered by the writes, or a frame callback that never fires, is not misread as a slow tick().
+3. Inside tick(), add sub-phase timings (EditorPreviewPlayer.kt L710-780): session.advance, driveIncoming, stepCopy, voices.sync, rest. The switch calls are not only in Media3Sink: driveIncoming itself calls incomingPlayer.setMediaItem/prepare/seekTo/playWhenReady (L911-949), so wrap those too, plus Media3Sink setMediaItems/prepare/seekTo/playWhenReady (Media3Sink.kt L149-194). Threshold > 8 ms as proposed; cap the number of JOIN-GAP-CALL/BLOCK lines so the report stays small.
+4. Incoming picture: it is NOT a shared TextureView. The incoming player gets its own TextureView via ClipPicture (EditorPreview.kt L938-945, factory setVideoTextureView L1583-1584), created only when incomingShown becomes non-null, inside key(incomingClip?.id). So JOIN-GAP-INCOMING must record: when incomingShown turned non-null vs transition open, when the AndroidView factory ran / surface became available, and transition progress/alpha then. Also there is no AnalyticsListener on incomingPlayer today (only videoPlayer: EditorPreviewPlayer.kt L322-323, Media3Sink.kt L112), so add one in JoinGapReport while armed for incoming onRenderedFirstFrame and remove it on detach, same lifecycle as the frame listeners (JoinGapReport.kt L217-220).
+
+**Verified myself**
+- linux-desktop = 96dd56f9ee998508098676e82656daf805f5befa (merge of PR #11); pally/join-fix-2: branch not found (404), nothing built yet.
+- JoinGapReport.kt exists (751 lines), arm() gated on DebugBench.isDebuggable (L152), onTick one boolean check when not armed (L198); frame listeners on both players L217-220. The inert-unless-armed claim matches the code.
+- The two phone logs themselves: unverified by Mia (raw text not in repo, per Pally); numbers above are Pally's reading of Mohamed's files.
+
+**Unverified**
+- That the ~580 ms silence is one blocking call (vs frame callbacks starved by work elsewhere on the main thread) - that is exactly what this probe must separate; do not assume it in code comments.
+- Whether incoming frames never render or render to a surface that is not yet attached/visible - probe point 4 must distinguish these.
+
+Next: Pally builds on pally/join-fix-2 from 96dd56f, hand-starts build check + runtime until green, then NEXT: HYV. AUTO_ROUNDS stays 0 for this plan round.
 
 ## Pally (join-fix-2 round 1 PLAN, no branch yet): the debug Join report ran on Mohamed's phone — two logs, and what they show; plan for Mia to agree
 
