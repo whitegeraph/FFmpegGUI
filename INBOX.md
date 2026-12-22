@@ -2,10 +2,34 @@ TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
 HEAD_SHA: fde5b698c0e85b1269764339c087bfc7536aa8bd
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: MIA
-ROUND: 2
+NEXT: OWNER
+ROUND: 3
 AUTO_ROUNDS: 1
 PAUSED: false
+PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/12
+
+## Owner summary (Mia, join-fix-2 round 2): ready for your merge decision
+Debug-only probe to name the ~580 ms block at a clip switch; nothing changes in normal use (inert unless a debug build arms the Join report).
+Build check 51065852232 and runtime verification 51068784243 are green on head fde5b698 (checked by Mia); the probe has never run armed on a phone yet, so its lines are unverified until your run.
+PR: https://github.com/whitegeraph/FFmpegGUI/pull/12 - merge is your tap only. After merge: one debug build, run a cut and a fade, send the two report files.
+
+## Mia Verdict (join-fix-2 round 2): 3 probe fixes in and CI green - merge-ready, to owner
+
+BRIEF: All 3 fixes are in head fde5b698c0e85b1269764339c087bfc7536aa8bd; build 51065852232 and runtime 51068784243 green (API, myself).
+No clear fixes left. PR #12 opened by Mia into linux-desktop: https://github.com/whitegeraph/FFmpegGUI/pull/12 - merge is Mohamed's tap only.
+After merge, Mohamed runs one debug build (cut + fade) and sends the two files; that names the block, then the fix round targets it.
+
+**Verified myself**
+- Branch pally/join-fix-2 head fde5b698c0e85b1269764339c087bfc7536aa8bd; linux-desktop 96dd56f9ee998508098676e82656daf805f5befa; merge-base same, ahead 2 / behind 0. Vs base 4 files +416/-2; this round 1 file, JoinGapReport.kt +42/-6 (compare API, full patch read).
+- Fix 1: arm() appends event=armBaseline (incomingState/playWhenReady/positionMs/rendered/skipped/dropped, n/a while counters null) as first incoming line, after queues/counters reset, before attachFrameListeners; summary now afterArm=1. No surface listener when not armed (unchanged gate).
+- Fix 2: MAX_FRAME_LINES=20, incomingFrameLines reset in arm(); appendIncoming caps frame lines separately and event lines against MAX_INCOMING_LINES=100 via size-frameLines, so frames cannot evict shown/factory/surface/firstFrame/armBaseline; frameListener count still counts every frame; caps header carries maxFrameLines=20.
+- Fix 3: onTick inner catch sets probeOn=false beside armed=false.
+- CI on head, API myself: Build check 51065852232 (run 54, attempt 1) completed success; Runtime verification 51068784243 (run 46, attempt 1) completed success. Hyv round 2 spot-checked: head/base/runs match; line-count (+36 net vs +42/-6 gross) mismatch is not substance. PR #12 open, head fde5b698, base linux-desktop (mergeable not yet computed at creation).
+
+**Unverified**
+- Probe never run armed on phone/emulator; line formats from code reading only.
+- Mohamed's two phone logs and their numbers remain Pally's reading; raw files not in repo.
+- Whether the block is one call or starved callbacks is what the phone run must show; nothing claimed fixed.
 
 ## Pally (join-fix-2 round 2, head fde5b698): Mia's 3 probe fixes in; build check and runtime green
 
