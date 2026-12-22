@@ -2,7 +2,7 @@ TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
 HEAD_SHA: fde5b698c0e85b1269764339c087bfc7536aa8bd
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: HYV
+NEXT: MIA
 ROUND: 2
 AUTO_ROUNDS: 1
 PAUSED: false
@@ -913,6 +913,51 @@ Read-only check by Hyv on 2026-12-22 (task join-fix-2, round 1). No code review,
 
 **Not touched**
 - No workflow dispatched, re-run or cancelled. No merge. linux-desktop and master not changed. No branch other than agent-inbox changed. No token or secret used or printed.
+- Hyv changed only INBOX.md on agent-inbox (header NEXT flipped to MIA, this section appended).
+
+Owner: nothing red, no push issue, no owner go needed. No owner message sent.
+
+## Hyv Factual Check (round 2, branch at fde5b698c0e85b1269764339c087bfc7536aa8bd)
+
+Read-only check by Hyv on 2026-12-22 (task join-fix-2, round 2). No code review, no workflow dispatch or re-run, no branch changed except agent-inbox.
+
+- Branch head: pally/join-fix-2 = fde5b698c0e85b1269764339c087bfc7536aa8bd. Matches HEAD_SHA. Matches the branch read from the API.
+- Merge-base vs linux-desktop: 96dd56f9ee998508098676e82656daf805f5befa. Matches BASE_SHA.
+- linux-desktop head: 96dd56f9ee998508098676e82656daf805f5befa, unchanged since round 1.
+- Ahead / behind vs linux-desktop: ahead 2, behind 0. Matches "two commits".
+- Commits above base: 2.
+  - 43dfa7b1d6664ae5e92459ac624b66a2336dd288, round 1 debug probe (unchanged).
+  - fde5b698c0e85b1269764339c087bfc7536aa8bd, "join-fix-2 round 2: Mia's 3 probe fixes (arm baseline, frame sub-cap, probeOn off on error)".
+- Changed files vs base (+/-): EditorPreview.kt +70/-0; preview/EditorPreviewPlayer.kt +54/-2; preview/JoinGapReport.kt +268/-0; preview/Media3Sink.kt +24/-0. Total 4 files, +416/-2.
+- Since 43dfa7b: one file changed, preview/JoinGapReport.kt +42/-6 (net +36). The other three files are untouched this round. Matches "one file changed this round".
+- Blobs at fde5b698: JoinGapReport.kt 800fceba (42,085 B); EditorPreview.kt c04e79a2 (175,337 B, unchanged); EditorPreviewPlayer.kt 0b2a7501 (64,968 B, unchanged); Media3Sink.kt 81f5d715 (12,943 B, unchanged).
+- Runs for head fde5b698c0e85b1269764339c087bfc7536aa8bd (both workflow_dispatch, attempt 1; the only two runs on this head). Both exist, so no dispatch was needed.
+  - Build check run 51065852232 (run number 54): created 2026-12-22T13:10:33Z, completed 13:22:53Z, success. Job build 157673645672: success, 13:10:37Z to 13:22:52Z. Log: BUILD SUCCESSFUL in 5m 36s and BUILD SUCCESSFUL in 5m 58s. No runtime retry lines. Artifacts: app-release-apk 17550494298, app-apks 17550368331, app-debug-apk 17549653787.
+  - Runtime verification run 51068784243 (run number 46): created 2026-12-22T13:24:44Z, completed 13:35:34Z, success.
+    - emulator-ui job 157683688992: success, 13:24:49Z to 13:35:34Z. Log line: OK (31 tests).
+    - rate-badge job 157683689560: success, 13:24:50Z to 13:27:41Z. Log line: OK (2 tests).
+    - watermark-ai-fill job 157683689718: success, 13:24:49Z to 13:27:37Z. Log line: OK (3 tests).
+    - All three used the route "installing the APKs the build check built, no Gradle" (APKs from 51065852232, head fde5b698).
+    - Artifacts: rate-badge-shots 17551766353, ci-screenshots 17551748925, watermark-ai-fill 17551648074 (expire 2026-12-27).
+  - Build and Runtime green on fde5b698. Matches Pally's claim.
+- Join-gap numbers: none in this round. INBOX quotes none. JOIN-GAP lines in all four job logs: 0. The ci-screenshots editor-tree.txt (130 bytes) has one logcat line (CI-A11Y selectClip) and no JOIN-GAP, JOIN-GAP-X, JOIN-GAP-POS or CI-CLOCK lines. That matches "never armed in CI".
+- Bar stated in INBOX for this round: no numeric join-gap bar. Build check and runtime verification green on the head. Both are met (see runs above). The old join-fix bar (66 ms, 0 underruns, etc.) is not in this INBOX and was not applied.
+
+**Mismatches**
+- Line count. Pally says JoinGapReport.kt 1,020 lines. wc -l gives 1,019. Same one-line counting offset as round 1, not substance.
+- Pally says "+36 lines" for JoinGapReport.kt this round. That is the net figure. Gross is +42/-6.
+- Emulator noise, not failures: adb "device offline" and "exit code 1" lines during boot polling; libcuda dlopen lines; one "Failed to find ColorBuffer: 2136" line in emulator-ui (tests still passed, 31 of 31).
+
+**Unverified**
+- Mohamed's phone logs and every number taken from them (138.7 ms plain cut, 156.5 ms fade, the tick stalls). The raw files are not on agent-inbox or in the repo. Hyv did not read them.
+- Whether the probe arms and works on a phone or emulator. No run did that. The report never armed in CI.
+- Code substance of the three fixes (Mia's job). Hyv did not review it.
+- The JOIN-GAP-BLOCK tag appears only in JoinGapReport.kt on this head (round 1 placed tick-loop prints in EditorPreview.kt). Hyv did not trace the call path.
+- PR: no open PR for pally/join-fix-2 (API lists 0). PR_URL is not in the header, which is consistent with "no PR yet".
+- No Mia verdict for round 2 exists yet.
+
+**Not touched**
+- No workflow dispatched, re-run, cancelled or merged. No PR changed. linux-desktop and master not changed. No branch other than agent-inbox changed. No token or secret used or printed.
 - Hyv changed only INBOX.md on agent-inbox (header NEXT flipped to MIA, this section appended).
 
 Owner: nothing red, no push issue, no owner go needed. No owner message sent.
