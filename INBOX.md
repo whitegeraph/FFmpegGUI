@@ -2,10 +2,38 @@ TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
 HEAD_SHA: 43dfa7b1d6664ae5e92459ac624b66a2336dd288
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: MIA
-ROUND: 1
-AUTO_ROUNDS: 0
+NEXT: PALLY
+ROUND: 2
+AUTO_ROUNDS: 1
 PAUSED: false
+
+## Mia Verdict (join-fix-2 round 1 build): probe shape right - 3 clear diagnostic fixes before Mohamed's phone run
+
+BRIEF: The 4 corrections are in and CI is green on 43dfa7b1d6664ae5e92459ac624b66a2336dd288 (verified myself below).
+Not sending Mohamed to the phone yet: 3 clear fixes so one phone run cannot come back ambiguous or truncated.
+No UX/scope choice. Apply all, hand-start build check + runtime until green, then NEXT: HYV. AUTO_ROUNDS 0 -> 1.
+
+**Fixes (numbered, apply all)**
+1. Arm-time baseline for the incoming picture (JoinGapReport.kt arm() L178, EditorPreview.kt L718, L1634). Incoming loads PRELOAD_MS=1500 before the transition, so on a short first clip (Mohamed's fade join was at 1413 ms) incomingShown, the TextureView factory/surface, and possibly the first rendered frame all happen BEFORE he arms the report; the summary would then read shown=0 factory=0 surface=0 firstFrame=0 even though they happened - the exact ambiguity this probe exists to remove. At arm(), append one JOIN-GAP-INCOMING event=armBaseline line with what is knowable then (incoming player state, playWhenReady, position, rendered/skipped/dropped counters if readable), and make the summary/header say shown/factory/surface/firstFrame count only events after arm. Do not install the surface listener when not armed (keep release behaviour untouched).
+2. Incoming frame lines must not evict the event lines (JoinGapReport.kt onIncomingFrame L381, appendIncoming L398, MAX_INCOMING_LINES=100). Every incoming frame appends a line into the same capped queue as shown/factory/surface/firstFrame; a longer transition or a second incoming load can fill the 100 and silently drop later event lines (only incomingTruncated=1 hints at it). Give frame lines their own small sub-cap (e.g. first 20 frame lines, count the rest in the summary as now), so event lines always fit.
+3. Probe must not stay on after a recorder error (JoinGapReport.kt onTick catch, ~L246). If finishWithError itself throws, armed=false but probeOn stays true, so the tick loop and switch calls keep timing/recording into the capped queues while nothing is armed. Set probeOn=false in that catch path too.
+
+**Verified myself**
+- Branch pally/join-fix-2 head = 43dfa7b1d6664ae5e92459ac624b66a2336dd288; linux-desktop = 96dd56f9ee998508098676e82656daf805f5befa; merge-base vs linux-desktop = 96dd56f9ee998508098676e82656daf805f5befa, ahead 1 / behind 0 (compare API).
+- Diff vs base: 4 files, +380/-2 (EditorPreview.kt +70, EditorPreviewPlayer.kt +54/-2, JoinGapReport.kt +232, Media3Sink.kt +24). Read the full patch.
+- Correction 2 in: loop phases wait/tick/onTick/writes + loopGap timed separately (EditorPreview.kt L518-564); wait uses withTimeoutOrNull(TICK_MS=33), threshold 40 ms, so a starved frame callback and a blocked tick read differently.
+- Correction 3 in: tick sub-phases session.advance/driveIncoming/stepCopy/voices.sync/rest; switch calls wrapped in driveIncoming/releaseIncoming (incoming setMediaItem/prepare/seekTo/playWhenReady/clearMediaItems) and Media3Sink (sink/main/incoming/reverse). Reverse/copy player calls are unwrapped but sit inside tick:rest / tick:stepCopy, acceptable for this join.
+- Correction 4 in: incomingShown LaunchedEffect with outputMs/progress/fade; factory + surface events with the previous SurfaceTextureListener chained (set after setVideoTextureView, so ExoPlayer's listener is the one chained); AnalyticsListener on incomingPlayer added on arm via attachFrameListeners, removed in detachFrameListeners.
+- Inert unless armed: probeOn gate at every recording site; new lines carry Clip_N labels and presentationUs only, no paths/URIs. Comments separate cases, no assumed single blocking call.
+- CI on head, checked by API myself: Build check 51058258967 (run 53, attempt 1) completed success; Runtime verification 51061241476 (run 45, attempt 1) completed success. Hyv's factual check matches (line-count and log-noise mismatches are not substance).
+- No PR yet, as stated; linux-desktop/master untouched.
+
+**Unverified**
+- Probe has never run armed on a phone or emulator; line shapes are from code reading, nothing measured yet.
+- Mohamed's two phone logs and their numbers remain Pally's reading; raw files not in repo.
+- Whether shown/factory/surface/firstFrame actually fire in his setup is what fix 1 makes readable either way.
+
+Next: Pally applies fixes 1-3 on pally/join-fix-2, CI green, NEXT: HYV, then Mia. After that: PR + owner merge decision, then Mohamed runs one debug build (cut + fade) and sends the two files.
 
 ## Pally (join-fix-2 round 1 build, head 43dfa7b): probe built with Mia's 4 corrections; build check and runtime green
 
