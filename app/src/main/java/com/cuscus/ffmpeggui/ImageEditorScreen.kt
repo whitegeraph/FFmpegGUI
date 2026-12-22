@@ -678,11 +678,22 @@ fun ImageEditorScreen(
     val pictureCutUri = source?.takeIf { described && !isVideo && imageEdit.key != null }?.uri
     val pictureSavedId = com.cuscus.ffmpeggui.stickers.rememberSavedSticker(stickerShelf, pictureCutUri, imageEdit.key, null)
     // Several pictures at once too.
-    val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+    val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             onAddOverlays(pickedFiles(uris) { stickerName }) { id ->
                 selectedOverlayId = id
                 // Added from the layers list, the list stays open to show it.
+                if (selectedTool != ImageTool.LAYERS) selectedTool = null
+            }
+        }
+    }
+    // The sticker sheet's "Files" tile: the phone's own file picker, for a picture anywhere
+    // on the phone (Downloads, a file manager folder), which the photo picker does not list.
+    // The direct add-a-sticker path keeps the photo picker.
+    val stickerFilesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            onAddOverlays(pickedFiles(uris) { stickerName }) { id ->
+                selectedOverlayId = id
                 if (selectedTool != ImageTool.LAYERS) selectedTool = null
             }
         }
@@ -703,7 +714,7 @@ fun ImageEditorScreen(
             if (selectedTool != ImageTool.LAYERS) selectedTool = ImageTool.SHAPE
         }
     }
-    val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         val id = selectedOverlayId
         if (uri != null && id != null) onReplaceOverlay(id, uri, uri.lastPathSegment?.substringAfterLast("/") ?: stickerName)
     }
@@ -733,7 +744,7 @@ fun ImageEditorScreen(
         item(ImageTool.ERASE),
         ToolbarItem(R.string.tool_text, Icons.Rounded.Title, enabled = !isManualMode, family = ToolFamily.OVERLAY, onClick = addText),
         ToolbarItem(R.string.image_tool_sticker, Icons.Rounded.AddPhotoAlternate, enabled = !isManualMode, family = ToolFamily.OVERLAY) {
-            if (stickerShelf != null) stickerSheetOpen = true else stickerPicker.launch(arrayOf("image/*"))
+            if (stickerShelf != null) stickerSheetOpen = true else stickerPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         ToolbarItem(R.string.tool_shape, Icons.Rounded.Category, enabled = !isManualMode, family = ToolFamily.OVERLAY, onClick = addShape),
         item(ImageTool.LAYERS),
@@ -749,7 +760,7 @@ fun ImageEditorScreen(
         selectedSticker?.shape != null -> SHAPE_TOOLS.map(::item)
         selectedSticker != null -> STICKER_TOOLS.map(::item) +
             ToolbarItem(R.string.tool_replace, Icons.Rounded.SwapHoriz, enabled = !isManualMode, family = ToolFamily.OVERLAY) {
-                replacePicker.launch(arrayOf("image/*"))
+                replacePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
         else -> null
     }
@@ -799,7 +810,7 @@ fun ImageEditorScreen(
                     if (selectedTool != ImageTool.LAYERS) selectedTool = null
                 }
             },
-            onFromPhone = { stickerPicker.launch(arrayOf("image/*")) },
+            onFromPhone = { stickerFilesPicker.launch(arrayOf("image/*")) },
             onFromGallery = {
                 stickerGallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
@@ -1308,7 +1319,7 @@ fun ImageEditorScreen(
                         if (texts.any { it.id == id }) onUpdateText(id, null) { it.copy(locked = !it.locked) } else onUpdateImage(id, null) { it.copy(locked = !it.locked) }
                     },
                     onAddText = addText,
-                    onAddSticker = { if (stickerShelf != null) stickerSheetOpen = true else stickerPicker.launch(arrayOf("image/*")) },
+                    onAddSticker = { if (stickerShelf != null) stickerSheetOpen = true else stickerPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onAddShape = addShape,
                 )
                 ImageTool.OPEN_IN -> {
