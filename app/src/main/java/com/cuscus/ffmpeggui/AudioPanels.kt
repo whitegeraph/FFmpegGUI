@@ -973,7 +973,7 @@ internal fun AudioCoverContent(
     onSetCover: (Uri?) -> Unit,
 ) {
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? -> if (uri != null) onSetCover(uri) }
     val picture = rememberCoverPicture(cover, COVER_PANEL_PX)
     val colors = MaterialTheme.colorScheme
@@ -1004,7 +1004,7 @@ internal fun AudioCoverContent(
             picked = cover != null,
             pickLabel = stringResource(R.string.action_choose_picture),
             removeDescription = stringResource(R.string.cover_remove),
-            onPick = { picker.launch(arrayOf("image/*")) },
+            onPick = { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemove = { onSetCover(null) },
         )
         PanelHint(stringResource(R.string.cover_hint))

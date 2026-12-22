@@ -10,6 +10,7 @@ import com.cuscus.ffmpeggui.ui.adaptive.LocalWindowLayout
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -152,6 +153,14 @@ fun HomeScreen(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(onFileSelected) }
 
+    val videoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let(onFileSelected) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let(onFileSelected) }
+
     val svgPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(onEditSvg) }
@@ -255,7 +264,7 @@ fun HomeScreen(
                 shape = MaterialShapes.Cookie9Sided,
                 container = MaterialTheme.colorScheme.secondaryContainer,
                 content = MaterialTheme.colorScheme.onSecondaryContainer,
-                onClick = { filePicker.launch(arrayOf("video/*")) },
+                onClick = { videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                 height = if (short) 96.dp else 116.dp,
                 modifier = Modifier.weight(1f),
             )
@@ -275,7 +284,7 @@ fun HomeScreen(
                 shape = MaterialShapes.Clover4Leaf,
                 container = MaterialTheme.colorScheme.surfaceContainerHighest,
                 content = MaterialTheme.colorScheme.onSurface,
-                onClick = { filePicker.launch(arrayOf("image/*")) },
+                onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 height = if (short) 96.dp else 116.dp,
                 modifier = Modifier.weight(1f),
             )
