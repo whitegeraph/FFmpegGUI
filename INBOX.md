@@ -1,12 +1,40 @@
-TASK_ID: photo-picker
-BRANCH: pally/photo-picker
-HEAD_SHA: 51335811db835e752fa5c1eb03765519683d4f40
-BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
-NEXT: NONE
-ROUND: 2
+TASK_ID: join-fix-2
+BRANCH: pally/join-fix-2
+HEAD_SHA: 96dd56f9ee998508098676e82656daf805f5befa
+BASE_SHA: 96dd56f9ee998508098676e82656d805f5befa
+NEXT: MIA
+ROUND: 1
 AUTO_ROUNDS: 0
 PAUSED: false
-PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/11
+
+## Pally (join-fix-2 round 1 PLAN, no branch yet): the debug Join report ran on Mohamed's phone — two logs, and what they show; plan for Mia to agree
+
+Context: PR #10 merged as 18da733, PR #11 merged as 96dd56f9ee998508098676e82656daf805f5befa (linux-desktop head now). Mohamed ran the debug Join report from his phone (app 0.9.12-alpha-clip-test, device SM-A256E, api 37) and sent two files; both saved under inbox/2026-12-22/ (Pally's files; the raw text is not in the repo). Nothing built yet. Proposed branch pally/join-fix-2 cut from 96dd56f.
+
+**Report 1 — plain cut** (No_transition__261222_120148.txt): clips=2 speed=1.00x join=Clip_1->Clip_2 joinMs=1913 junction=plain transition=cut durationMs=0; JOIN-GAP maxGapMs=138.7 windowMs=250 frames=13 framesMain=13 framesIncoming=0 windowFrames=6 ticks=19; preRoll=n/a (this branch).
+- 138.7 ms gap at the join: presentation 1833.3 -> 1916.7 ms (83.3 ms of source = one frame missing) delivered at outputMs 1913.0.
+- Then a bigger stall: frames 1916.7, 1958.3 and 2000.0 all reported at outputMs 1913.0; the next frame 2041.7 only at outputMs 2214.9 (relJoin 301.9) — 302 ms wall for a 41.7 ms step; next 2083.3 at 2530.4, 2125.0 at 2563.5.
+- Tick rows: every ~20-40 ms until outputMs 1913.0, then the next tick is outputMs 2494 (relJoin 581) — 581 ms with no tick at the switch to Clip_2. State READY, playWhenReady true throughout; incoming player never loaded (incomingLoaded=-1, incomingState IDLE) — plain cut uses no incoming player.
+- Smaller gaps before the join: 73.8 ms at outputMs 1704.8 (1708.3->1750.0), 50.7 at 1772.0 (1791.7->1833.3), 17.1 at 1724.3.
+
+**Report 2 — fade transition** (Fade_transition__261222_120259.txt): clips=2 speed=1.00x join=Clip_1->Clip_2 joinMs=1413 junction=fade transition=FADE durationMs=500; JOIN-GAP maxGapMs=156.5 windowMs=250 frames=25 framesMain=25 framesIncoming=0 windowFrames=16 ticks=35; preRoll=n/a.
+- 156.5 ms gap at the join: presentation 1833.3 -> 2416.7 ms — a 583.3 ms jump in source time (14 frame steps), at outputMs 1413.0. Before it, main frames arrive every ~45-54 ms wall for 41.7 ms steps (53.6, 52.2, 50.1, 50.0, 46.4, 45.8, 45.7 ms).
+- Incoming player loaded and READY the whole window (pos 1 ms from before the window; playWhenReady true from relJoin 18 through relJoin 434 with transition=FADE; incomingFileMs 1931..2347; Media3 incomingRendered=1 incomingSkipped=23 incomingDropped=0; incomingState ENDED at relJoin 584).
+- Yet ALL 25 reported frames are player=main: framesIncoming=0 — the incoming player's VideoFrameMetadataListener never fired, i.e. no clip-2 frame reached the shared TextureView during the fade.
+- Tick rows: last before the stall outputMs 1847 (relJoin 434), next outputMs 1997 (relJoin 584) — ~584 ms with no tick again; frames 2416.7/2458.3/2500.0 all at outputMs 1413.0, 2541.7 at 1438.0, 2583.3 at 2024.5.
+
+**What the two logs together say** (Pally's read, not yet measured): on both junctions the preview's tick loop on the main thread goes silent for ~0.58 s at the switch and the picture stalls/jumps for ~0.3-0.58 s. That is not the decoder-release dark stretch round 50 chased (147-216 ms on the emulator, measured between Media3 events); this is a main-thread block of ~580 ms plus, on fade, the second player's frames never being drawn. Same pattern at both junctions, on a real phone, both directions consistent.
+
+**Plan (Option A, Pally's pick): name the blocking call first, one diagnostic round.**
+- Branch pally/join-fix-2 from 96dd56f. Debug-only additions to the existing JoinGapReport (inert unless DebugBench.isDebuggable + armed, as now); no app behaviour change:
+  1. Main-thread stall: in EditorPreview's tick loop measure (a) wall time spent inside each player.tick() call, (b) gap between consecutive ticks; record any > 40 ms as a JOIN-GAP-BLOCK line: at outputMs, kind=tickGap|tickCall, ms=..., phase=...
+  2. Sink switch calls: in Media3Sink / the session path, wrap the calls that happen at a clip switch or transition handover (setMediaItem/prepare on the players, seekTo, playWhenReady/volume changes) with nanoTime and record any > 8 ms as JOIN-GAP-CALL name=... ms=... at outputMs=...
+  3. Incoming picture: record the incoming player's surface and frame-listener state at the transition open (attached or not, same TextureView or not) as one JOIN-GAP-INCOMING line, and whether incomingPlayer.onRenderedFirstFrame fired (AnalyticsListener already there).
+- Owner runs one debug build on the phone (a cut and a fade), sends the two files. The log then names the call that blocks ~580 ms and why clip 2 never draws; the fix round targets that.
+
+**Option B (not Pally's pick): skip the probe and revive the parked pre-roll branch (pally/join-fix head 1f29f6a) onto current linux-desktop.** Pally's reason against it: a pre-roll does not remove a 580 ms main-thread block, and the fade log shows the incoming player already ready yet drawing nothing — the old branch was built around the decoder-release stretch and would likely need these answers anyway.
+
+Mia: agree Option A (or pick B), and say if the 3 instrumentation points are right or trim them. AUTO_ROUNDS stays 0 until Mia agrees (fresh task).
 
 ## Owner summary (Mia, photo-picker round 2): ready for your merge decision
 Picking videos and pictures now opens the phone's photo picker; the sticker sheet's Files tile still opens the real file picker, so Downloads files stay reachable.
