@@ -1029,6 +1029,13 @@ fun ConfigScreen(
     ) { uris: List<Uri> ->
         onAddClips(pickedFiles(uris) { index -> context.getString(R.string.timeline_fallback_name, clipCount + 1 + index) })
     }
+    // The phone's photo picker for new clips when the timeline takes videos and pictures only
+    // (audio mode keeps the file picker, which can still pick videos with their sound).
+    val clipVisualPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(),
+    ) { uris: List<Uri> ->
+        onAddClips(pickedFiles(uris) { index -> context.getString(R.string.timeline_fallback_name, clipCount + 1 + index) })
+    }
     // New sounds: audio files, or the sound of videos, one after another from the playhead.
     val fallbackSoundName = stringResource(R.string.sound_fallback_name, audioClips.size + 1)
     val soundCount by rememberUpdatedState(audioClips.size)
@@ -1059,7 +1066,7 @@ fun ConfigScreen(
     val overlayCount by rememberUpdatedState(imageOverlays.size)
     // Several at once too: they show one after another from the playhead.
     val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(),
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             onAddOverlays(
@@ -1097,7 +1104,7 @@ fun ConfigScreen(
             )
         }
     }
-    val addImage: () -> Unit = { if (stickerShelf != null) stickerSheetOpen = true else imagePicker.launch(OVERLAY_TYPES) }
+    val addImage: () -> Unit = { if (stickerShelf != null) stickerSheetOpen = true else imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
     if (stickerSheetOpen && stickerShelf != null) {
         com.cuscus.ffmpeggui.stickers.StickerSheet(
             shelf = stickerShelf,
@@ -1113,7 +1120,7 @@ fun ConfigScreen(
                     { android.widget.Toast.makeText(context, overlayReadFailed, android.widget.Toast.LENGTH_SHORT).show() },
                 )
             },
-            onFromPhone = { imagePicker.launch(OVERLAY_TYPES) },
+            onFromPhone = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
             onFromGallery = {
                 galleryPicker.launch(
                     androidx.activity.result.PickVisualMediaRequest(
@@ -1147,7 +1154,7 @@ fun ConfigScreen(
         }
     }
     val imageReplacePicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? ->
         val id = selectedOverlayId
         if (uri != null && id != null) {
@@ -1355,7 +1362,7 @@ fun ConfigScreen(
         selectedImage != null && (selectedImage.shape != null || selectedImage.isEffect) -> imageToolsFor(selectedImage, withSound = !gifMode).map(::overlayItem)
         selectedImage != null -> imageToolsFor(selectedImage, withSound = !gifMode).map(::overlayItem) +
                 ToolbarItem(R.string.tool_replace, Icons.Rounded.SwapHoriz, enabled = !isManualMode, family = ToolFamily.OVERLAY) {
-                    imageReplacePicker.launch(OVERLAY_TYPES)
+                    imageReplacePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                 }
         else -> null
     }
@@ -1803,7 +1810,17 @@ fun ConfigScreen(
                     // easing kept (see Keyframes.moved).
                     onMoveKeyframe = if (isManualMode) null else { owner, fromMs, toMs -> moveKeyframe(owner, fromMs, toMs) },
                     onScrub = scrubTimeline,
-                    onAddClip = { clipPicker.launch(if (audioMode) arrayOf("audio/*", "video/*") else arrayOf("video/*", "image/*")) },
+                    onAddClip = {
+                        if (audioMode) {
+                            clipPicker.launch(arrayOf("audio/*", "video/*"))
+                        } else {
+                            clipVisualPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                                ),
+                            )
+                        }
+                    },
                     onAdd = { kind ->
                         when (kind) {
                             LaneKind.EFFECT -> effectPickerOpen = true
@@ -2853,9 +2870,6 @@ private fun imageToolsFor(image: ImageOverlay, withSound: Boolean): List<EditorT
         EditorTool.OVERLAY_TIMING,
     )
 }
-
-/** What can be laid over the video, or put in an overlay's place. */
-private val OVERLAY_TYPES = arrayOf("image/*", "video/*")
 
 private val OVERLAY_TOOLS = setOf(
     EditorTool.TEXT_EDIT, EditorTool.TEXT_STYLE, EditorTool.TEXT_OUTLINE, EditorTool.TEXT_SHADOW, EditorTool.TEXT_BOX,
