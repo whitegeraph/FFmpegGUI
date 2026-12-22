@@ -2,9 +2,9 @@ TASK_ID: photo-picker
 BRANCH: pally/photo-picker
 HEAD_SHA: 51335811db835e752fa5c1eb03765519683d4f40
 BASE_SHA: 18da733c270bed663e4eb0bf051856d37e7978f7
-NEXT: OWNER
+NEXT: NONE
 ROUND: 2
-AUTO_ROUNDS: 1
+AUTO_ROUNDS: 0
 PAUSED: false
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/11
 
