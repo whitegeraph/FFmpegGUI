@@ -687,6 +687,17 @@ fun ImageEditorScreen(
             }
         }
     }
+    // The sticker sheet's "Files" tile: the phone's own file picker, for a picture anywhere
+    // on the phone (Downloads, a file manager folder), which the photo picker does not list.
+    // The direct add-a-sticker path keeps the photo picker.
+    val stickerFilesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            onAddOverlays(pickedFiles(uris) { stickerName }) { id ->
+                selectedOverlayId = id
+                if (selectedTool != ImageTool.LAYERS) selectedTool = null
+            }
+        }
+    }
     // The phone's photo picker: its gallery's pictures.
     val stickerGallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
@@ -799,7 +810,7 @@ fun ImageEditorScreen(
                     if (selectedTool != ImageTool.LAYERS) selectedTool = null
                 }
             },
-            onFromPhone = { stickerPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onFromPhone = { stickerFilesPicker.launch(arrayOf("image/*")) },
             onFromGallery = {
                 stickerGallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },

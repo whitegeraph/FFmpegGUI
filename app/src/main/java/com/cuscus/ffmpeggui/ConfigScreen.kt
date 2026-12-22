@@ -1081,6 +1081,24 @@ fun ConfigScreen(
             )
         }
     }
+    // The sticker sheet's "Files" tile: the phone's own file picker, for a video or picture
+    // anywhere on the phone (Downloads, a file manager folder), which the photo picker does
+    // not list. The direct add-a-picture path keeps the photo picker.
+    val imageFilesPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            onAddOverlays(
+                pickedFiles(uris) { index -> context.getString(R.string.image_fallback_name, overlayCount + 1 + index) },
+                playback.snapshot.value.outputMs,
+                { id ->
+                    selectOverlay(id)
+                    if (selectedTool != EditorTool.LAYERS) selectedTool = null
+                },
+                { android.widget.Toast.makeText(context, overlayReadFailed, android.widget.Toast.LENGTH_SHORT).show() },
+            )
+        }
+    }
     // The sticker gallery opens first (StickerSheet): a saved sticker, or the phone's files.
     val stickerShelf = com.cuscus.ffmpeggui.stickers.LocalStickerShelf.current
     var stickerSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -1120,7 +1138,7 @@ fun ConfigScreen(
                     { android.widget.Toast.makeText(context, overlayReadFailed, android.widget.Toast.LENGTH_SHORT).show() },
                 )
             },
-            onFromPhone = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+            onFromPhone = { imageFilesPicker.launch(arrayOf("image/*", "video/*")) },
             onFromGallery = {
                 galleryPicker.launch(
                     androidx.activity.result.PickVisualMediaRequest(
