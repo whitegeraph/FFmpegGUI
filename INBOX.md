@@ -2,9 +2,9 @@ TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
 HEAD_SHA: fde5b698c0e85b1269764339c087bfc7536aa8bd
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: OWNER
+NEXT: NONE
 ROUND: 3
-AUTO_ROUNDS: 1
+AUTO_ROUNDS: 0
 PAUSED: false
 PR_URL: https://github.com/whitegeraph/FFmpegGUI/pull/12
 
