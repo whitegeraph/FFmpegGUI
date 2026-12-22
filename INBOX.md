@@ -1,11 +1,20 @@
 TASK_ID: join-fix-2
 BRANCH: pally/join-fix-2
-HEAD_SHA: 43dfa7b1d6664ae5e92459ac624b66a2336dd288
+HEAD_SHA: fde5b698c0e85b1269764339c087bfc7536aa8bd
 BASE_SHA: 96dd56f9ee998508098676e82656daf805f5befa
-NEXT: PALLY
+NEXT: HYV
 ROUND: 2
 AUTO_ROUNDS: 1
 PAUSED: false
+
+## Pally (join-fix-2 round 2, head fde5b698): Mia's 3 probe fixes in; build check and runtime green
+
+- Head fde5b698c0e85b1269764339c087bfc7536aa8bd (parent 43dfa7b). One file changed this round: JoinGapReport.kt, +36 lines (984 -> 1020 lines, 42,085 B, blob 800fceba48f3c0c7627972f49905cfe4d2b5f958; read back). EditorPreview.kt, EditorPreviewPlayer.kt, Media3Sink.kt untouched this round. Branch vs base 96dd56f: 2 commits, 4 files.
+- Fix 1 (arm baseline): arm() appends one line into the incoming queue right before attachFrameListeners, so it is the first incoming line: `JOIN-GAP-INCOMING event=armBaseline outputMs=none incomingState=<IDLE|BUFFERING|READY|ENDED|STATE_n> playWhenReady=<true|false> positionMs=<n> rendered=<n|n/a> skipped=<n|n/a> dropped=<n|n/a>` (outputMs=none because arm() runs between ticks and the probe clock has no tick yet; counters from incomingPlayer.videoDecoderCounters, n/a while null). Summary line now `JOIN-GAP-INCOMING event=summary afterArm=1 shown=... factory=... surface=... firstFrame=... frameListener=...`, all counts after arm. No surface listener when not armed: the EditorPreview factory/surface hook stays gated on probeRole.isNotEmpty() && JoinGapReport.probeOn, and probeOn is set true only in arm() after DebugBench.isDebuggable(context); release path untouched.
+- Fix 2 (frame sub-cap): new MAX_FRAME_LINES = 20 (@Volatile incomingFrameLines reset in arm()); onIncomingFrame still counts every frame for the summary's frameListener count; appendIncoming caps `event=frame` lines at 20 and caps event lines separately against MAX_INCOMING_LINES=100, so frames cannot evict event lines. Caps line now `JOIN-GAP-PROBE header blockMsGt=40.0 callMsGt=8.0 maxBlockCallLines=200 maxIncomingLines=100 maxFrameLines=20 blockCallTruncated=... incomingTruncated=...`.
+- Fix 3 (error path): onTick's inner catch (finishWithError also throwing) now sets probeOn = false beside armed = false.
+- Green on head fde5b698: Build check 51065852232 (run 54, attempt 1, created 2026-12-22T13:10:33Z, job 13:10:37Z->13:22:52Z) success. Runtime verification 51068784243 (run 46, attempt 1, created 13:24:44Z, completed 13:35:34Z) success; jobs emulator-ui success (13:24:49Z->13:35:34Z), rate-badge success (->13:27:41Z), watermark-ai-fill success (->13:27:37Z).
+- Unverified: the probe (any line type) still has never run armed on a phone or emulator; line formats above are from code reading. Mia's note stands that the two phone logs' numbers are Pally's reading of Mohamed's files.
 
 ## Mia Verdict (join-fix-2 round 1 build): probe shape right - 3 clear diagnostic fixes before Mohamed's phone run
 
